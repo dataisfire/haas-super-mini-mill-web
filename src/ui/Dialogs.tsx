@@ -19,20 +19,21 @@ import { programTitle } from '../cnc/programs'
 import { MAX_CHARS, planProgram, ProgramError } from '../cnc/planner'
 import { clock } from '../cnc/machine'
 import { Setup } from './Setup'
+import { MachineSpecs } from './MachineSpecs'
 import './dialogs.css'
 
 type Props = { s: Pendant }
 export async function importFile(s: Pendant, file: File) {
   if (s.locked) return
-  if (file.size > MAX_CHARS) return s.inform('上限は 512 KiB です')
+  if (file.size > MAX_CHARS) return s.inform('The file limit is 512 KiB.')
   try {
     const text = (await file.text()).replace(/\r\n?/g, '\n').trim()
-    if (!text || /\x00|\uFFFD/.test(text)) return s.inform('UTF-8 の NC テキストを指定してください')
+    if (!text || /\x00|\uFFFD/.test(text)) return s.inform('Select a UTF-8 NC text file.')
     if (s.active) return
     s.tempFile = { name: file.name, text }
     s.open('editor')
   } catch {
-    s.inform('ファイルを読み込めませんでした')
+    s.inform('Could not read that file.')
   }
 }
 function Programs({ s }: Props) {
@@ -44,9 +45,7 @@ function Programs({ s }: Props) {
   }
   return (
     <>
-      <p className="modal-intro">
-        プログラムを選ぶと MEMORY に読み込みます。実行には CYCLE START を押してください。
-      </p>
+      <p className="modal-intro">Choose a program to load into memory. Press CYCLE START to run it.</p>
       <div className="program-library">
         {s.library.map((program, i) => (
           <div key={i} className={'library-row ' + (i === s.index ? 'current' : '')}>
@@ -54,12 +53,12 @@ function Programs({ s }: Props) {
               <FileCode2 />
               <span>
                 <b>{program.name}</b>
-                <span>{programTitle(program.text) || 'NC プログラム'}</span>
+                <span>{programTitle(program.text) || 'NC program'}</span>
               </span>
               {s.index === i && (
                 <small>
                   <Check size={14} />
-                  選択中
+                  Selected
                 </small>
               )}
               <ChevronRight size={17} />
@@ -67,8 +66,8 @@ function Programs({ s }: Props) {
             {i >= s.samples.length && (
               <button
                 disabled={s.active}
-                title="削除"
-                aria-label={program.name + ' を削除'}
+                title="Delete"
+                aria-label={'Delete ' + program.name}
                 onClick={() => {
                   s.setMode('LIST')
                   s.listIndex = i
@@ -88,21 +87,22 @@ function Programs({ s }: Props) {
           className="secondary"
           disabled={s.active}
           onClick={() => {
-            s.tempFile = { name: 'O00001.nc', text: '%\nO00001\nG90 G21 G54\n\nM30\n%' }
+            s.tempFile = {
+              name: 'O00001.nc',
+              text: '%\nO00001\nG90 ' + (s.inch ? 'G20' : 'G21') + ' G54\n\nM30\n%',
+            }
             s.open('editor')
           }}
         >
           <FilePlus2 />
-          新規作成
+          New program
         </button>
         <button className="primary" disabled={s.active} onClick={() => file.current?.click()}>
           <Upload />
-          ファイルから読み込む
+          Import file
         </button>
       </div>
-      {s.active && (
-        <p className="message-note">一時停止中です。選択を変更するには RESET で運転を終了してください。</p>
-      )}
+      {s.active && <p className="message-note">Cycle paused. Press RESET before changing the program.</p>}
       {s.notice && <p className="message-note">{s.notice}</p>}
     </>
   )
@@ -119,7 +119,7 @@ function Editor({ s }: Props) {
   const check = useMemo(() => {
     try {
       const p = planProgram(value, s)
-      return { ok: true, msg: p.blocks.length + ' ブロック · 標準時間 ' + clock(p.seconds), line: 0 }
+      return { ok: true, msg: p.blocks.length + ' blocks · Estimated time ' + clock(p.seconds), line: 0 }
     } catch (e) {
       if (e instanceof ProgramError)
         return { ok: false, msg: 'L' + (e.line + 1) + ' · ' + e.message, line: e.line }
@@ -155,7 +155,7 @@ function Editor({ s }: Props) {
   return (
     <>
       <label className="file-name">
-        ファイル名
+        File name
         <input value={name} disabled={!copy} onChange={(e) => setName(e.target.value)} maxLength={96} />
       </label>
       <div className="editor">
@@ -172,7 +172,7 @@ function Editor({ s }: Props) {
           wrap="off"
           autoFocus
           spellCheck={false}
-          aria-label="Gコード"
+          aria-label="G-code"
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 's') {
               e.preventDefault()
@@ -197,12 +197,12 @@ function Editor({ s }: Props) {
         {check.msg}
       </button>
       <p className="modal-intro">
-        {mdi ? 'MDI の内容を置き換えます。' : 'このブラウザ内に保存します。'}{' '}
-        構文と軸範囲の確認は、実機での加工可否を保証しません。
+        {mdi ? 'This replaces the MDI buffer.' : 'Saved in this browser.'} Syntax and travel checks cannot
+        validate a program for a real mill.
       </p>
       <div className="dialog-actions">
         <button className="secondary" onClick={() => s.close()}>
-          キャンセル
+          Cancel
         </button>
         <button
           className="primary"
@@ -210,7 +210,7 @@ function Editor({ s }: Props) {
           onClick={submit}
         >
           <Check />
-          {mdi ? 'MDI に反映' : copy ? '新規保存して選択' : '保存して選択'}
+          {mdi ? 'Update MDI' : copy ? 'Save copy and select' : 'Save and select'}
         </button>
       </div>
     </>
@@ -218,11 +218,11 @@ function Editor({ s }: Props) {
 }
 function Settings({ s }: Props) {
   const options = [
-    ['運転開始時に加工部を表示', s.autoCamera],
-    ['工具経路を重ねて表示', s.showPath],
-    ['機内照明', s.light],
-    ['操作音・主軸音', s.sound],
-    ['3D 上に座標を表示', s.showControls],
+    ['Follow the tool during a cycle', s.autoCamera],
+    ['Show toolpath', s.showPath],
+    ['Work light', s.light],
+    ['Control and spindle sounds', s.sound],
+    ['Show work coordinates', s.showControls],
   ] as const
   return (
     <>
@@ -244,108 +244,119 @@ function Settings({ s }: Props) {
           </button>
         ))}
       </div>
-      <p className="modal-intro">ワークの交換とバイスの開閉は、3D 画面の「段取り」から行えます。</p>
-      {!s.canRestore && <p className="message-note">機械を復帰して RESET を押すと初期化できます。</p>}
+      <p className="modal-intro">Use Setup in the 3D view to replace the stock and operate the vise.</p>
+      {!s.canRestore && (
+        <p className="message-note">Clear any stop or alarm and press RESET to restore the setup.</p>
+      )}
       <button className="secondary" disabled={!s.canRestore} onClick={() => s.open('restore')}>
         <RotateCcw />
-        機械とワークを初期状態に戻す
+        Restore machine and stock
       </button>
       <p className="modal-intro">
-        独立した教育用シミュレーターです。実機接続・加工条件の検証には対応していません。
+        Independent educational simulator. It cannot control a real machine or verify cutting conditions.
       </p>
     </>
   )
 }
 const instructions = [
   [
-    'サンプルを実行',
+    'First cut',
     [
       [
-        '開始',
-        '左下の再生ボタンか、操作盤の緑色の CYCLE START を押します。初期状態は電源オン・原点復帰済みです。',
+        'Run O01001',
+        'The simulator starts powered and homed. Press the green play button or CYCLE START. T01 cuts a pocket, then T02 drills four holes.',
       ],
       [
-        '一時停止',
-        'FEED HOLD で送りを止めます。主軸は回転を続け、CYCLE START で再開します。RESET は実行を中止します。',
-      ],
-      ['非常停止', '赤い非常停止ボタンを押すと主軸も止まります。再度押して解除し、RESET で復帰します。'],
-      ['観察', 'ドラッグで回転、右ドラッグで平行移動、ホイールでズーム。視点ボタンで構図を戻せます。'],
-      [
-        '段取り',
-        '3D 画面の「段取り」で寸法と材質を選び、「バイスを開く」→「交換して固定」の順に押します。加工結果を残して締め直す場合は「バイスを閉じる」を押します。原点や工具補正は変わりません。',
+        'Travel demo',
+        'Select O01005 for a spindle-off sweep of the X and Y travel at Z home. Try Inside for the table and SMTC for the T31 exchange. The supplied examples use Setting 9 MM.',
       ],
       [
-        '加工面の測定',
-        '停止中に上面の定規ボタンを押し、ワーク上で2点を選択。元の素材上面中心を基準に、最大 0.25 mm 間隔の格子から座標と深さを読みます。',
+        'Watch the change',
+        'Choose SMTC for a cutaway of the side-mount tool changer. Use 0.5× speed to follow both grippers. CURRENT COMMANDS shows the tool table.',
       ],
-      ['電源再投入', 'POWER OFF → POWER ON の後はドアを閉じ、POWER UP で全軸を原点に戻します。'],
       [
-        'やり直し',
-        'RESET は軸位置と切削結果を保持します。最初から試すには、設定で「機械とワークを初期状態に戻す」を選びます。',
+        'Pause',
+        'Space or FEED HOLD pauses motion. The spindle can keep turning. CYCLE START resumes and RESET cancels.',
+      ],
+      [
+        'Inspect',
+        'Choose Top after the program finishes. Use the ruler to pick the floor and the uncut top. The depth difference is 5.00 mm. The grid spacing is at most 0.25 mm.',
+      ],
+      [
+        'Restart',
+        'Settings → Restore machine and stock clears cuts and resets tool locations. RESET alone keeps the existing setup.',
       ],
     ],
   ],
   [
-    'ジョグと補正',
+    'Setup',
     [
       [
-        '手動送り',
-        'HANDLE JOG でモードを切り替えます。±X・±Y・±Z を押して軸を選び、ハンドルをドラッグして送ります。軸キーの長押しも使えます。',
+        'Stock',
+        'Select Setup, choose dimensions in mm, open the vise and replace the stock. Closing without replacement keeps the existing cuts.',
       ],
       [
-        '目盛り',
-        'HANDLE JOG の右4キーは左から 0.001 / 0.01 / 0.1 / 1 mm です。JOG LOCK は再度押すか FEED HOLD で解除します。',
+        'Work origin',
+        'The starting G54 is the top center of the 32 mm stock. Installing a 40 mm blank raises that face by 8 mm without changing offsets.',
       ],
       [
-        '座標と補正',
-        'POSITION で座標表、OFFSET で工具長・ワーク補正を表示。セルを選び、数値と ENTER で設定します。初期 G54 は素材上面の中心です。',
+        'Jog',
+        'Select HANDLE JOG, an increment and an axis. Turn the handle or hold an axis key. FEED HOLD cancels JOG LOCK. Machine specs changes the display and jog units.',
       ],
       [
-        '工具径補正',
-        'G41 / G42 の D 番号に対応する Dia と右端の Wear が経路に反映されます。サンプル O01004 では T03 の値を使います。',
+        'Offsets',
+        'Tap OFFSET to switch tables. Select a cell, type a value and press ENTER. H controls length compensation. D uses size plus wear. Setting 40 chooses diameter or radius. Neither value resizes the physical tool.',
       ],
       [
-        '測定',
-        'ワーク補正の対象セルで PART ZERO SET、工具補正では TOOL OFFSET MEASURE で現在位置を登録します。工具の実寸は固定です。',
+        'Tool table',
+        'Use CURRENT COMMANDS → Tool Table to see the 30 physical pockets. Enter T31 or P30 in MDI and press ATC FWD to exchange a loaded tool.',
+      ],
+      [
+        'Recovery',
+        'After a virtual E-stop, release the button and press RESET. After a power cycle, close the door and use POWER UP to home.',
       ],
     ],
   ],
   [
-    '編集・手動入力',
+    'Programs',
     [
       [
-        'プログラム',
-        '左下のファイル名から選択・新規作成・読み込みができます。鉛筆で編集します。読み込みだけでは動きません。',
+        'Files',
+        'Click the program name to select, create or import a file. The pencil edits the current program. Files you save stay in this browser.',
+      ],
+      [
+        'Units',
+        'SETTING or Machine specs changes Setting 9. G20 requires INCH and G21 requires MM. Settings 77 and 162 control numbers without decimal points.',
       ],
       [
         'MDI',
-        'MDI を押し、例として G90 G00 X20 Y10 を入力。ENTER で行を追加し、CYCLE START で実行します。ERASE PROGRAM で消去できます。',
+        'Select MDI and type a command. ENTER adds a line. CYCLE START runs the buffer. ERASE PROGRAM clears it.',
       ],
       [
-        'EDIT',
-        'カーソルで行を選び、入力して INSERT で次行に挿入、ALTER で置換。DELETE で行削除、UNDO で復元します。MEMORY で運転に戻ります。',
+        'Editing',
+        'Use INSERT to add a block, ALTER to replace it, DELETE to remove it and UNDO to revert. Return to MEMORY to run.',
       ],
       [
-        '経路確認',
-        'GRAPHICS → CYCLE START で液晶上に描画します。PROGRAM で戻ります。SINGLE BLOCK で1行ずつ進めます。',
+        'Preview',
+        'Use GRAPHICS and then CYCLE START to draw the program without moving the virtual axes. F3 overlays the path in 3D. SINGLE BLOCK pauses after each block.',
       ],
       [
-        '保存先',
-        'エディターで保存したプログラムはブラウザのローカルストレージに保存します。サンプルへのキー編集と MDI は一時的です。',
+        'Simulation limits',
+        'The model supports a subset of three-axis G and M codes. No macros, probing, rotary axes, servo dynamics or full assembly collision checks. Consult the sources in Machine specs.',
       ],
     ],
   ],
   [
-    'ショートカット',
+    'Shortcuts',
     [
-      ['Ctrl / ⌘ + Enter', 'CYCLE START'],
-      ['Space', 'FEED HOLD（運転中）'],
-      ['Esc', 'RESET / ダイアログを閉じる'],
-      ['Shift + Esc', '非常停止'],
-      ['↑ ↓ ← →', 'カーソル移動。ジョグ時は X / Y 軸送り'],
-      ['PageUp / PageDown', 'ページ移動。ジョグ時は Z 軸送り'],
-      ['F1 / F2', 'プログラム一覧 / エディター'],
-      ['F3 / F4', '工具経路 / 画面拡大'],
+      ['Ctrl / ⌘ + Enter', 'Start or resume'],
+      ['Space', 'Feed hold'],
+      ['Esc', 'Reset or close dialog'],
+      ['Shift + Esc', 'Emergency stop'],
+      ['Arrow keys', 'Cursor or X and Y jog'],
+      ['Page Up / Down', 'Page or Z jog'],
+      ['F1 / F2', 'Programs / Editor'],
+      ['F3 / F4', 'Toolpath / Expand display'],
     ],
   ],
 ] as const
@@ -369,8 +380,8 @@ function Help() {
         ))}
       </dl>
       <p className="modal-intro">
-        Haas
-        公式ソフトではありません。Gコードは一部に対応し、干渉判定と材料除去は簡易モデルです。実機の安全確認や加工の検証には使えません。
+        Independent simulation with a limited NC parser, simplified collisions and approximate timing. Never
+        use it to validate a real setup or program.
       </p>
     </>
   )
@@ -391,7 +402,7 @@ function Expanded({ s }: Props) {
       </div>
       <div className="dialog-actions">
         <button className="secondary danger" onClick={() => s.press('EMERGENCY STOP')}>
-          {s.emergency ? '停止解除' : '非常停止'}
+          {s.emergency ? 'Release stop' : 'E-stop'}
         </button>
         <button className="secondary" onClick={() => s.press('RESET')}>
           <RotateCcw />
@@ -415,16 +426,15 @@ function Confirm({ s }: Props) {
     restore = s.dialog === 'restore'
   const name = s.mode === 'MDI' ? 'MDI' : s.library[s.listIndex]?.name
   const message = restore
-    ? '軸位置、工具、補正値、加工数、バイスと材料を初期状態に戻します。選択中のプログラム、保存済みファイル、MDI の内容は保持します。'
+    ? 'Restore the starting position, tools, offsets, part count, vise and stock? This keeps your files, selected program, spindle option, units and MDI text.'
     : release
-      ? '主軸から T' + s.modal.tool + ' を取り外しますか？'
-      : name + ' を消去しますか？'
+      ? 'Remove T' + s.modal.tool + ' from the spindle?'
+      : 'Erase ' + name + '?'
   const execute = () => {
     if (restore) return s.restore()
     if (erase) return s.erase()
     if (release) {
-      s.modal.tool = 0
-      s.modal.h = 0
+      s.manualTool()
       s.close()
     }
   }
@@ -433,26 +443,27 @@ function Confirm({ s }: Props) {
       <p className="confirm-message">{message}</p>
       <div className="dialog-actions">
         <button className="secondary" onClick={() => s.close()}>
-          キャンセル
+          Cancel
         </button>
         <button className="primary" disabled={restore && !s.canRestore} onClick={execute}>
-          {restore ? '初期状態に戻す' : release ? '取り外す' : '消去する'}
+          {restore ? 'Restore setup' : release ? 'Remove tool' : 'Erase'}
         </button>
       </div>
     </>
   )
 }
 const titles = {
-  keypad: '拡大キー',
-  screen: 'コントロール画面',
-  editor: 'プログラム編集',
-  programs: 'プログラム',
-  settings: '設定',
-  help: '操作ガイド',
-  setup: '段取り',
-  restore: '機械とワークの初期化',
-  erase: 'プログラムの消去',
-  release: '工具の取り外し',
+  machine: 'Machine specs',
+  keypad: 'Expanded keypad',
+  screen: 'Control display',
+  editor: 'Edit program',
+  programs: 'Programs',
+  settings: 'Settings',
+  help: 'Guide',
+  setup: 'Setup',
+  restore: 'Restore machine and stock',
+  erase: 'Erase program',
+  release: 'Remove tool',
 }
 function Modal({ s, children }: Props & { children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -477,7 +488,7 @@ function Modal({ s, children }: Props & { children: ReactNode }) {
       <div className="modal-body">
         <div className="dialog-title">
           <h2>{titles[s.dialog!]}</h2>
-          <button className="icon-btn" aria-label="閉じる" onClick={() => s.close()}>
+          <button className="icon-btn" aria-label="Close" onClick={() => s.close()}>
             <X size={20} />
           </button>
         </div>
@@ -487,6 +498,7 @@ function Modal({ s, children }: Props & { children: ReactNode }) {
   )
 }
 const dialogs = {
+  machine: MachineSpecs,
   keypad: KeypadView,
   editor: Editor,
   programs: Programs,

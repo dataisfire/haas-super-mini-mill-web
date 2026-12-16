@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { SMM } from '../cnc/machine'
 import {
   group,
   box,
@@ -15,7 +16,7 @@ import {
   canvasMap,
   type XYZ,
 } from './parts'
-import { modelBadge, warnings, specLabel, emblem } from './labels'
+import { modelBadge, emblem } from './labels'
 import { cabinetKeys, cabinetMonitor, type MachineState } from './monitor'
 
 // Soft occlusion at joints where the narrow overhangs are sub-pixel from afar.
@@ -60,234 +61,358 @@ function windowFilm(g: T.Group, x: number, y: number, z: number, w: number, h: n
   })
   decal(g, map, w, h, x, y, z, false)
 }
+// All dimensions in mm. World +Y is elevation and +Z is toward the
+// operator. The spindle centerline is X=Z=0. MLD pages 1–3 and the
+// redesign brochure constrain the silhouettes and accessory positions.
+const { layout } = SMM
+const leftEdge = -1005,
+  rightEdge = 790
+const front = layout.spindleDepth,
+  rear = front - layout.shellDepth
+const doorL = -355,
+  doorR = doorL + layout.doorOpening + 72
+
+function tank(g: T.Group) {
+  // 45-gallon external roll-out tank, sloped front, casters and filters.
+  const pan = group(g, -753, 0, -174)
+  box(pan, m.carbon, 678, 142, 1760, 0, 148, -25, 8)
+  box(pan, m.dark, 676, 18, 1870, 0, 89, 0, 5)
+  box(pan, m.gunmetal, 604, 12, 1480, 0, 222, -90, 2)
+  box(pan, m.black, 560, 8, 730, 0, 229, 240, 2)
+  for (const sign of [-1, 1]) {
+    const x = sign * 338
+    box(pan, m.dark, 9, 158, 1850, x, 162, 0, 2)
+    box(pan, m.gunmetal, 30, 10, 1844, x, 243, 0, 2)
+    for (const z of [-783, 780]) {
+      cylinder(pan, m.black, 49, 40, x * 0.76, 49, z).rotation.z = Math.PI / 2
+      cylinder(pan, m.steel, 22, 47, x * 0.76, 49, z).rotation.z = Math.PI / 2
+      for (const n of [-1, 1]) box(pan, m.satin, 6, 59, 19, x * 0.76 + n * 26, 72, z, 3)
+    }
+    box(pan, m.gunmetal, 25, 113, 80, sign * 186, 160, 815, 3)
+    bolt(pan, sign * 186, 153, 857)
+  }
+  box(pan, m.carbon, 690, 89, 15, 0, 132, 914, 2)
+  box(pan, m.satin, 676, 7, 18, 0, 225, 853, 2)
+  for (let i = 0; i < 23; i++) box(pan, m.dark, 5, 7, 182, 12 * i - 132, 228, 726)
+  // Reservoir extends across the back. Pump and washdown plumbing.
+  box(g, m.dark, 1330, 190, 458, -428, 159, -1055, 8)
+  box(g, m.gunmetal, 1332, 23, 462, -426, 256, -1055, 3)
+  for (const x of [-948, -749]) {
+    cylinder(g, m.carbon, 73, 215, x, 373, -1148)
+    cylinder(g, m.blue, 67, 22, x, 491, -1148)
+    cylinder(g, m.satin, 32, 48, x, 517, -1148)
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      box(g, m.black, 6, 170, 8, x + 72 * Math.sin(a), 378, -1148 + 72 * Math.cos(a))
+    }
+    tube(g, m.rubber, 14, [
+      [x, 503, -1149],
+      [x, 634, -1148],
+      [-685, 708, -890],
+      [-500, 646, -489],
+    ])
+  }
+  tube(g, m.blue, 9, [
+    [-928, 493, -1109],
+    [-927, 557, -917],
+    [-862, 429, -486],
+    [-690, 316, -160],
+    [-658, 404, 51],
+  ])
+  // Left discharge opening and elbow.
+  const chute = group(g, -1040, 0, 443)
+  cylinder(chute, m.dark, 87, 330, 56, 415, 0).rotation.z = Math.PI / 2
+  box(chute, m.dark, 183, 145, 190, -74, 471, 0, 14).rotation.z = -0.73
+  box(chute, m.dark, 211, 15, 232, -114, 619, 0, 3)
+  box(chute, m.carbon, 211, 16, 227, -114, 451, 0, 3)
+  for (const z of [-111, 111]) box(chute, m.base, 211, 168, 12, -114, 535, z, 2)
+  box(chute, m.rubber, 12, 149, 214, -21, 532, 0)
+}
+
 function plinth(parent: T.Group) {
   const g = group(parent)
+  // Narrow cast pedestal below the wide sheet-metal pan.
+  box(g, m.cast, 700, 203, 1130, 0, 196, -87, 24)
+  box(g, m.dark, 727, 44, 1152, 0, 100, -77, 9)
+  for (const sign of [-1, 1]) {
+    const x = sign * 329
+    for (const z of [-573, 431]) {
+      cylinder(g, m.satin, 26, 62, x, 45, z, 67)
+      cylinder(g, m.rubber, 67, 11, x, 6, z)
+      cylinder(g, m.gunmetal, 16, 87, x, 94, z)
+      cylinder(g, m.chrome, 31, 17, x, 84, z, 31, 6)
+    }
+    profile(
+      g,
+      m.carbon,
+      [
+        [-72, 0],
+        [72, 0],
+        [35, 99],
+        [-35, 99],
+      ],
+      6,
+      sign * 160,
+      171,
+      482,
+      3,
+    )
+    box(g, m.cast, 74, 107, 850, sign * 291, 315, -68, 6)
+  }
+  box(g, m.carbon, 1587, 93, 1023, -103, 351, 59, 6)
+  box(g, m.base, 1590, 165, 1040, -103, 475, 66, 5)
+  for (let i = 0; i < 9; i++) bolt(g, -870 + i * 191, 364, 572)
   profile(
     g,
-    m.base,
+    m.enamel,
     [
-      [-1140, 544],
-      [1140, 544],
-      [1140, 242],
-      [1071, 128],
-      [-1071, 128],
-      [-1140, 242],
+      [leftEdge, 704],
+      [leftEdge + 103, 563],
+      [rightEdge - 103, 563],
+      [rightEdge, 704],
     ],
-    1200,
+    layout.shellDepth - 8,
     0,
     0,
-    112,
-    4,
+    (front + rear) / 2,
+    3,
   )
-  box(g, m.carbon, 2150, 64, 1090, 0, 121, 98, 8)
-  box(g, m.rubber, 2280, 4, 1170, 0, 546, 111)
-  for (const sign of [-1, 1]) {
-    for (const z of [-370, 490]) {
-      cylinder(g, m.gunmetal, 36, 64, sign * 848, 40, z, 75)
-      cylinder(g, m.rubber, 75, 14, sign * 848, 7, z)
-      cylinder(g, m.steel, 26, 80, sign * 848, 92, z)
-      cylinder(g, m.gunmetal, 40, 20, sign * 848, 67, z, 40, 6)
-    }
-    box(g, m.rubber, 3, 382, 2, sign * 569, 355, 716)
-    box(g, m.rubber, 286, 95, 5, sign * 420, 270, 717, 2)
-    box(g, m.base, 280, 90, 6, sign * 420, 269, 721, 3)
-    for (const x of [-120, 120]) bolt(g, sign * 420 + x, 289, 725, 5)
-    box(g, m.dark, 1135, 5, 6, sign * 568, 237, 716)
+  box(g, m.rubber, 1588, 6, 1030, -102, 558, 78)
+  box(g, m.carbon, 148, 164, 60, -615, 324, 536, 5)
+  cylinder(g, m.dark, 59, 99, 747, 448, 444).rotation.z = Math.PI / 2
+  cylinder(g, m.gunmetal, 51, 18, 802, 448, 444).rotation.z = Math.PI / 2
+  for (let i = 0; i < 11; i++) box(g, m.black, 5, 75, 4, 701 + 9 * i, 447, 500)
+  tank(g)
+  // Column and rear electrical enclosure.
+  box(g, m.cast, 631, 1598, 391, 0, 1097, -625, 34)
+  box(g, m.dark, 345, 180, 300, 8, 1950, -659, 12)
+  box(g, m.wall, 958, 1438, 295, 45, 1200, -976, 12)
+  box(g, m.enamel, 940, 1413, 17, 45, 1200, -1126, 4)
+  box(g, m.dark, 128, 344, 38, 373, 1218, -1142, 8)
+  box(g, m.red, 45, 111, 42, 373, 1205, -1168, 4)
+  box(g, m.steel, 203, 243, 238, 311, layout.changerHeight - 109, -978, 4)
+  for (let i = 0; i < 14; i++) {
+    box(g, m.carbon, 307, 6, 2, -146, 1456 + 12 * i, -1136)
+    box(g, m.dark, 146, 6, 3, 310, 1994 + 10 * i, -1098)
   }
-  // Casting, column and the cabinet on the back.
-  box(g, m.cast, 1010, 455, 1050, 0, 347, -643, 36)
-  box(g, m.dark, 675, 1640, 580, 0, 1335, -728, 18)
-  box(g, m.base, 486, 1350, 365, 0, 1577, -620, 10)
-  box(g, m.enamel, 910, 1325, 232, 60, 1122, -1060, 12)
-  box(g, m.wall, 888, 1296, 17, 60, 1122, -1184, 4)
-  box(g, m.dark, 136, 420, 38, 388, 1256, -1204, 8)
-  box(g, m.red, 51, 130, 42, 388, 1250, -1240, 5)
-  for (let i = 0; i < 18; i++) box(g, m.dark, 316, 7, 2, -150, 1435 + 13 * i, -1194)
-  for (const x of [-288, 288]) {
-    cylinder(g, m.satin, 40, 190, x, 106, -977)
-    cylinder(g, m.rubber, 40, 14, x, 7, -977)
-  }
+  box(g, m.enamel, 154, 1220, 288, 558, 1151, -601, 6)
+  box(g, m.satin, 21, 1192, 282, 639, 1151, -601, 3)
+  for (const y of [673, 1506]) bolt(g, 652, y, -639, 8, 'right')
   batch(g)
 }
 function side(g: T.Group, sign: number) {
-  const panel = group(g, sign * 1121, 0, 88)
+  const x = sign === 1 ? rightEdge - 14 : leftEdge + 14
+  const panel = group(g, x, 0, (front + rear) / 2)
   panel.rotation.y = (sign * Math.PI) / 2
-  box(panel, m.enamel, 1145, 263, 46, 0, 680, 0, 5)
-  box(panel, m.enamel, 1145, 365, 46, 0, 1596, 0, 5)
-  for (const s of [-1, 1]) {
-    box(panel, m.enamel, 229, 617, 46, s * 458, 1112, 0, 5)
-    box(panel, m.rubber, 12, 611, 7, s * 341, 1112, 23, 3)
-    for (const y of [724, 1009, 1294, 1579, 1727]) bolt(panel, s * 536, y, 24, 6)
+  const { windowBottom: lo, windowTop: hi, shellDepth: d, shellHeight: h } = layout
+  const cy = (lo + hi) / 2
+  // Tall side glazing and guides. The optional automatic lift isn't driven.
+  box(panel, m.enamel, d, lo - 701, 28, 0, (701 + lo) / 2, 0, 3)
+  box(panel, m.enamel, d, h - hi, 28, 0, (hi + h) / 2, 0, 4)
+  for (const n of [-1, 1]) {
+    const w = (d - 583) / 2
+    box(panel, m.enamel, w, hi - lo + 3, 28, (n * (d - w)) / 2, cy, 0, 3)
+    box(panel, m.satin, 16, hi - lo + 12, 32, n * 296, cy, 1, 2)
+    box(panel, m.rubber, 10, hi - lo, 20, n * 286, cy, 6, 2)
+    for (const y of [728, 950, 1312, 1620, 1753]) bolt(panel, n * (d / 2 - 24), y, 15)
   }
-  box(panel, m.glass, 678, 615, 12, 0, 1112, 10, 3)
-  windowFilm(panel, 0, 1112, 17, 676, 595)
-  for (const y of [809, 1414]) {
-    box(panel, m.dark, 693, 24, 32, 0, y, 17, 5)
-    box(panel, m.satin, 683, 4, 24, 0, y + 11, 31)
-  }
-  box(panel, m.satin, 674, 50, 14, 0, 1356, 31, 4)
-  tube(panel, m.chrome, 10, [
-    [-144, 1356, 35],
-    [-138, 1356, 72],
-    [-90, 1356, 84],
-    [90, 1356, 84],
-    [138, 1356, 72],
-    [144, 1356, 35],
+  box(panel, m.glass, 567, hi - lo, 9, 0, cy, 4, 2)
+  windowFilm(panel, 0, cy, 10, 567, hi - lo)
+  for (const y of [lo, hi]) box(panel, m.satin, 590, 17, 18, 0, y, 13, 2)
+  // Bottom lift handle and side trim.
+  box(panel, m.enamel, 548, 52, 18, 0, lo + 49, 16, 3)
+  tube(panel, m.satin, 10, [
+    [-75, lo + 52, 20],
+    [-70, lo + 52, 61],
+    [70, lo + 52, 61],
+    [75, lo + 52, 20],
   ])
-  for (const x of [-148, 148]) bolt(panel, x, 1356, 44, 12)
-  box(panel, m.satin, 1144, 18, 51, 0, 1771, 0, 4)
-  box(panel, m.glass, 849, 452, 7, -sign * 92, 2004, -19, 2)
-  for (const z of [-415, 415]) {
-    const x = z - sign * 92
-    box(panel, m.gunmetal, 6, 438, 4, x, 2008, -19)
-    box(panel, m.satin, 46, 116, 19, x, 1813, -8, 4)
-    bolt(panel, x, 1837, 3, 7)
+  box(panel, m.enamel, 352, 55, 41, 0, hi + 87, 24, 3)
+  for (const n of [-1, 1]) bolt(panel, n * 151, hi + 88, 46)
+  box(panel, m.wall, d, 12, 38, 0, h - 7, 0, 2)
+  // Top panel with a central cutout for the moving head and SMTC.
+  if (sign > 0) {
+    box(g, m.enamel, rightEdge - 212, 18, d - 35, (rightEdge + 212) / 2, h - 12, (front + rear) / 2, 4)
+    const cap = box(g, m.satin, 168, 8, 168, 570, h, 120, 26)
+    cap.rotation.y = Math.PI / 4
+    for (const z of [-371, 26, 322, 542]) bolt(g, 768, h, z, 5, 'top')
+  } else {
+    box(g, m.enamel, 799, 18, 280, -605, h - 12, front - 144, 3)
+    box(g, m.enamel, 94, 18, d, -958, h - 12, (front + rear) / 2, 3)
+    for (const x of [-362, -758, -967]) bolt(g, x, h, 561, 5, 'top')
   }
-  box(panel, m.gunmetal, 840, 6, 6, -sign * 92, 2231, -18)
-  for (const y of [1710, 1751]) for (const x of [-376, 0, 316]) bolt(panel, x, y, 25)
 }
 
 function frontSides(g: T.Group) {
-  for (const sign of [-1, 1]) {
-    box(g, m.enamel, 573, 1228, 156, sign * 857, 1162, 574, 5)
-    box(g, m.enamel, 570, 205, 1020, sign * 855, 1675, 19, 6)
-    box(g, m.enamel, 560, 180, 190, sign * 859, 700, 605, 5)
-    box(g, m.satin, 25, 1132, 103, sign * 582, 1165, 578, 4)
-    for (const x of [620, 1107]) for (const y of [616, 1005, 1394, 1727]) bolt(g, sign * x, y, 653, 5.5)
-  }
-  box(g, m.dark, 1141, 262, 113, 0, 677, 656, 5)
-  box(g, m.satin, 1146, 36, 143, 0, 804, 647, 3)
-  box(g, m.gunmetal, 1148, 9, 53, 0, 824, 654, 2)
-  box(g, m.carbon, 1192, 90, 110, 0, 1734, 587, 4)
-  box(g, m.base, 1176, 12, 147, 0, 1714, 585, 2)
-  box(g, m.dark, 1182, 35, 63, 0, 1765, 630, 3)
-  for (const sign of [-1, 1]) {
-    const x = sign * 516
-    box(g, m.red, 79, 97, 37, x, 1779, 644, 6)
-    box(g, m.rubber, 50, 56, 6, x, 1786, 665, 4)
-    box(g, m.dark, 51, 36, 13, x, 1775, 670, 2)
-    for (const a of [-16, 16]) bolt(g, x + a, 1768, 677, 5)
-    for (let i = 0; i < 3; i++) bolt(g, sign * (62 + i * 156), 1753, 663)
-  }
-  shadowBelow(g, 502, 145, -865, 1357, 654, 0.53)
-  shadowBelow(g, 533, 200, -865, 936, 654, 0.55)
-  shadowBelow(g, 465, 249, 891, 1108, 654, 0.48)
-  shadowBelow(g, 439, 93, 876, 797, 654)
-  shadowBelow(g, 1137, 66, 0, 787, 715)
-  // VF badge, socket shelf and inspection shelves.
-  decal(g, modelBadge(), 353, 208, -890, 1618, 654)
-  decal(g, specLabel(), 134, 203, -982, 1130, 654)
-  decal(g, warnings(), 213, 191, -790, 1136, 654)
-  decal(g, warnings(2), 71, 55, -636, 868, 654)
-  box(g, m.enamel, 494, 68, 235, -865, 1386, 764, 6)
-  for (let i = 0; i < 5; i++)
-    for (const z of [720, 820]) {
-      const x = -1048 + i * 92
-      cylinder(g, m.steel, 36, 4, x, 1422, z)
-      cylinder(g, m.rubber, 30, 6, x, 1423, z)
-      if ((i === 0 || i === 2 || i === 3) && z === 820) {
-        cylinder(g, m.gunmetal, 31, 23, x, 1434, z)
-        cylinder(g, m.chrome, 27, 10, x, 1449, z)
-        cylinder(g, m.steel, 13, 49, x, 1477, z, 22)
-        cylinder(g, m.black, 9, 6, x, 1502, z)
-      }
+  const h = layout.shellHeight
+  for (const [a, b] of [
+    [leftEdge, doorL],
+    [doorR, rightEdge],
+  ]) {
+    const x = (a + b) / 2,
+      w = b - a
+    box(g, m.enamel, w, h - 702, 41, x, (h + 702) / 2, front - 21, 4)
+    box(g, m.enamel, w, 120, 76, x, 684, front - 41, 3)
+    for (const px of [a + 23, b - 23]) {
+      for (const y of [780, 1334, 1736]) bolt(g, px, y, front, 4)
     }
-  for (const y of [670, 934]) {
-    const shelf = group(g, -865, y, 792)
-    if (y === 670) shelf.rotation.x = 0.12
-    box(shelf, y === 670 ? m.enamel : m.satin, 511, 25, 294, 0, 0, 0, 4)
-    box(shelf, m.enamel, 504, 19, 10, 0, 16, 143, 2)
-    for (const side of [-1, 1]) {
-      const wall = profile(
-        shelf,
-        m.enamel,
-        [
-          [-142, 0],
-          [142, 0],
-          [142, 146],
-          [80, 146],
-          [-142, 20],
-        ],
-        7,
-        side * 251,
-        6,
-        0,
-        2,
-      )
-      wall.rotateY(Math.PI / 2)
+    box(g, m.wall, 8, h - 707, 47, b === doorL ? b - 3 : a + 3, (h + 707) / 2, front - 28, 2)
+  }
+  const cx = (doorL + doorR) / 2,
+    w = doorR - doorL
+  box(g, m.carbon, w, 278, 85, cx, 697, front - 39, 4)
+  box(g, m.satin, w, 32, 113, cx, 836, front - 49, 2)
+  box(g, m.gunmetal, w, 9, 68, cx, 856, front - 53, 1)
+  box(g, m.carbon, w, 45, 83, cx, h - 24, front - 49, 3)
+  box(g, m.base, w + 4, 8, 95, cx, h - 49, front - 56, 2)
+  box(g, m.dark, w, 21, 286, cx, h - 12, front - 143, 3)
+  for (const x of [doorL + 25, cx, doorR - 25]) bolt(g, x, h - 21, front - 5)
+  box(g, m.carbon, 62, 72, 79, 213, h + 28, front - 43, 4)
+  box(g, m.gunmetal, 26, 31, 45, 213, h + 12, front, 3)
+  bolt(g, 213, h + 13, front + 24, 6)
+  // Left accessory rack with 5, 4, 4 and 3 tapered sockets.
+  const rackX = -724
+  decal(g, modelBadge(), 229, 222, -859, 1658, front + 1)
+  shadowBelow(g, 501, 104, rackX, 1440, front + 1)
+  shadowBelow(g, 485, 171, rackX, 976, front + 1, 0.42)
+  shadowBelow(g, 450, 86, rackX, 709, front + 1)
+  const shelf = profile(
+    g,
+    m.enamel,
+    [
+      [-241, -157],
+      [241, -157],
+      [241, 49],
+      [163, 157],
+      [-163, 157],
+      [-241, 49],
+    ],
+    98,
+    rackX,
+    1499,
+    front + 157,
+    3,
+  )
+  shelf.geometry.translate(0, 0, -49)
+  shelf.position.z += 49
+  shelf.rotateX(Math.PI / 2)
+  for (let i = 0; i < 4; i++) {
+    const n = [5, 4, 4, 3][i]
+    for (let j = 0; j < n; j++) {
+      const x = rackX + 80 * (j - (n - 1) / 2)
+      const z = front + 51 + i * 75
+      cylinder(g, m.gunmetal, 32, 4, x, 1551, z)
+      cylinder(g, m.rubber, 27, 4, x, 1552, z)
     }
   }
-  // Tool rack below the console.
-  box(g, m.satin, 466, 20, 125, 865, 798, 704, 4)
-  for (let i = 0; i < 8; i++) {
-    cylinder(g, m.dark, 16, 4, 674 + 55 * i, 809, 722)
-    box(g, m.dark, 21, 4, 48, 674 + 55 * i, 809, 743)
+  const shelfY = 974
+  box(g, m.satin, 485, 27, 321, rackX, shelfY, front + 159, 3)
+  box(g, m.enamel, 485, 19, 322, rackX, 705, front + 161, 3)
+  box(g, m.enamel, 485, 37, 13, rackX, 716, front + 318, 3)
+  for (const n of [-1, 1]) {
+    const x = rackX + 236 * n
+    profile(
+      g,
+      m.enamel,
+      [
+        [-155, 0],
+        [155, 0],
+        [155, 182],
+        [94, 182],
+        [-155, 46],
+      ],
+      9,
+      x,
+      709,
+      front + 156,
+      3,
+    ).rotateY(Math.PI / 2)
+    box(g, m.enamel, 13, 96, 318, x, shelfY - 49, front + 159, 3)
+    bolt(g, x, 955, front + 321, 4)
   }
-  const mallet = group(g, 742, 790, 760)
-  cylinder(mallet, m.steel, 10, 159, 0, -29, 0)
-  cylinder(mallet, m.rubber, 16, 152, 0, -120, 0)
-  cylinder(mallet, m.gunmetal, 30, 116, 0, 37, 0).rotation.z = Math.PI / 2
-  for (const x of [-56, 56]) cylinder(mallet, m.ivory, 28, 22, x, 37, 0).rotation.z = Math.PI / 2
+  // Side latch, washdown line and right accessory ledge.
+  box(g, m.dark, 55, 96, 27, -984, 1192, front + 18, 3)
+  cylinder(g, m.black, 11, 126, -951, 1223, front + 43).rotation.z = -1.03
+  box(g, m.gunmetal, 46, 80, 24, -427, 862, front + 16, 3)
   tube(g, m.rubber, 9, [
-    [655, 1036, 743],
-    [650, 888, 796],
-    [620, 500, 817],
-    [674, 426, 832],
-    [729, 523, 805],
-    [720, 846, 754],
+    [-426, 860, front + 32],
+    [-407, 760, front + 50],
+    [-328, 520, front + 50],
+    [-350, 379, front + 83],
   ])
-  tube(g, m.red, 13, [
-    [1036, 836, 730],
-    [1032, 767, 749],
-    [1030, 690, 761],
-    [1037, 613, 772],
+  const coil: XYZ[] = []
+  for (let j = 0; j < 155; j++)
+    coil.push([-350 + Math.cos(j * 0.63) * 32, 386 - j * 1.5, front + 83 + Math.sin(j * 0.63) * 32])
+  tube(g, m.rubber, 7, coil, 216)
+  tube(g, m.rubber, 8, [
+    coil.at(-1)!,
+    [-426, 145, front + 80],
+    [-530, 169, front + 46],
+    [-567, 303, front - 20],
   ])
-  cylinder(g, m.chrome, 10, 124, 1035, 849, 739)
+  box(g, m.satin, 212, 25, 163, 503, 826, front + 79, 3)
+  for (let i = 0; i < 4; i++) cylinder(g, m.dark, 16, 4, 427 + 50 * i, 840, front + 96)
+  shadowBelow(g, 238, 70, 503, 815, front + 1)
+  shadowBelow(g, 445, 129, 548, 1162, front + 1, 0.25)
+  tube(g, m.rubber, 9, [
+    [328, 1152, 675],
+    [329, 695, 725],
+    [365, 173, 766],
+    [452, 147, 777],
+    [494, 442, 752],
+    [416, 774, 744],
+  ])
+  box(g, m.carbon, 24, 142, 28, 405, 859, 744, 6).rotation.z = 0.19
+  cylinder(g, m.satin, 9, 89, 409, 964, 745)
 }
 
-function makeDoor(parent: T.Group, sign: number) {
+function makeDoor(parent: T.Group) {
   const d = group(parent)
-  const x = sign * 287
-  box(d, m.glass, 477, 743, 11, sign * 286, 1266, 611, 4)
-  windowFilm(d, sign * 300, 1261, 618, 434, 689)
-  box(d, m.dark, 559, 82, 45, x, 1650, 604, 6)
-  box(d, m.carbon, 561, 93, 52, x, 868, 610, 6)
-  box(d, m.dark, 76, 865, 49, sign * 43, 1253, 610, 5)
-  box(d, m.dark, 54, 836, 49, sign * 545, 1251, 610, 4)
-  for (const y of [918, 1604]) box(d, m.rubber, 456, 12, 24, x + sign * 13, y, 612, 2)
-  for (const t of [87, 513]) box(d, m.rubber, 13, 697, 19, sign * t, 1261, 615, 3)
-  box(d, m.black, 8, 874, 43, sign * 5, 1256, 603)
-  const handle = sign * 49
-  for (const y of [989, 1291]) {
-    cylinder(d, m.carbon, 29, 17, handle, y, 641).rotation.x = Math.PI / 2
-    cylinder(d, m.chrome, 25, 12, handle, y, 652).rotation.x = Math.PI / 2
+  const x = (doorL + doorR) / 2,
+    z = front - 82
+  // Single sliding door. Latch and pull handle stay at its right edge.
+  box(d, m.glass, 486, 732, 12, x, 1292, z)
+  windowFilm(d, x, 1292, z + 8, 482, 718)
+  for (const n of [-1, 1]) {
+    box(d, m.dark, 76, 896, 54, x + n * 276, 1299, z, 4)
+    box(d, m.rubber, 13, 767, 30, x + n * 235, 1291, z + 10, 3)
+    for (const y of [889, 1115, 1475, 1719]) bolt(d, x + n * 270, y, z + 29, 4)
   }
-  tube(d, m.chrome, 17, [
-    [handle, 989, 646],
-    [handle, 989, 703],
-    [handle, 1011, 728],
-    [handle, 1064, 728],
-    [handle, 1219, 728],
-    [handle, 1269, 728],
-    [handle, 1291, 703],
-    [handle, 1291, 646],
+  for (const y of [895, 1695]) {
+    box(d, m.dark, 540, 86, 54, x, y, z, 5)
+    box(d, m.rubber, 479, 11, 26, x, y + (y < 1100 ? 45 : -45), z + 7, 2)
+  }
+  box(d, m.carbon, 13, 881, 23, doorR - 8, 1296, z + 20, 2)
+  const handle = doorR - 45
+  for (const y of [990, 1304]) {
+    cylinder(d, m.carbon, 27, 21, handle, y, z + 32).rotation.x = Math.PI / 2
+    cylinder(d, m.chrome, 22, 12, handle, y, z + 49).rotation.x = Math.PI / 2
+  }
+  tube(d, m.chrome, 16, [
+    [handle, 990, z + 42],
+    [handle, 990, z + 108],
+    [handle, 1022, z + 141],
+    [handle, 1100, z + 141],
+    [handle, 1250, z + 141],
+    [handle, 1290, z + 129],
+    [handle, 1304, z + 98],
+    [handle, 1304, z + 43],
   ])
-  for (const t of [47, 536]) for (const y of [853, 1673]) bolt(d, sign * t, y, 638, 6)
   batch(d)
   d.userData.action = 'door'
   return d
 }
 
 function machinePanel(parent: T.Group) {
-  const g = group(parent, 950, 1424, 918)
-  g.rotation.y = -0.1
-  box(g, m.wall, 456, 616, 212, 0, -48, -141, 8)
+  const g = group(parent, 540, 1468, 810)
+  g.rotation.y = -0.07
+  g.scale.setScalar(0.98)
+  box(g, m.enamel, 456, 499, 182, 0, 0, -122, 8)
   box(g, m.satin, 456, 492, 44, 0, 0, -20, 6)
   box(g, m.gunmetal, 464, 499, 17, 0, 0, -49, 6)
-  box(g, m.satin, 456, 115, 214, 0, -304, -110, 4)
-  box(g, m.dark, 101, 12, 11, 0, -298, 0, 6)
+  box(g, m.enamel, 64, 488, 128, -180, 1, -211, 5)
   box(g, m.black, 302, 223, 16, 54, 107, 7, 6)
-  box(g, m.satin, 130, 69, 229, 98, 181, -338, 6)
+  box(g, m.enamel, 132, 64, 194, -175, 211, -170, 6)
   for (const x of [-217, 217]) for (const y of [-230, -137, 97, 232]) bolt(g, x, y, 4)
   const face = canvasMap(192, 192, (c) => {
     c.beginPath()
@@ -356,18 +481,16 @@ export function enclosure(parent: T.Group) {
   side(shell, -1)
   frontSides(shell)
   batch(shell)
-  contact(g, 3180, 2420, 0, 4, -30, 0.34, 0.61)
-  contact(g, 2590, 1630, 0, 5, 80, 0.65, 0.38)
+  contact(g, 2670, 2140, 0, 4, -30, 0.34, 0.61)
+  contact(g, 1890, 1450, 0, 5, 80, 0.65, 0.38)
   contact(g, 1490, 1100, 0, 5, -680, 0.38, 0.36)
-  const left = makeDoor(g, -1),
-    right = makeDoor(g, 1)
+  const door = makeDoor(g)
   const update = machinePanel(g)
   return {
     group: g,
     update(s: MachineState) {
       const t = s.door * s.door * (3 - 2 * s.door)
-      left.position.x = -466 * t
-      right.position.x = 466 * t
+      door.position.x = -layout.doorOpening * t
       if (g.visible) update(s)
     },
   }

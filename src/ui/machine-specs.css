@@ -1,0 +1,213 @@
+.modal.modal-machine {
+  width: min(660px, 94vw);
+}
+.spec-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.spec-sheet h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.spec-sheet h3 small,
+.spec-note,
+.spec-links span {
+  color: #506177;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.52;
+}
+.spec-config,
+.spec-data,
+.spec-links,
+.spec-tool-summary,
+.spec-pockets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 20px;
+  margin: 0;
+}
+.spec-config label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.spec-config select {
+  width: 100%;
+  padding: 9px;
+  font-size: 14px;
+  border-radius: 7px;
+  border: 1px solid #b4bfcd;
+  background: white;
+}
+.spec-travel {
+  padding: 15px;
+  background: #f2f5f8;
+  border-radius: 9px;
+  display: grid;
+  gap: 10px;
+}
+.spec-axis {
+  display: grid;
+  grid-template-columns: 18px 7ch 1fr 1.5ch 9ch;
+  gap: 8px;
+  font: 13px var(--mono);
+  align-items: center;
+}
+.spec-axis output,
+.spec-axis span {
+  text-align: right;
+}
+.spec-axis output {
+  font-weight: 700;
+}
+.spec-track {
+  position: relative;
+  height: 7px;
+  border-radius: 3px;
+  background: #d2dbe5;
+}
+.spec-track:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to right, #fafbfd 0 1px, transparent 1px 10%);
+}
+.spec-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  width: 7px;
+  height: 15px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #fff;
+}
+.spec-sheet .x {
+  color: #ce1228;
+}
+.spec-sheet .y {
+  color: #087753;
+}
+.spec-sheet .z {
+  color: #145bb2;
+}
+.spec-data > div {
+  padding: 4px 0 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #e2e6ed;
+  font-size: 12px;
+}
+.spec-data dt,
+.spec-tool-summary span {
+  color: #58677b;
+}
+.spec-data dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 650;
+}
+.spec-tool-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.spec-tool-summary > div {
+  font-size: 12px;
+  display: grid;
+  gap: 6px;
+}
+.spec-tool-summary b {
+  font-size: 14px;
+}
+.spec-pockets {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.spec-pockets > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  background: #f0f3f7;
+  border-radius: 5px;
+  padding: 10px 7px;
+  font: 13px var(--mono);
+}
+.spec-pockets span {
+  font-size: 11px;
+  color: #556377;
+}
+.spec-pockets .active {
+  background: #194f91;
+  color: white;
+}
+.spec-pockets .active span {
+  color: #e1edff;
+}
+.spec-links a {
+  color: #114f95;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 0;
+  text-decoration: none;
+  border-top: 1px solid #dde4ee;
+}
+.spec-links a:hover b {
+  text-decoration: underline;
+}
+.spec-links b {
+  font-size: 13px;
+}
+.spec-links svg {
+  display: inline;
+  vertical-align: middle;
+}
+@media (max-width: 615px) {
+  .spec-sheet {
+    gap: 12px;
+  }
+  .spec-data,
+  .spec-links,
+  .spec-config {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .spec-axis {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .spec-travel {
+    padding: 10px;
+  }
+  .spec-tool-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .spec-pockets {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .spec-pockets > div {
+    padding: 7px 6px;
+  }
+  .spec-sheet .guide-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .spec-sheet .guide-tabs button {
+    font-size: 12px;
+    padding: 9px 1px;
+  }
+  .modal-machine .modal-body {
+    padding: 15px;
+    gap: 12px;
+  }
+}

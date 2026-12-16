@@ -1,9 +1,18 @@
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { readFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 import './notices.mjs'
 
+// Local reference copies are optional and stay outside the standalone
+// simulator. Only expose links if all three documents accompany this build.
+const documents = await readdir('release/references').catch(() => [])
+const offlinePdfs = [
+  'Haas-Mill-Operators-Manual-96-8210-V.pdf',
+  'SMINIMILL-Layout-2024-01.pdf',
+  'Mini-Mill-Redefined.pdf',
+].every((file) => documents.includes(file))
 const { output } = await build({
+  define: { 'import.meta.env.VITE_LOCAL_HAAS_PDFS': JSON.stringify(offlinePdfs ? 'yes' : 'no') },
   configFile: false,
   plugins: [react()],
   base: './',
@@ -41,5 +50,5 @@ if (
   throw new Error('HTML still needs assets or is missing an embedded component')
 }
 await mkdir('release', { recursive: true })
-await writeFile('release/VF-2-Simulator.html', html)
-console.log('release/VF-2-Simulator.html · ' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB')
+await writeFile('release/Super-Mini-Mill-Simulator.html', html)
+console.log('release/Super-Mini-Mill-Simulator.html · ' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB')

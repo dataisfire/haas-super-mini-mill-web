@@ -85,7 +85,7 @@ test('Compensation rejects interference, missing cancellation, invalid registers
   const lead = 'G01 G41 D01 X20 F600\n'
   for (const source of [
     'G01 G41 X20 F600',
-    'G01 G41 D21 X20 F600',
+    'G01 G41 D32 X20 F600',
     'G1 G42 D01 X1 F100\nX20\nG40 X30',
     lead + 'X30',
     lead + 'X30\nM30',

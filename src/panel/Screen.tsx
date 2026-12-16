@@ -1,3 +1,4 @@
+import { SETTINGS } from '../cnc/settings'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   CirclePause,
@@ -12,7 +13,19 @@ import {
 } from 'lucide-react'
 import { type Pendant, offsetFields } from './pendant'
 import { activeCodes, type Plan } from '../cnc/planner'
-import { AXES, fmt, clock, pad, point, STEPS, subtract, tip, TOOLS, type Point } from '../cnc/machine'
+import {
+  AXES,
+  fmt,
+  clock,
+  pad,
+  point,
+  SMM,
+  TABLE_CENTER,
+  subtract,
+  tip,
+  TOOLS,
+  type Point,
+} from '../cnc/machine'
 import './screen.css'
 
 type Props = { s: Pendant }
@@ -90,11 +103,11 @@ function Program({ s }: Props) {
       <div className="source">
         {s.mode === 'MDI' && !s.source && (
           <div className="mdi-hint">
-            下の入力欄に指令を入力
+            Type a command below.
             <br />
-            ENTER で行を追加
+            ENTER adds a line.
             <br />
-            CYCLE START で実行
+            CYCLE START runs it.
           </div>
         )}
         {lines.slice(start, start + 13).map((line, i) => {
@@ -186,7 +199,7 @@ function ProgramInfo({ s }: Props) {
           <span>{t?.kind ?? 'Empty'}</span>
           {t && (
             <>
-              <b>Ø{t.diameter}</b>
+              <b>Ø{s.inch ? s.readout(t.diameter) : t.diameter}</b>
               <EndMill index={m.tool} />
             </>
           )}
@@ -195,15 +208,17 @@ function ProgramInfo({ s }: Props) {
       <div className="pane coolant">
         <Bar onClick={() => s.press('COOLANT')}>Coolant</Bar>
         <b>{m.coolant ? 'ON' : 'OFF'}</b>
-        <small>85%</small>
-        <div className="gauge">
+        <small title="Tank capacity · level is not simulated">
+          {s.inch ? '45 gal' : SMM.coolantL + ' L'}
+        </small>
+        <div className="gauge" title="Nominal tank capacity">
           <div />
         </div>
       </div>
       <div className="info-spacer">
         {s.mode === 'JOG' ? (
           <b>
-            JOG &nbsp; {s.axis.toUpperCase()} &nbsp; {STEPS[s.step]} mm
+            JOG &nbsp; {s.axis.toUpperCase()} &nbsp; {s.jogStep} {s.unit}
           </b>
         ) : (
           <span>
@@ -213,7 +228,7 @@ function ProgramInfo({ s }: Props) {
                 ' D' +
                 pad(m.comp.d) +
                 ' · Ø' +
-                fmt(s.offsets.tools[m.comp.d - 1].diameter + s.offsets.tools[m.comp.d - 1].diaWear)
+                s.readout(s.offsets.tools[m.comp.d - 1].diameter + s.offsets.tools[m.comp.d - 1].diaWear)
               : s.active && s.segment?.kind === 'atc'
                 ? 'ATC  ·  T' + s.segment.tool
                 : s.singleBlock
@@ -260,7 +275,7 @@ function Monitor({ s }: Props) {
         <Data
           rows={[
             [s.modal.spindle === -1 ? 'CCW RPM' : 'Speed', s.rpm + ' RPM'],
-            ['Feedrate', fmt(s.feed, 1) + ' mm/min'],
+            ['Feedrate', s.feedReadout(s.feed)],
           ]}
         />
         <div className="ratios">
@@ -268,7 +283,7 @@ function Monitor({ s }: Props) {
           <span>S {s.spindleOverride}%</span>
           <span>R {s.rapidOverride}%</span>
         </div>
-        {meter(s.rpm / 81)}
+        {meter((100 * s.rpm) / s.maxRpm)}
       </div>
       <div className="pane readout">
         <Bar onClick={() => s.show('position')}>
@@ -278,8 +293,8 @@ function Monitor({ s }: Props) {
           {AXES.map((a) => (
             <div key={a}>
               <strong>{a.toUpperCase()}</strong>
-              <b>{fmt(p[a])}</b>
-              {meter(Math.abs(s.machine[a]) / { x: 7.62, y: 4.06, z: 5.08 }[a])}
+              <b>{s.readout(p[a])}</b>
+              {meter((100 * Math.abs(s.machine[a])) / SMM.travel[a])}
             </div>
           ))}
         </div>
@@ -322,7 +337,8 @@ function Positions({ s }: Props) {
         ))}
       </div>
       <div className="position-title">
-        mm <span>{s.mode === 'JOG' ? 'JOG ' + STEPS[s.step] + ' mm / div' : 'Actual Position'}</span>
+        {s.unit}{' '}
+        <span>{s.mode === 'JOG' ? 'JOG ' + s.jogStep + ' ' + s.unit + ' / div' : 'Actual Position'}</span>
       </div>
       {AXES.map((a) => (
         <button
@@ -334,7 +350,7 @@ function Positions({ s }: Props) {
           }}
         >
           <b>{a.toUpperCase()}</b>
-          <span>{fmt(sets[s.posTab][1][a])}</span>
+          <span>{s.readout(sets[s.posTab][1][a])}</span>
         </button>
       ))}
     </>
@@ -357,7 +373,10 @@ function Offsets({ s }: Props) {
       <table className="offsets">
         <thead>
           <tr>
-            {(work ? ['WCS', 'X', 'Y', 'Z'] : ['Tool', 'Length', 'Wear', 'Dia', 'Wear']).map((name, i) => (
+            {(work
+              ? ['WCS', 'X', 'Y', 'Z']
+              : ['Tool', 'Length', 'Wear', s.radiusMode ? 'Rad' : 'Dia', 'Wear']
+            ).map((name, i) => (
               <th key={i}>{name}</th>
             ))}
           </tr>
@@ -367,7 +386,7 @@ function Offsets({ s }: Props) {
             const r = i + start
             const fields = work
               ? AXES.map((k) => s.offsets.work[r][k])
-              : offsetFields.map((k) => s.offsets.tools[r][k])
+              : offsetFields.map((_, col) => s.toolOffset(r, col))
             return (
               <tr key={r} className={r === s.row ? 'row-current' : ''}>
                 <th>{work ? 'G' + (54 + r) : 'T' + pad(r + 1)}</th>
@@ -382,7 +401,7 @@ function Offsets({ s }: Props) {
                       }}
                       className={r === s.row && j === s.column ? 'here' : ''}
                     >
-                      {fmt(value)}
+                      {s.readout(value)}
                     </button>
                   </td>
                 ))}
@@ -392,7 +411,7 @@ function Offsets({ s }: Props) {
         </tbody>
       </table>
       <div className="offset-foot">
-        mm &nbsp; <kbd>ENTER</kbd> 値を設定 &nbsp; <kbd>OFFSET</kbd> 切替
+        {s.unit} &nbsp; <kbd>ENTER</kbd> Set value &nbsp; <kbd>OFFSET</kbd> Switch
       </div>
     </>
   )
@@ -436,8 +455,19 @@ function Graphics({ s }: Props) {
   const p = s.isGraphics ? tip(s.graphicsPos, s.block?.modal.tool ?? s.modal.tool) : point()
   const preview = s.preview
   const { halfX, halfY, blank } = s.stock
-  const w = Math.max(100, halfX + 20)
-  const h = Math.max(67, halfY + 17)
+  const [w, h] = useMemo(() => {
+    let x = Math.max(100, halfX + 20),
+      y = Math.max(67, halfY + 17)
+    if (preview)
+      for (const block of preview.blocks)
+        for (const seg of block.segments) {
+          for (const end of [seg.from, seg.to]) {
+            x = Math.max(x, Math.abs(end.x - TABLE_CENTER.x) + 10)
+            y = Math.max(y, Math.abs(end.y - TABLE_CENTER.y) + 10)
+          }
+        }
+    return [x, y]
+  }, [preview, halfX, halfY])
   return (
     <div className="graphics-view">
       <svg viewBox={[-w, -h, 2 * w, 2 * h].join(' ')}>
@@ -454,7 +484,7 @@ function Graphics({ s }: Props) {
         {preview && <Traces plan={preview} />}
         {s.isGraphics && <circle cx={p.x} cy={-p.y} r="3" fill="#db3040" />}
       </svg>
-      <b>{preview ? 'CYCLE START で描画 · XY' : 'プログラムを確認してください'}</b>
+      <b>{preview ? 'CYCLE START to draw · XY' : 'Check the program.'}</b>
     </div>
   )
 }
@@ -466,20 +496,53 @@ function PaneContent({ s }: Props) {
   if (s.display === 'current')
     return (
       <>
-        <Bar>Active G &amp; M Codes</Bar>
-        <div className="modal-codes">
-          {activeCodes(s.modal).map((code) => (
-            <b key={code}>{code}</b>
+        <div className="lcd-tabs">
+          {['Active G & M Codes', 'Tool Table'].map((name, i) => (
+            <button
+              key={name}
+              className={s.toolTable === !!i ? 'here' : ''}
+              onClick={() => {
+                s.toolTable = !!i
+                s.changed()
+              }}
+            >
+              {name}
+            </button>
           ))}
         </div>
-        <Data
-          rows={[
-            ['S command', s.modal.rpm + ' RPM'],
-            ['F command', s.modal.feed + ' mm/min'],
-            ['Tool', s.modal.tool],
-            ['Removed', fmt(s.stock.removed / 1000, 2) + ' cm³'],
-          ]}
-        />
+        {s.toolTable ? (
+          <>
+            <div className="pocket-header">
+              <strong>Spindle {s.modal.tool ? 'T' + pad(s.modal.tool) : 'Empty'}</strong>
+              <span>Active P{pad(s.activePocket)}</span>
+              <span>SMTC 30+1</span>
+            </div>
+            <div className="pocket-table">
+              {s.pockets.map((tool, i) => (
+                <div key={i} data-pocket={i + 1} className={s.activePocket === i + 1 ? 'station' : ''}>
+                  <span>P{pad(i + 1)}</span>
+                  <b>{tool ? 'T' + pad(tool) : '—'}</b>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="modal-codes">
+              {activeCodes(s.modal).map((code) => (
+                <b key={code}>{code}</b>
+              ))}
+            </div>
+            <Data
+              rows={[
+                ['S command', s.modal.rpm + ' RPM'],
+                ['F command', s.feedReadout(s.modal.feed)],
+                ['Tool', s.modal.tool],
+                ['Removed', fmt(s.stock.removed / 1000, 2) + ' cm³'],
+              ]}
+            />
+          </>
+        )}
       </>
     )
   if (s.display === 'diagnostic')
@@ -490,11 +553,11 @@ function PaneContent({ s }: Props) {
           ['Door', s.doorOpen ? 'OPEN' : 'CLOSED'],
           ['Servo', s.ok ? 'ENABLED' : 'OFF'],
           ['Spindle', s.rpm + ' RPM'],
-          ['ATC', s.toolChange ? 'CHANGING' : 'READY'],
-          ['Pocket', 'T' + pad(s.modal.tool) + ' / 20'],
+          ['SMTC 30+1', s.toolChange ? 'CHANGING' : 'READY'],
+          ['Pocket', 'P' + pad(s.activePocket) + ' / ' + SMM.pockets],
           ['Chip auger', s.auger === 1 ? 'FWD' : s.auger === -1 ? 'REV' : 'OFF'],
           ['Coolant', s.modal.coolant ? 'ON' : 'OFF'],
-          ['Control', 'SIMULATION'],
+          ['Machine', 'SUPER MINI MILL'],
         ]}
       />
     )
@@ -523,24 +586,30 @@ function PaneContent({ s }: Props) {
       </>
     )
   }
-  if (s.display === 'setting')
+  if (s.display === 'setting') {
+    const start = Math.max(0, Math.min(s.settingIndex - 2, SETTINGS.length - 6))
     return (
       <>
-        {['加工時に工具へズーム', '工具経路を表示', '機内照明', '操作音と主軸音'].map((title, i) => (
+        <Bar>
+          Mill settings · {s.settingIndex + 1} / {SETTINGS.length}
+        </Bar>
+        {SETTINGS.slice(start, start + 6).map(({ id, label }, i) => (
           <button
-            key={title}
-            className={'list-line' + (i === s.settingIndex ? ' here' : '')}
-            onClick={() => {
-              s.settingIndex = i
-              s.toggleSetting(i)
-            }}
+            key={id}
+            data-setting={id}
+            className={'list-line' + (start + i === s.settingIndex ? ' here' : '')}
+            onClick={() => s.cycleSetting(start + i)}
           >
-            {title}
-            <b>{[s.autoCamera, s.showPath, s.light, s.sound][i] ? 'ON' : 'OFF'}</b>
+            <span>
+              {id} &nbsp; {label}
+            </span>
+            <b>{s.settings[id]}</b>
           </button>
         ))}
+        <div className="setting-foot">↑ ↓ Select &nbsp; ← → Change &nbsp; ENTER Next</div>
       </>
     )
+  }
   return (
     <div className="alarm-page">
       <strong>{s.alarm || 'No Active Alarms'}</strong>
@@ -572,8 +641,8 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
           {!expanded && (
             <button
               className="lcd-expand"
-              title="画面を拡大（F4）"
-              aria-label="画面を拡大"
+              title="Expand display (F4)"
+              aria-label="Expand display"
               onClick={() => s.open('screen')}
             >
               <Maximize2 />
@@ -626,13 +695,13 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
                       ? 'HANDLE SCROLL'
                       : s.mode === 'MDI'
                         ? 'Manual Data Input'
-                        : 'Simulator · MM')}
+                        : 'SMM · ' + s.unit.toUpperCase())}
           </div>
         </div>
         {s.emergency && (
           <div className="alarm-overlay">
             <b>EMERGENCY STOP</b>
-            <span>非常停止ボタンを解除し、RESET を押してください</span>
+            <span>Release the E-stop, then press RESET.</span>
           </div>
         )}
       </div>

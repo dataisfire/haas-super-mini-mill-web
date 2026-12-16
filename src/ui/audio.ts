@@ -1,4 +1,5 @@
 import type { Pendant } from '../panel/pendant'
+import { TOOLS } from '../cnc/machine'
 
 // Entirely synthesized locally and initialized only on a user gesture.
 export function setupAudio(s: Pendant) {
@@ -7,7 +8,7 @@ export function setupAudio(s: Pendant) {
   let last = ''
   const sync = () => {
     if (!audio) return
-    const key = [s.sound, s.rpm, s.stock.cutting, document.hidden].join()
+    const key = [s.sound, s.rpm, s.modal.tool, s.stock.cutting, document.hidden].join()
     if (last === key) return
     last = key
     const t = audio.currentTime
@@ -17,7 +18,8 @@ export function setupAudio(s: Pendant) {
       0.05,
     )
     spin.frequency.setTargetAtTime(46 + (s.rpm / 60) * 2, t, 0.16)
-    teeth.frequency.setTargetAtTime(90 + (s.rpm / 60) * (s.stock.cutting ? 7 : 4), t, 0.16)
+    const flutes = TOOLS[s.modal.tool - 1]?.flutes ?? 1
+    teeth.frequency.setTargetAtTime((s.rpm / 60) * (s.stock.cutting ? flutes : 1), t, 0.16)
   }
   const click = (e: Event) => {
     if (!s.sound || !window.AudioContext) return

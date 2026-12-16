@@ -57,7 +57,7 @@ function Drawing({ blank }: { blank: Blank }) {
       className="blank-drawing"
       viewBox="0 0 302 206"
       role="img"
-      aria-label={'交換後の寸法図　' + dimensions(blank)}
+      aria-label={'New stock dimensions · ' + dimensions(blank)}
     >
       <defs>
         <linearGradient id="blank-light" x1="0" x2="1" y1="0" y2="0.7">
@@ -108,22 +108,22 @@ export function Setup({ s }: { s: Pendant }) {
     s.setView(
       s.view === 'top' || Math.abs(s.physical.x) > 120 || Math.abs(s.physical.y) > 100 ? 'top' : 'tool',
     )
-    s.inform(MATERIALS[material] + '　' + dimensions(next) + ' を固定しました')
+    s.inform(MATERIALS[material] + ' ' + dimensions(next) + ' clamped')
   }
   return (
     <>
       <div className="mounted">
         <div>
           <div className="mounted-title">
-            <b>現在のワーク</b>
+            <b>Current stock</b>
             <span className={'vise-status' + (s.viseOpen ? ' open' : '')}>
-              {s.viseOpen ? '開放中' : '固定中'}
+              {s.viseOpen ? 'Vise open' : 'Clamped'}
             </span>
           </div>
           <strong>
-            {MATERIALS[mounted.material]}　{dimensions(mounted)}
+            {MATERIALS[mounted.material]} {dimensions(mounted)}
           </strong>
-          <span className="removed-volume">除去体積　{fmt(s.stock.removed / 1000, 2)} cm³</span>
+          <span className="removed-volume">Removed · {fmt(s.stock.removed / 1000, 2)} cm³</span>
         </div>
         <button
           className={s.viseOpen ? 'secondary' : 'primary'}
@@ -131,23 +131,23 @@ export function Setup({ s }: { s: Pendant }) {
           onClick={() => s.toggleVise()}
         >
           {s.viseOpen ? <LockKeyhole /> : <LockKeyholeOpen />}
-          {s.viseOpen ? 'バイスを閉じる' : 'バイスを開く'}
+          {s.viseOpen ? 'Close vise' : 'Open vise'}
         </button>
       </div>
       <div className="setup-editor">
         <div className="blank-heading">
-          <b>交換するワーク</b>
+          <b>New stock</b>
           <button
             onClick={() => {
               setDraft(fields(DEFAULT_BLANK))
               setMaterial(DEFAULT_BLANK.material)
             }}
           >
-            <RotateCcw size={14} /> 標準素材に戻す
+            <RotateCcw size={14} /> Standard stock
           </button>
         </div>
         <div className="blank-options">
-          {valid ? <Drawing blank={next} /> : <div className="blank-placeholder">寸法を確認してください</div>}
+          {valid ? <Drawing blank={next} /> : <div className="blank-placeholder">Check dimensions</div>}
           <div className="blank-fields">
             {DIMENSIONS.map(({ key, axis, label, min, max }) => (
               <label key={key}>
@@ -168,11 +168,11 @@ export function Setup({ s }: { s: Pendant }) {
                 />
                 <span>mm</span>
                 <small>
-                  {min}〜{max}
+                  {min}–{max}
                 </small>
               </label>
             ))}
-            <div className="materials" role="group" aria-label="材質">
+            <div className="materials" role="group" aria-label="Material">
               {(Object.keys(MATERIALS) as Blank['material'][]).map((id) => (
                 <button key={id} aria-pressed={id === material} onClick={() => setMaterial(id)}>
                   <i style={{ backgroundColor: color(id) }} />
@@ -185,21 +185,21 @@ export function Setup({ s }: { s: Pendant }) {
         <div className="stock-center">
           <div>
             <Crosshair size={15} />
-            上面中心（G{s.modal.wcs} 基準）
+            Top center in G{s.modal.wcs}
             <code>
               {valid
                 ? 'X ' +
                   fmt(center.x) +
-                  '　Y ' +
+                  ' Y ' +
                   fmt(center.y) +
-                  '　Z ' +
+                  ' Z ' +
                   (center.z >= 0.0005 ? '+' : '') +
                   fmt(center.z) +
                   ' mm'
                 : '—'}
             </code>
           </div>
-          <p>原点と工具補正は保持されます。変更は操作盤の OFFSET で行います。</p>
+          <p>Work and tool offsets stay fixed. Edit them with OFFSET.</p>
         </div>
       </div>
       <div className="setup-footer">
@@ -210,19 +210,19 @@ export function Setup({ s }: { s: Pendant }) {
               {blocked}
             </>
           ) : s.viseOpen ? (
-            '今のワークを使う場合は「バイスを閉じる」を押します。'
+            'Close the vise to keep the current stock.'
           ) : (
-            'バイスを開くと交換できます。'
+            'Open the vise to change stock.'
           )}
-          {s.stock.removed > 0 && <strong>交換すると切削結果は消去されます。</strong>}
+          {s.stock.removed > 0 && <strong>Replacing stock clears all cuts.</strong>}
         </div>
         <div className="dialog-actions">
           <button className="secondary" onClick={() => s.close()}>
-            {s.viseOpen ? '3D画面に戻る' : 'キャンセル'}
+            {s.viseOpen ? 'Back to 3D' : 'Cancel'}
           </button>
           <button className="primary" disabled={!s.viseOpen || !!blocked} onClick={exchange}>
             <Check />
-            交換して固定
+            Replace and clamp
           </button>
         </div>
       </div>

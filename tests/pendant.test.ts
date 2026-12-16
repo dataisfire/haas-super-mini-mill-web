@@ -139,7 +139,7 @@ test('Stock exchange will not embed a tool. Setup restore preserves files and re
   s.press('CYCLE START')
   s.tick(8)
   assert.ok(s.stock.removed > 0)
-  assert.match(s.setupBlock(), /工具が現在のワーク/)
+  assert.match(s.setupBlock(), /Tool overlaps the current stock/)
   assert.equal(s.toggleVise(), false)
   assert.equal(s.replaceStock(s.stock.blank), false)
   assert.ok(s.stock.removed > 0)

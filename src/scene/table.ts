@@ -15,7 +15,7 @@ import {
   canvasMap,
   decal,
 } from './parts'
-import { VISE, VF2 } from '../cnc/machine'
+import { VISE, SMM, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
 import { finishes } from './materials'
 import type { Controller } from '../cnc/controller'
@@ -192,11 +192,11 @@ function clampVise(parent: T.Group) {
       bolt(jaw, x, 129, sign * 47, 6, 'top')
     }
     for (const x of [-1, 1]) {
-      box(g, m.cast, 39, 13, 36, x * 109, 24, sign * 125, 2)
-      cylinder(g, m.steel, 8.5, 32, x * 114, 16, sign * 125)
-      cylinder(g, m.gunmetal, 13, 5, x * 114, 33, sign * 125)
-      cylinder(g, m.chrome, 11, 10, x * 114, 39, sign * 125, 11, 6)
-      bolt(g, x * 114, 44, sign * 125, 5, 'top')
+      box(g, m.cast, 39, 13, 36, x * 109, 24, sign * SMM.table.pitch, 2)
+      cylinder(g, m.steel, 8.5, 32, x * 114, 16, sign * SMM.table.pitch)
+      cylinder(g, m.gunmetal, 13, 5, x * 114, 33, sign * SMM.table.pitch)
+      cylinder(g, m.chrome, 11, 10, x * 114, 39, sign * SMM.table.pitch, 11, 6)
+      bolt(g, x * 114, 44, sign * SMM.table.pitch, 5, 'top')
     }
   }
   box(g, m.vise, 127, 56, 37, 0, 49, 145, 7)
@@ -234,62 +234,86 @@ function clampVise(parent: T.Group) {
   }
 }
 export function table(parent: T.Group, stock: Stock) {
-  const cross = group(parent, 0, VF2.tableHeight, 0)
+  const cross = group(parent, 0, SMM.tableHeight, 0)
   const slide = group(cross)
   const body = group(slide)
-  const { width: w, depth: d } = VF2.table
-  box(body, m.cast, w - 6, 88, d - 4, 0, -76, 0, 5)
-  box(body, m.gunmetal, w, 24, d, 0, -37, 0, 2)
-  box(body, m.black, w - 1, 14, d, 0, -25, 0)
-  const rails = [-184, -133, -117, -8, 8, 117, 133, 184]
-  for (let i = 0; i < 8; i += 2) {
-    const size = rails[i + 1] - rails[i],
-      z = (rails[i + 1] + rails[i]) / 2
-    box(body, m.satin, w, 17, size, 0, -8.5, z, 1.1)
-    box(body, m.steel, w, 12, size - 10, 0, -22.5, z)
-  }
-  for (const z of [-125, 0, 125]) box(body, m.rubber, w - 1, 4, 19, 0, -26, z)
-  box(body, m.steel, w, 85, 8, 0, -65, d / 2, 1)
-  for (let i = 0; i < 8; i++) bolt(body, i * 122 - 427, -68, d / 2 + 4, 6)
-  for (const sign of [-1, 1]) {
-    box(body, m.steel, 216, 96, 381, sign * 565, -65, 0, 4)
-    box(body, m.satin, 227, 11, 385, sign * 566, -17, 0, 2)
-    for (let i = 0; i < 6; i++) {
-      bolt(body, sign * 662, -11, i * 65 - 162, 5, 'top')
-      bolt(body, sign * 466, -11, i * 65 - 162, 5, 'top')
+  // MLD page 6, section B-B. The visible T-slots have a narrow throat
+  // and a wider cavity underneath. The last 20 mm at either end are caps.
+  const { width: w, depth: d, undercut, throat, slot, undercutDepth, railLength } = SMM.table
+  const cut = throat + undercutDepth
+  box(body, m.cast, w - 6, 86, d - 4, 0, -cut - 43, 0, 5)
+  box(body, m.gunmetal, w, 22, d, 0, -cut - 11, 0, 2)
+  box(body, m.rubber, railLength, 2, d - 6, 0, -cut - 1, 0)
+  for (const [depth, opening, y] of [
+    [throat, slot, 0],
+    [undercutDepth, undercut, throat],
+  ]) {
+    let start = -d / 2
+    for (const center of [...SLOT_CENTERS, d / 2 + opening / 2]) {
+      const end = center - opening / 2
+      box(
+        body,
+        y === 0 ? m.satin : m.steel,
+        railLength,
+        depth,
+        end - start,
+        0,
+        -y - depth / 2,
+        (start + end) / 2,
+        y === 0 ? 1.1 : 0.4,
+      )
+      start = center + opening / 2
     }
-    box(body, m.gunmetal, 375, 14, 381, sign * 278, -115, 0, 4)
   }
+  const cap = (w - railLength) / 2
+  for (const n of [-1, 1]) {
+    const x = (n * (w - cap)) / 2
+    box(body, m.steel, cap, cut, d, x, -cut / 2, 0, 1)
+    for (const z of [-142, 0, 142]) {
+      cylinder(body, m.gunmetal, 5, 1, x, 0, z)
+      cylinder(body, m.black, 3, 1, x, 0.5, z, 3, 6)
+    }
+    for (const u of [37, 68, 99]) {
+      cylinder(body, m.gunmetal, 8, 0.6, u, 0.1, n * 57)
+      cylinder(body, m.black, 4, 0.7, u, 0.3, n * 57)
+    }
+    box(body, m.gunmetal, 90, 82, d + 14, n * (w / 2 + 45), -68, 0, 3)
+    box(body, m.satin, 91, 9, d + 20, n * (w / 2 + 45), -25, 0, 1)
+    for (const z of [-132, 0, 132]) bolt(body, n * (w / 2 + 78), -20, z, 4, 'top')
+    box(body, m.gunmetal, 375, 14, d, n * 243, -113, 0, 4)
+  }
+  box(body, m.steel, w, 75, 8, 0, -65, d / 2, 1)
+  for (let i = 0; i < 8; i++) bolt(body, i * 122 - 427, -68, d / 2 + 4, 6)
   const saddle = group(cross)
   profile(
     saddle,
     m.cast,
     [
-      [-368, -132],
-      [368, -132],
+      [-326, -132],
+      [326, -132],
       [271, -263],
       [-271, -263],
     ],
-    426,
+    344,
     0,
     0,
     0,
     7,
   )
-  box(saddle, m.dark, 742, 18, 440, 0, -125, 0, 4)
-  box(saddle, m.satin, 605, 36, 24, 0, -168, 220, 1)
+  box(saddle, m.dark, 657, 18, 350, 0, -125, 0, 4)
+  box(saddle, m.satin, 605, 36, 24, 0, -168, 176, 1)
   for (const sign of [-1, 1]) {
-    const cover = group(saddle, 0, -171, sign * 251)
+    const cover = group(saddle, 0, -171, sign * 197)
     box(cover, m.steel, 528, 15, 102, 0, 0, 0, 2)
     box(cover, m.gunmetal, 524, 18, 26, 0, -14, sign * 44, 2)
     box(cover, m.satin, 528, 24, 6, 0, -6, sign * 51, 1)
     for (const x of [-234, 234]) bolt(cover, x, -8, 55)
   }
-  box(saddle, m.dark, 222, 111, 200, 0, -217, 282, 14)
-  tube(saddle, m.rubber, 15, [
-    [343, -165, 153],
-    [271, -176, 355],
-    [97, -180, 308],
+  box(saddle, m.dark, 207, 98, 154, 0, -211, 213, 14)
+  tube(saddle, m.rubber, 12, [
+    [301, -165, 141],
+    [246, -178, 266],
+    [96, -182, 236],
   ])
   batch(saddle)
   batch(body)
@@ -316,13 +340,25 @@ export function table(parent: T.Group, stock: Stock) {
 
 export function interior(parent: T.Group) {
   const base = group(parent)
-  box(base, m.cast, 1970, 111, 899, 0, 427, 16, 11)
-  box(base, m.gunmetal, 694, 177, 818, 0, 491, -74, 14)
+  box(base, m.cast, 1700, 93, 888, -96, 478, 49, 11)
+  box(base, m.gunmetal, 649, 119, 810, 0, 514, 0, 14)
   for (const sign of [-1, 1]) {
-    box(base, m.steel, 42, 39, 843, sign * 221, 575, -37, 2)
-    box(base, m.wall, 844, 1300, 30, sign * 730, 1124, -459, 6)
-    const slope = box(base, m.steel, 525, 27, 1050, sign * 853, 535, 38, 2)
-    slope.rotation.z = sign * 0.34
+    box(base, m.steel, 42, 25, 780, sign * 221, 582, 10, 2)
+    // The left splash panel ends beneath the SMTC shroud.
+    const panelHeight = sign > 0 ? 1193 : 785
+    box(
+      base,
+      m.wall,
+      sign > 0 ? 484 : 700,
+      panelHeight,
+      30,
+      sign > 0 ? 549 : -655,
+      587.5 + panelHeight / 2,
+      -424,
+      6,
+    )
+    const slope = box(base, m.steel, sign > 0 ? 381 : 620, 25, 890, sign > 0 ? 597 : -692, 576, 45, 2)
+    slope.rotation.z = sign * 0.22
     box(base, m.dark, 70, 1290, 83, sign * 341, 1131, -437, 3)
     box(base, m.chrome, 22, 1286, 6, sign * 317, 1130, -393, 2)
     for (let i = 0; i < 16; i++) bolt(base, sign * 336, 572 + i * 78, -394, 5)
@@ -334,19 +370,20 @@ export function interior(parent: T.Group) {
     box(base, m.steel, 601, 63, 20, 0, y + 2, -387 + i * 0.7, 1)
     box(base, m.satin, 600, 5, 18, 0, y + 31, -380 + i * 0.7, 1)
   }
-  decal(base, specLabel(), 79, 132, 668, 1315, -441)
-  box(base, m.wall, 145, 165, 115, 927, 1513, -325, 6)
+  decal(base, specLabel(), 79, 132, 668, 1315, -407)
+  box(base, m.wall, 112, 150, 106, 689, 1540, -337, 6)
   for (const sign of [-1, 1]) {
-    box(base, m.gunmetal, 345, 44, 49, sign * 724, 1504, -403, 6)
-    box(base, new T.MeshBasicMaterial({ color: 0xfcffff }), 324, 35, 23, sign * 724, 1500, -376, 7)
+    const y = sign > 0 ? 1504 : 1335
+    box(base, m.gunmetal, 345, 44, 49, sign * 572, y, -403, 6)
+    box(base, new T.MeshBasicMaterial({ color: 0xfcffff }), 324, 35, 23, sign * 572, y - 4, -376, 7)
   }
   batch(base)
-  const auger = group(parent, -3, 464, 489)
-  cylinder(auger, m.gunmetal, 30, 2100).rotation.z = Math.PI / 2
+  const auger = group(parent, -135, 452, 455)
+  cylinder(auger, m.gunmetal, 30, 1700).rotation.z = Math.PI / 2
   const helix = new T.CatmullRomCurve3(
     Array.from(
-      { length: 420 },
-      (_, i) => new T.Vector3(i * 5 - 1050, Math.cos(i * 0.32) * 44, Math.sin(i * 0.32) * 44),
+      { length: 340 },
+      (_, i) => new T.Vector3(i * 5 - 850, Math.cos(i * 0.32) * 44, Math.sin(i * 0.32) * 44),
     ),
   )
   mesh(auger, m.steel, new T.TubeGeometry(helix, 520, 8, 7))

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { Controller } from '../src/cnc/controller'
 import { planProgram } from '../src/cnc/planner'
-import { point, tip, ORIGIN, distance, HOME, VF2, DEFAULT_POS } from '../src/cnc/machine'
+import { point, tip, ORIGIN, distance, HOME, SMM, DEFAULT_POS } from '../src/cnc/machine'
 
 const example = (id = 1) => readFileSync('examples/O0100' + id + '.nc', 'utf8')
 function finish(sim: Controller, dt = 0.1) {
@@ -35,6 +35,23 @@ for (const i of [1, 2, 3, 4])
     near(volumes[0], volumes[2], 0.0001)
   })
 
+test('Example 5 covers full XY travel at Z home and exchanges the last tool and T01 without cutting', () => {
+  const sim = new Controller()
+  const before = [...sim.pockets]
+  assert.ok(sim.start(example(5)), sim.alarm)
+  const legs = sim.plan!.blocks.flatMap((b) => b.segments).filter((seg) => seg.kind === 'feed')
+  assert.deepEqual(
+    legs.map((seg) => seg.to),
+    [point(-406.4, 0, 0), point(-406.4, -355.6, 0), point(0, -355.6, 0), point()],
+  )
+  assert.ok(sim.plan!.blocks.some((b) => b.modal.tool === 31))
+  finish(sim)
+  assert.equal(sim.stock.removed, 0)
+  assert.equal(sim.modal.tool, 1)
+  assert.deepEqual(sim.pockets, before)
+  near(distance(sim.machine, DEFAULT_POS), 0)
+})
+
 test('Full circles in either direction, short and long R arcs, helical Z', () => {
   const sim = new Controller()
   for (const g of ['G02', 'G03']) {
@@ -52,7 +69,10 @@ test('Absolute, incremental, machine and WCS, independent of the physical tip', 
   const sim = new Controller()
   sim.offsets.work[1].x += 40
   sim.offsets.tools[0].wear = -2
-  const end = planProgram('G55 G20 G90 G00 X1.\nG21 G91 Z-10.\nG90 G53 Y-100.\nG43 H1 Z0.', sim).end
+  sim.setInch(true)
+  const first = planProgram('G55 G20 G90 G00 X1.', sim)
+  sim.setInch(false)
+  const end = planProgram('G21 G55 G91 Z-10.\nG90 G53 Y-100.\nG43 H1 Z0.', { ...sim, machine: first.end }).end
   near(end.x, ORIGIN.x + 65.4)
   near(tip(end, 1).z, -2)
   near(end.y, -100)
@@ -130,7 +150,7 @@ test('Graphics, single block and M01, skip lines', () => {
   sim.singleBlock = false
   sim.start(text)
   sim.tick(10)
-  assert.equal(sim.holdReason, 'M01 選択停止')
+  assert.equal(sim.holdReason, 'M01 optional stop')
   sim.start(text)
   finish(sim)
   near(sim.work.y, 13)
@@ -146,13 +166,13 @@ test('Power cycle requires reference return, jog limits do not wrap', () => {
   sim.mode = 'JOG'
   sim.step = 3
   sim.spin(-900)
-  assert.equal(sim.machine.x, -VF2.travel.x)
+  assert.equal(sim.machine.x, -SMM.travel.x)
   sim.selectAxis('y', -1)
   sim.tick(0.2)
   sim.releaseAxis()
   assert.ok(sim.machine.y < 0)
   sim.jog(300)
-  assert.deepEqual(sim.machine, point(-762, 0, 0))
+  assert.deepEqual(sim.machine, point(-406.4, 0, 0))
 })
 test('Rapid and spindle-off material entry trip an alarm with no stock change', () => {
   for (const cmd of ['G00 Z-10', 'G01 Z-10 F100']) {

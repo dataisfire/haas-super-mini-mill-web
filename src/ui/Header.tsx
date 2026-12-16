@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, CircleHelp, Gauge, Maximize, Minimize, Settings2, Volume2, VolumeX } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronDown,
+  CircleHelp,
+  Gauge,
+  Maximize,
+  Minimize,
+  Settings2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { type Pendant } from '../panel/pendant'
 
 export function Header({ s }: { s: Pendant }) {
@@ -14,7 +24,7 @@ export function Header({ s }: { s: Pendant }) {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      s.inform('このブラウザでは全画面表示を利用できません')
+      s.inform('Fullscreen is unavailable in this browser.')
     }
   }
   return (
@@ -30,21 +40,30 @@ export function Header({ s }: { s: Pendant }) {
         </svg>
         <span className="separator" />
         <h1>
-          VF-2 <span>Simulator</span>
+          Super Mini Mill <span>Simulator</span>
         </h1>
       </div>
       <div role="status" className={'state state-' + (s.viseOpen && s.ok && !s.active ? 'hold' : s.status)}>
         <i />
         {s.statusText}
       </div>
-      <nav className="utilities" aria-label="シミュレーター">
+      <nav className="utilities" aria-label="Simulator controls">
+        <button
+          className="help specs"
+          title="Machine specs"
+          aria-label="Machine specs"
+          onClick={() => s.open('machine')}
+        >
+          <BookOpen />
+          <span>Machine specs</span>
+        </button>
         <label className="speed">
           <Gauge />
           <b>{s.speed}×</b>
           <ChevronDown size={14} />
           <select
-            title="シミュレーション速度"
-            aria-label="シミュレーション速度"
+            title="Playback speed"
+            aria-label="Playback speed"
             value={s.speed}
             onChange={(e) => {
               s.speed = Number(e.target.value)
@@ -61,26 +80,31 @@ export function Header({ s }: { s: Pendant }) {
         </label>
         <button
           className="audio icon-btn"
-          title={s.sound ? '消音' : '音を有効にする'}
-          aria-label="サウンド"
+          title={s.sound ? 'Mute' : 'Enable audio'}
+          aria-label="Sound"
           aria-pressed={s.sound}
           onClick={() => s.toggleSetting(3)}
         >
           {s.sound ? <Volume2 /> : <VolumeX />}
         </button>
-        <button className="icon-btn" aria-label="設定" title="設定" onClick={() => s.open('settings')}>
+        <button
+          className="icon-btn"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => s.open('settings')}
+        >
           <Settings2 />
         </button>
         <span className="separator" />
-        <button className="help" aria-label="操作ガイド" onClick={() => s.open('help')}>
+        <button className="help" aria-label="Guide" onClick={() => s.open('help')}>
           <CircleHelp />
-          <span>操作ガイド</span>
+          <span>Guide</span>
         </button>
         {document.fullscreenEnabled && (
           <button
             className="full-btn icon-btn"
-            title="全画面表示"
-            aria-label="全画面表示"
+            title="Fullscreen"
+            aria-label="Fullscreen"
             onClick={fullscreen}
           >
             {full ? <Minimize /> : <Maximize />}

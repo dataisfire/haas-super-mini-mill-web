@@ -1,7 +1,10 @@
 import {
   AXES,
   DEFAULT_BLANK,
+  DRILL_SLOPE,
+  HOLDER,
   MATERIALS,
+  SMM,
   TOOLS,
   VISE,
   clamp,
@@ -10,49 +13,66 @@ import {
   tip,
   type Blank,
   type Point,
+  type Tool,
 } from './machine'
 
 // These are limits of this virtual vise and height field, in millimetres.
 export const DIMENSIONS = [
-  { key: 'width', axis: 'X', label: '幅', min: 40, max: 240 },
-  { key: 'depth', axis: 'Y', label: '奥行', min: 30, max: 140 },
-  { key: 'height', axis: 'Z', label: '厚さ', min: 20, max: 80 },
+  { key: 'width', axis: 'X', label: 'width', min: 40, max: 240 },
+  { key: 'depth', axis: 'Y', label: 'depth', min: 30, max: 140 },
+  { key: 'height', axis: 'Z', label: 'height', min: 20, max: 80 },
 ] as const
 export function blankError(blank: Blank) {
   for (const { key, axis, min, max } of DIMENSIONS) {
     const n = blank[key]
     if (!Number.isFinite(n) || n < min || n > max || !Number.isInteger(n * 10))
-      return axis + ' は ' + min + '〜' + max + ' mm の範囲で、小数第1位まで入力してください。'
+      return axis + ' must be ' + min + '–' + max + ' mm, with up to one decimal place.'
   }
-  if (!Object.hasOwn(MATERIALS, blank.material)) return '材質を選んでください。'
+  if (!Object.hasOwn(MATERIALS, blank.material)) return 'Select a material.'
   return ''
 }
+
+// Conservative cylinders for the installed holder and nose. The gage
+// length comes from the 3D tool, independently of any programmed H value.
+const noseOnly = [HOLDER.nose]
+const assembly = [HOLDER.collet, HOLDER.nut, HOLDER.taper, HOLDER.flange, HOLDER.nose]
+const sections = (tool: Tool | undefined) => (tool ? assembly : noseOnly)
 
 // Check the current part, the proposed blank and the space swept by the
 // jaws. No register values enter this test, even with G49 in effect.
 export function setupCollision(machine: Point, tool: number, current: Blank, next: Blank = current) {
-  const r = (TOOLS[tool - 1]?.diameter ?? 64) / 2
-  const { x, y, z } = tip(machine, tool, stockOrigin(current))
-  const overlaps = (b: Blank) =>
-    z <= b.height - current.height + EPS &&
-    Math.hypot(Math.max(0, Math.abs(x) - b.width / 2), Math.max(0, Math.abs(y) - b.depth / 2)) <= r
-  if (overlaps(current)) return '工具が現在のワークに重なっています。'
-  if (overlaps(next)) return '工具が新しいワークに重なります。'
+  const cutter = TOOLS[tool - 1]
+  const p = tip(machine, tool, stockOrigin(current))
   const near = Math.min(current.depth, next.depth) / 2
   const far = Math.max(current.depth, next.depth) / 2 + VISE.jawDepth + VISE.gap
-  if (
-    z <= VISE.grip - current.height + EPS &&
-    Math.abs(x) <= VISE.jawWidth / 2 + r &&
-    Math.abs(y) >= near - r &&
-    Math.abs(y) <= far + r
-  )
-    return '工具がバイスの移動範囲にあります。'
+  function test(z: number, r: number, name: string) {
+    const overlaps = (b: Blank) =>
+      z <= b.height - current.height + EPS &&
+      Math.hypot(Math.max(0, Math.abs(p.x) - b.width / 2), Math.max(0, Math.abs(p.y) - b.depth / 2)) <= r
+    if (overlaps(current)) return name + ' overlaps the current stock. '
+    if (overlaps(next)) return name + ' overlaps the new stock. '
+    if (
+      z <= VISE.grip - current.height + EPS &&
+      Math.abs(p.x) <= VISE.jawWidth / 2 + r &&
+      Math.abs(p.y) >= near - r &&
+      Math.abs(p.y) <= far + r
+    )
+      return name + ' intersects vise travel. '
+    return ''
+  }
+  if (cutter) {
+    const hit = test(p.z, cutter.diameter / 2, 'Tool')
+    if (hit) return hit
+  }
+  for (const { projection, radius } of sections(cutter)) {
+    const hit = test(p.z + (cutter?.length ?? 0) - projection, radius, projection ? 'Holder' : 'Spindle nose')
+    if (hit) return hit
+  }
   return ''
 }
 
 // At most 0.25 mm between samples. Both edges and the center are always sampled.
 export const PITCH = 0.25
-const DRILL_SLOPE = Math.tan((31 * Math.PI) / 180)
 const EPS = 1e-8
 
 // The vise and table are conservative boxes in the virtual setup, not CAD collision bodies.
@@ -79,7 +99,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
     return enter
   }
   return Math.min(
-    box(457, -184, 184, -stock.top),
+    box(SMM.table.width / 2, -SMM.table.depth / 2, SMM.table.depth / 2, -stock.top),
     box(100, -164, 164, -stock.blank.height),
     box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
     box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
@@ -136,25 +156,63 @@ export class Stock {
     return point(col * pitchX - halfX, row * pitchY - halfY, this.heights[row * cols + col])
   }
 
+  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean) {
+    this.cutting = false
+    const low = Math.min(from.z, to.z)
+    if (low >= 0) return
+    if ((to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS && to.z > from.z) return
+    const cutter = TOOLS[tool - 1]
+    let limit = 1,
+      reason = ''
+    // Find the first obstruction before removing material. A holder must
+    // also clear the walls of an existing pocket when entering or leaving.
+    for (const { radius, projection } of sections(cutter)) {
+      const rise = (cutter?.length ?? 0) - projection
+      if (low + rise >= 0) continue
+      const a = { ...from, z: from.z + rise },
+        b = { ...to, z: to.z + rise }
+      const fixture = Math.min(limit, fixtureLimit(a, b, radius, this))
+      const stock = this.sweepShape(a, b, radius, fixture)
+      if (Math.min(fixture, stock) < limit) {
+        limit = Math.min(fixture, stock)
+        reason =
+          (projection ? 'Holder' : 'Spindle nose') +
+          (stock < fixture ? ' contacts stock' : ' contacts vise or table')
+      }
+    }
+    if (cutter) {
+      const r = cutter.diameter / 2
+      const fixture = Math.min(limit, fixtureLimit(from, to, r, this))
+      const stock = this.sweepShape(from, to, r, fixture, cutter, cuttingAllowed)
+      if (Math.min(fixture, stock) < limit) {
+        limit = Math.min(fixture, stock)
+        reason = stock < fixture ? 'Stock contact without cutting' : 'Collision with vise or table'
+      }
+    }
+    if (limit < 1) return { at: Math.max(0, limit - EPS), reason }
+  }
+
   // Intersect the entire swept tool with each sample, independently of render
   // cadence. The disk interval supplies the two endpoints and we minimize the
   // linear Z ramp plus the tool's radial profile over the interval.
-  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean) {
-    this.cutting = false
-    if (Math.min(from.z, to.z) >= 0) return
-    const cutter = TOOLS[tool - 1]
-    const r = cutter ? cutter.diameter * 0.5 : 32
+  private sweepShape(
+    from: Point,
+    to: Point,
+    r: number,
+    limit: number,
+    cutter?: Tool,
+    cuttingAllowed = false,
+  ) {
+    if (limit <= 0) return 1
     const dx = to.x - from.x,
       dy = to.y - from.y,
       dz = to.z - from.z
     const len2 = dx * dx + dy * dy,
       len = Math.sqrt(len2)
-    if (len2 < EPS && dz > 0) return
     const slope = len > 0 ? dz / len : 0
     const { halfX, halfY, cols, rows, pitchX, pitchY } = this
-    const fixture = fixtureLimit(from, to, r, this)
-    const endX = from.x + dx * fixture,
-      endY = from.y + dy * fixture
+    const endX = from.x + dx * limit,
+      endY = from.y + dy * limit
     const left = Math.max(0, Math.ceil((Math.min(from.x, endX) + halfX - r - EPS) / pitchX))
     const right = Math.min(cols - 1, Math.floor((Math.max(from.x, endX) + halfX + r + EPS) / pitchX))
     const bottom = Math.max(0, Math.ceil((Math.min(from.y, endY) + halfY - r - EPS) / pitchY))
@@ -170,7 +228,7 @@ export class Stock {
         const halfChord = Math.sqrt(Math.max(0, r * r - normal2))
         const half = len2 > EPS ? halfChord / len : 1
         const low = Math.max(0, projected - half),
-          high = Math.min(fixture, projected + half)
+          high = Math.min(limit, projected + half)
         if (low > high + EPS) continue
         let t = dz > 0 ? low : high
         if (len2 > EPS) {
@@ -214,7 +272,6 @@ export class Stock {
       this.dirty.top = Math.max(this.dirty.top, top)
       this.revision++
     }
-    if (contact < fixture) return { at: Math.max(0, contact - EPS), reason: '切削できない状態でワークに接触' }
-    if (fixture < 1) return { at: Math.max(0, fixture - EPS), reason: 'バイスまたはテーブルとの干渉' }
+    return contact
   }
 }

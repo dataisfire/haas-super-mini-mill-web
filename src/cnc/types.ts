@@ -3,7 +3,7 @@ export type Display =
   'program' | 'position' | 'offset' | 'current' | 'alarms' | 'diagnostic' | 'setting' | 'graphics' | 'list'
 export type Status = 'ready' | 'run' | 'hold' | 'complete' | 'alarm' | 'off' | 'estop' | 'unhomed'
 export type Handle = 'axis' | 'feed' | 'spindle' | 'scroll'
-export type View = 'machine' | 'inside' | 'tool' | 'top'
+export type View = 'machine' | 'inside' | 'tool' | 'top' | 'changer'
 export type Dialog =
   | 'keypad'
   | 'help'
@@ -13,6 +13,7 @@ export type Dialog =
   | 'restore'
   | 'screen'
   | 'settings'
+  | 'machine'
   | 'erase'
   | 'release'
   | null

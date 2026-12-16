@@ -13,20 +13,74 @@ export function clock(seconds: number) {
     .map((v) => pad(v))
     .join(':')
 }
-export const VF2 = {
-  travel: point(762, 406, 508),
-  table: { width: 914, depth: 368, slots: 3, pitch: 125, slot: 16 },
-  maxNose: 610,
-  maxRpm: 8100,
-  rapid: 25400,
-  maxFeed: 16500,
-  pockets: 20,
-  tableHeight: 830,
-}
+// Redesigned 2024 Super Mini Mill, US spec. Retain nominal inch travel so
+// e.g. G20 G53 X-16. lands exactly on the limit. See docs/machine.md for
+// drawing references, rounding and the separate Z clearance callouts.
+export const INCH = 25.4
+export const SMM = {
+  name: 'Super Mini Mill',
+  travel: point(406.4, 355.6, 381),
+  table: {
+    width: 914.4,
+    depth: 304.8,
+    slots: 3,
+    pitch: 110,
+    slot: 15.95,
+    throat: 16.256,
+    undercut: 26.924,
+    undercutDepth: 10.668,
+    railLength: 874,
+    maxLoadKg: 227,
+  },
+  maxNose: 482.6,
+  minNose: 101.6,
+  maxRpm: 10000,
+  optionalRpm: 15000,
+  powerKw: 11.2,
+  torqueNm: 29.8,
+  torqueRpm: 5000,
+  taper: 40,
+  rapid: 30480, // 1,200 ipm per axis
+  maxFeed: 21158.2, // 833 ipm
+  pockets: 30,
+  toolChange: 2.8,
+  chipToChip: 4.2,
+  toolLimit: { length: 177.8, diameter: 63.5, largeDiameter: 127, weightKg: 5.4 },
+  coolantL: 170,
+  tableHeight: 855,
+  layout: {
+    height: 2565,
+    width: 2119,
+    depth: 2215,
+    shellHeight: 1787,
+    shellDepth: 1032,
+    spindleDepth: 596,
+    headHeight: 2285,
+    changerHeight: 2150,
+    doorOpening: 533,
+    windowBottom: 743,
+    windowTop: 1505,
+    drumDiameter: 641,
+    armReach: 265,
+    armX: 256,
+    armY: 69,
+    armRest: 453,
+    armSwing: 341,
+  },
+} as const
+export type SpindleRating = typeof SMM.maxRpm | typeof SMM.optionalRpm
+export const TOOL_COUNT = SMM.pockets + 1
+export const SLOT_CENTERS = Array.from(
+  { length: SMM.table.slots },
+  (_, i) => (i - (SMM.table.slots - 1) / 2) * SMM.table.pitch,
+)
+// One tool in the spindle and 30 in the drum. Pocket numbers are physical
+// locations, not tool numbers. An exchange returns the old tool to that pocket.
+export const initialPockets = () => Array.from({ length: SMM.pockets }, (_, i) => i + 2)
 // The simulated centering vise and parallels stay on the table. Only the
 // original blank defines the initial WCS registers.
 export const VISE = { bed: 112, grip: 18, jawWidth: 189, jawDepth: 85, gap: 10 }
-export const MATERIALS = { aluminum: 'アルミ', steel: '鋼', brass: '真鍮' }
+export const MATERIALS = { aluminum: 'Aluminum', steel: 'Steel', brass: 'Brass' }
 export type Blank = Readonly<{
   width: number
   depth: number
@@ -34,7 +88,7 @@ export type Blank = Readonly<{
   material: keyof typeof MATERIALS
 }>
 export const DEFAULT_BLANK: Blank = { width: 160, depth: 100, height: 32, material: 'aluminum' }
-export const TABLE_CENTER = point(-VF2.travel.x / 2, -VF2.travel.y / 2, -VF2.maxNose)
+export const TABLE_CENTER = point(-SMM.travel.x / 2, -SMM.travel.y / 2, -SMM.maxNose)
 export function stockOrigin(blank: Blank) {
   return { ...TABLE_CENTER, z: TABLE_CENTER.z + VISE.bed + blank.height }
 }
@@ -42,16 +96,27 @@ export const ORIGIN = stockOrigin(DEFAULT_BLANK)
 export const HOME = point()
 export const DEFAULT_POS = point(ORIGIN.x, ORIGIN.y, ORIGIN.z + 100 + 70)
 export const STEPS = [0.001, 0.01, 0.1, 1]
+export const INCH_STEPS = [0.0001, 0.001, 0.01, 0.1]
 export const JOG_FEEDS = [2.54, 25.4, 254, 2540]
+// The virtual tool assembly in scene/spindle.ts. Dimensions here describe
+// this holder, not a Haas specification. Projections are below the gage line.
+export const HOLDER = {
+  nose: { radius: 66, projection: 0 },
+  flange: { radius: 31, projection: 20 },
+  taper: { radius: 27, projection: 36 },
+  nut: { radius: 18, projection: 64 },
+  collet: { radius: 11, projection: 66.5 },
+} as const
+export const DRILL_SLOPE = Math.tan((31 * Math.PI) / 180)
 export type Tool = {
   kind: 'End Mill' | 'Drill' | 'Ball Mill'
   length: number
   diameter: number
   flutes: number
 }
-export const TOOLS: Tool[] = Array.from({ length: VF2.pockets }, (_, i) => {
+export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
   const diameter = [12, 8, 6, 10, 4, 16, 20, 5, 3, 14][i % 10]
-  const kind = i === 1 || i >= 10 ? 'Drill' : i === 3 ? 'Ball Mill' : 'End Mill'
+  const kind = i === 1 || (i >= 10 && i < 20) ? 'Drill' : i === 3 || i >= 24 ? 'Ball Mill' : 'End Mill'
   return {
     kind,
     diameter,
@@ -125,6 +190,6 @@ export function tip(machine: Point, tool: number, origin = ORIGIN) {
 }
 export function outOfRange(machine: Point) {
   return AXES.find(
-    (a) => !Number.isFinite(machine[a]) || machine[a] > 1e-6 || machine[a] < -VF2.travel[a] - 1e-6,
+    (a) => !Number.isFinite(machine[a]) || machine[a] > 1e-6 || machine[a] < -SMM.travel[a] - 1e-6,
   )
 }

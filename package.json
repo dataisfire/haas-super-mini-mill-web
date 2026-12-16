@@ -1,9 +1,9 @@
 {
-  "name": "haasvf2-web",
+  "name": "haas-super-mini-mill-web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Browser-based VF-2 mill and CNC pendant simulator with Three.js",
+  "description": "Browser-based Super Mini Mill and CNC pendant simulator with Three.js",
   "engines": {
     "node": ">=22.14.0"
   },

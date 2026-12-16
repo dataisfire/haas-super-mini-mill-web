@@ -81,7 +81,7 @@ test('Cut depth follows actual height, with manual work offsets as a separate op
   install(s)
   assert.ok(s.start('G00 Z5\nM30'))
   s.tick(20)
-  assert.match(s.alarm, /ワークに接触/)
+  assert.match(s.alarm, /Stock contact/)
   assert.ok(Math.abs(s.physical.z) < 0.001)
   assert.equal(s.stock.removed, 0)
 })
@@ -92,11 +92,24 @@ test('O01001 on a taller blank cuts 1 mm deeper until the operator enters the ne
   const blank = { ...custom, height: 33, depth: 109.7 }
   for (const depth of [6, 5]) {
     install(s, blank)
-    assert.equal(s.offsets.work[0].z, -466)
+    assert.equal(s.offsets.work[0].z, -338.6)
     if (depth === 5) {
-      for (const key of ['OFFSET', 'OFFSET', 'RIGHT', 'RIGHT', '-', '4', '6', '5', 'ENTER', 'MEMORY'])
+      for (const key of [
+        'OFFSET',
+        'OFFSET',
+        'RIGHT',
+        'RIGHT',
+        '-',
+        '3',
+        '3',
+        '7',
+        '.',
+        '6',
+        'ENTER',
+        'MEMORY',
+      ])
         s.press(key)
-      assert.equal(s.offsets.work[0].z, -465)
+      assert.equal(s.offsets.work[0].z, -337.6)
     }
     s.press('CYCLE START')
     s.tick(120)
@@ -159,7 +172,7 @@ test('Vise interlock covers physical modes, reboots and the pendant. Closing nev
   assert.equal(s.jogLock, false)
   assert.equal(s.auger, 0)
   assert.equal(s.dialog, null)
-  assert.equal(s.statusText, 'バイス開放')
+  assert.equal(s.statusText, 'Vise open')
   assert.deepEqual(s.machine, pos)
   assert.ok(s.start(s.source, true))
   s.tick(4)
@@ -183,22 +196,22 @@ test('A blocked setup is inspectable during hold, stop and alarms, but cannot ch
   s.open('setup')
   assert.equal(s.dialog, 'setup')
   assert.equal(s.status, 'hold')
-  assert.match(s.setupBlock(), /一時停止/)
+  assert.match(s.setupBlock(), /Paused/)
   assert.equal(s.replaceStock(custom), false)
   s.close()
   s.reset()
   s.manualSpindle(1)
-  assert.match(s.setupBlock(), /主軸/)
+  assert.match(s.setupBlock(), /spindle/)
   s.manualSpindle(0)
   s.toggleCoolant()
   assert.equal(s.toggleVise(), false)
   s.toggleCoolant()
   s.toggleVise()
   s.eStop()
-  assert.match(s.setupBlock(), /非常停止/)
+  assert.match(s.setupBlock(), /E-stop/)
   assert.equal(s.replaceStock(custom), false)
   s.eStop(false)
-  assert.match(s.setupBlock(), /アラーム/)
+  assert.match(s.setupBlock(), /Alarm/)
   assert.equal(s.replaceStock(custom), false)
   s.reset()
   assert.equal(s.viseOpen, true)
@@ -213,7 +226,7 @@ test('Candidate clearance checks actual tip, diameter and the swept jaws before 
   s.offsets.work[0].z -= 25
   s.modal.h = 0
   assert.ok(s.toggleVise())
-  assert.match(s.setupBlock(custom), /新しいワーク/)
+  assert.match(s.setupBlock(custom), /new stock/)
   assert.equal(s.replaceStock(custom), false)
   assert.equal(s.stock, stock)
   assert.equal(s.viseOpen, true)
@@ -221,10 +234,10 @@ test('Candidate clearance checks actual tip, diameter and the swept jaws before 
   s.machine.x += 90
   s.machine.z -= 7
   assert.equal(s.setupBlock(), '')
-  assert.match(s.setupBlock({ ...custom, width: 170 }), /新しいワーク/)
+  assert.match(s.setupBlock({ ...custom, width: 170 }), /new stock/)
   s.machine.z -= 14
   s.machine.y += 36
-  assert.match(s.setupBlock({ ...custom, width: 120, depth: 70 }), /バイス/)
+  assert.match(s.setupBlock({ ...custom, width: 120, depth: 70 }), /vise/)
 })
 
 test('Out-of-range sizes, invalid material, NaN and unsupported precision are rejected atomically', () => {
@@ -257,10 +270,13 @@ test('Jaw contacts track depth and the fixed support, for both narrow and wide b
     { ...custom, depth: 140, height: 80 },
   ]) {
     const stock = new Stock(blank)
+    // Isolate fixture geometry. On the 80 mm blank the holder otherwise
+    // hits the stock well before T01 reaches the jaw or bed.
+    stock.heights.fill(-blank.height)
     const z = VISE.grip - blank.height
     assert.equal(stock.sweep(point(0, 0, z + 0.1), point(0, 100, z + 0.1), 1, true), undefined)
     const hit = stock.sweep(point(0, 0, z - 0.1), point(0, 100, z - 0.1), 1, true)
-    assert.match(hit!.reason, /バイス/)
+    assert.match(hit!.reason, /vise/)
     assert.ok(Math.abs(hit!.at * 100 - (blank.depth / 2 - 6)) < 0.0001)
     const bed = stock.sweep(point(), point(0, 0, -100), 1, true)
     assert.ok(Math.abs(bed!.at * 100 - blank.height) < 0.0001)
@@ -310,14 +326,17 @@ test('Fractional dimensions keep edge samples and clipped mesh tiles within the 
   }
 })
 
-test('SETTING cannot select or trigger a fifth row', () => {
+test('SETTING cursor remains within the supported Haas settings and leaves the vise alone', () => {
   const s = panel()
   s.press('SETTING')
   s.press('END')
-  assert.equal(s.settingIndex, 3)
+  assert.equal(s.settingIndex, 9)
   s.press('ENTER')
-  assert.equal(s.sound, true)
-  s.toggleSetting(4)
+  assert.equal(s.settings[162], 'OFF')
+  s.press('HOME')
+  s.press('ENTER')
+  assert.equal(s.settings[9], 'INCH')
+  s.cycleSetting(10)
   assert.equal(s.dialog, null)
   assert.deepEqual(s.stock.blank, DEFAULT_BLANK)
 })

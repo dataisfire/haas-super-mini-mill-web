@@ -26,28 +26,21 @@ export function towerBadge() {
   })
 }
 export function modelBadge() {
-  return canvasMap(768, 452, (c) => {
-    c.fillStyle = '#cf0c27'
-    c.fillRect(63, 55, 364, 365)
-    c.font = '1000 315px Arial, sans-serif'
-    c.lineWidth = 19
-    c.strokeStyle = '#bb1020'
-    c.save()
-    c.scale(0.83, 1.2)
-    c.strokeText('VF', 12, 235)
+  return canvasMap(640, 640, (c) => {
+    c.fillStyle = '#c51026'
+    c.fillRect(14, 8, 612, 624)
+    c.textAlign = 'center'
     c.fillStyle = '#fff'
-    c.fillText('VF', 12, 235)
-    c.restore()
+    c.font = '1000 224px "Roboto Condensed Variable", Arial, sans-serif'
+    c.fillText('SUPER', 320, 191, 600)
+    c.font = '1000 190px "Roboto Condensed Variable", Arial, sans-serif'
+    c.fillText('Mini Mill', 322, 364, 598)
     c.beginPath()
-    c.arc(356, 358, 45, 0, 2 * Math.PI)
+    c.arc(500, 508, 87, 0, 2 * Math.PI)
     c.strokeStyle = '#fff'
-    c.lineWidth = 8
+    c.lineWidth = 11
     c.stroke()
-    emblem(c, 301, 322, 103)
-    c.fillStyle = '#14171b'
-    c.scale(0.91, 1)
-    c.font = '1000 518px Arial, sans-serif'
-    c.fillText('2', 505, 421, 294)
+    emblem(c, 406, 443, 181)
   })
 }
 export function warnings(count = 3) {
@@ -99,7 +92,7 @@ export function specLabel() {
     c.fillRect(0, 0, 256, 46)
     c.fillStyle = 'white'
     c.font = '900 29px sans-serif'
-    c.fillText('VF SERIES', 36, 34)
+    c.fillText('SUPER MINI MILL', 8, 34, 240)
     c.fillStyle = '#222'
     c.strokeRect(75, 66, 100, 98)
     c.strokeRect(48, 81, 152, 58)

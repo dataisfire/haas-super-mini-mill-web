@@ -1,7 +1,10 @@
 import {
   AXES,
   HOME,
-  VF2,
+  SMM,
+  INCH,
+  TOOL_COUNT,
+  type SpindleRating,
   distance,
   outOfRange,
   workOrigin,
@@ -12,6 +15,7 @@ import {
   type Offsets,
   type Axis,
 } from './machine'
+import { initialSettings, integerScale, type MachineSettings } from './settings'
 import { compensate, type ArcGeometry } from './compensation'
 
 export class ProgramError extends Error {
@@ -28,6 +32,7 @@ export type Segment = {
   from: Point
   to: Point
   seconds: number
+  rapidFactor?: number
   tool: number
 }
 export type Block = {
@@ -37,9 +42,20 @@ export type Block = {
   stop: 'pause' | 'optional' | 'end' | null
   m?: number
   arc?: ArcGeometry
+  /** Tool to bring to the transfer station, unrelated to the active H register. */
+  preCall?: number
+  depositPocket?: number
 }
 export type Plan = { blocks: Block[]; seconds: number; end: Point }
-export type StartState = { machine: Point; modal: Modal; offsets: Offsets; blockDelete: boolean }
+export type StartState = {
+  machine: Point
+  modal: Modal
+  offsets: Offsets
+  blockDelete: boolean
+  maxRpm?: SpindleRating
+  pockets?: readonly number[]
+  settings?: MachineSettings
+}
 
 const MAX_SEGMENTS = 120000
 export const MAX_CHARS = 512 * 1024
@@ -56,11 +72,17 @@ const groups = [
   [94],
   [98, 99],
 ]
-const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30]
+const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 33]
 type Words = Partial<Record<string, number>>
 type Fail = (msg: string) => never
 
-function readLine(line: string, blockDelete: boolean, fail: Fail) {
+function readLine(
+  line: string,
+  blockDelete: boolean,
+  fail: Fail,
+  metric: boolean,
+  settings: MachineSettings,
+) {
   let raw = line
     .toUpperCase()
     .replace(/\([^()]*\)/g, '')
@@ -78,29 +100,29 @@ function readLine(line: string, blockDelete: boolean, fail: Fail) {
   for (let pos = 0; pos < raw.length;) {
     token.lastIndex = pos
     const word = token.exec(raw)
-    if (!word) return fail('読めない書式「' + raw.slice(pos, pos + 16) + '」')
+    if (!word) return fail('Invalid syntax near “' + raw.slice(pos, pos + 16) + '”')
     pos = token.lastIndex
     const [, key, text] = word
     const value = Number(text)
-    if (!Number.isFinite(value) || Math.abs(value) > 1e8) fail(key + ' の数値が範囲外です')
+    if (!Number.isFinite(value) || Math.abs(value) > 1e8) fail(key + ' value out of range.')
     if ('GMNOTHLD'.includes(key) && (!Number.isInteger(value) || value < 0))
-      fail(key + ' は非負の整数で指定してください')
+      fail(key + ' requires a nonnegative integer.')
     if (key === 'G') {
       const group = groups.find((codes) => codes.includes(value))
-      if (!group) return fail('G' + text + ' は未対応です')
-      if (g.some((code) => group.includes(code))) fail('同一グループのGコードが重複しています')
+      if (!group) return fail('G' + text + ' is unsupported.')
+      if (g.some((code) => group.includes(code))) fail('Conflicting G codes in the same modal group.')
       g.push(value)
     } else {
-      if (!'MNOSTHDFXYZIJKRPQL'.includes(key)) fail(key + ' は未対応のアドレスです')
-      if (words[key] !== undefined) fail(key + ' が重複しています')
-      if (key === 'M' && !supportedM.includes(value)) fail('M' + text + ' は未対応です')
+      if (!'MNOSTHDFXYZIJKRPQLE'.includes(key)) fail(key + ' is an unsupported address.')
+      if (words[key] !== undefined) fail(key + ' is repeated.')
+      if (key === 'M' && !supportedM.includes(value)) fail('M' + text + ' is unsupported.')
       if (key === 'P') fractionalP = text.includes('.')
-      words[key] = value
+      words[key] = text.includes('.') ? value : value * integerScale(key, metric, settings)
     }
   }
   if (!g.length && Object.keys(words).every((key) => key === 'N' || key === 'O')) return
   const dwell = (words.P ?? 0) * (fractionalP ? 1 : 0.001)
-  if (dwell < 0 || dwell > 3600) fail('ドウェルは 0〜3600 秒で指定してください')
+  if (dwell < 0 || dwell > 3600) fail('Dwell must be 0–3600 seconds.')
   return { words, g, dwell }
 }
 
@@ -126,18 +148,18 @@ function arc(
   const chord = Math.hypot(du, dv)
   let i = (words[iu] ?? 0) * scale,
     j = (words[iv] ?? 0) * scale
-  if (words[unused] !== undefined) fail('選択中の平面では ' + unused + ' を使えません')
+  if (words[unused] !== undefined) fail('Address ' + unused + ' is unavailable in this plane.')
   if (words.R !== undefined) {
-    if (words[iu] !== undefined || words[iv] !== undefined) fail('R と中心オフセットの併用はできません')
+    if (words[iu] !== undefined || words[iv] !== undefined) fail('Use R or center offsets, never both.')
     const r = words.R * scale
-    if (!chord || Math.abs(r) * 2 < chord - 1e-6) fail('円弧の半径 R が不正です')
+    if (!chord || Math.abs(r) * 2 < chord - 1e-6) fail('Invalid arc radius R.')
     const h = (Math.sqrt(Math.max(0, r * r - (chord * chord) / 4)) * (ccw === r > 0 ? 1 : -1)) / chord
     i = du / 2 - h * dv
     j = dv / 2 + h * du
   }
   const radius = Math.hypot(i, j)
   if (radius < 1e-6 || Math.abs(radius - Math.hypot(du - i, dv - j)) > 0.02)
-    fail('円弧の始点と終点で半径が一致しません')
+    fail('Start and end arc radii differ.')
   const start = Math.atan2(-j, -i)
   let angle = Math.atan2(dv - j, du - i) - start
   if (ccw && angle <= 0) angle += Math.PI * 2
@@ -147,7 +169,7 @@ function arc(
   const n = Math.ceil(
     Math.abs(angle) / Math.min(Math.PI / 32, 2 * Math.acos(Math.max(-1, 1 - 0.01 / radius))),
   )
-  if (n > MAX_SEGMENTS) fail('円弧が大きすぎます')
+  if (n > MAX_SEGMENTS) fail('Arc exceeds interpolation limit.')
   for (let k = 1; k < n; k++) {
     const a = start + (angle * k) / n
     emit({
@@ -162,10 +184,15 @@ function arc(
 }
 
 export function planProgram(text: string, start: StartState): Plan {
-  if (text.length > MAX_CHARS) throw new ProgramError(0, 'ファイルが大きすぎます（上限 512 Ki 文字）')
+  if (text.length > MAX_CHARS) throw new ProgramError(0, 'Program exceeds 512 Ki characters.')
   const blocks: Block[] = []
   let p = { ...start.machine }
   const state = { ...start.modal }
+  const settings = start.settings ?? initialSettings
+  if (start.settings) state.metric = settings[9] === 'MM'
+  const maxRpm = start.maxRpm ?? SMM.maxRpm
+  const pockets = start.pockets?.slice()
+  let lookAheadBarrier = -1
   let count = 0,
     compStart = -1
   const lines = text.split(/\r\n?|\n/)
@@ -173,29 +200,61 @@ export function planProgram(text: string, start: StartState): Plan {
     const fail = (message: string): never => {
       throw new ProgramError(line, message)
     }
-    const parsed = readLine(lines[line], start.blockDelete, fail)
+    if (lines[line].trimStart().startsWith('/')) lookAheadBarrier = line
+    const parsed = readLine(lines[line], start.blockDelete, fail, state.metric, settings)
     if (!parsed) continue
     const { words: w, g, dwell } = parsed
     const has = (code: number) => g.includes(code)
     const m = w.M
+    const rapidFactor = (w.E ?? 100) / 100
     const segments: Segment[] = []
+    if (g.some((code) => code >= 54 && code <= 59) || m === 0 || m === 1) lookAheadBarrier = line
     let geometry: ArcGeometry | undefined
     function add(kind: Segment['kind'], to: Point, time: number, tool = state.tool) {
-      if (++count > MAX_SEGMENTS || blocks.length > 50000) fail('展開したプログラムが長すぎます')
-      if (!Number.isFinite(time) || time < 0 || time > 86400) fail('移動時間が範囲外です')
-      segments.push({ kind, from: p, to, seconds: time, tool })
+      if (++count > MAX_SEGMENTS || blocks.length > 50000) fail('Expanded program is too long.')
+      if (!Number.isFinite(time) || time < 0 || time > 86400) fail('Move duration out of range.')
+      segments.push({
+        kind,
+        from: p,
+        to,
+        seconds: kind === 'rapid' ? time / rapidFactor : time,
+        tool,
+        ...(kind === 'rapid' && rapidFactor !== 1 ? { rapidFactor } : {}),
+      })
       p = to
     }
     function move(to: Point, rapid = true) {
       const bad = outOfRange(to)
-      if (bad) fail(bad.toUpperCase() + ' 軸の移動範囲外です（機械座標 ' + fmt(to[bad]) + ' mm）')
+      if (bad)
+        fail(
+          `${bad.toUpperCase()} overtravel at ${fmt(to[bad])} mm. Machine range −${SMM.travel[bad]} to 0 mm.`,
+        )
       const length = distance(to, p)
       if (length < 1e-9) return
-      if (!rapid && state.feed <= 0) fail('切削送り F を指定してください')
-      add(rapid ? 'rapid' : 'feed', to, (length * 60) / (rapid ? VF2.rapid : state.feed))
+      if (!rapid && state.feed <= 0) fail('Enter a positive feed F.')
+      if (!rapid) return add('feed', to, (length * 60) / state.feed)
+      // Haas G00 multi-linear positioning. Split the path every time an
+      // axis finishes. The renderer, collision solver and preview all use
+      // these same segments, including the rapids in drilling cycles.
+      const from = p
+      const distances = AXES.map((a) => Math.abs(to[a] - from[a]))
+      const stops = [...new Set(distances)].filter((d) => d > 0).sort((a, b) => a - b)
+      let last = 0
+      for (const d of stops) {
+        const end = { ...to }
+        for (const a of AXES) {
+          const delta = to[a] - from[a]
+          if (Math.abs(delta) > d) end[a] = from[a] + Math.sign(delta) * d
+        }
+        add('rapid', end, ((d - last) * 60) / SMM.rapid)
+        last = d
+      }
     }
-    if (has(20) || has(21)) state.metric = has(21)
-    const scale = state.metric ? 1 : 25.4
+    if (has(20) && state.metric)
+      fail('383 INCH IS NOT SELECTED · G20 needs Setting 9 INCH. Use Machine specs.')
+    if (has(21) && !state.metric)
+      fail('384 METRIC IS NOT SELECTED · G21 needs Setting 9 MM. Use Machine specs.')
+    const scale = state.metric ? 1 : INCH
     if (has(90) || has(91)) state.absolute = has(90)
     if (has(98) || has(99)) state.retractInitial = has(98)
     for (const code of g) {
@@ -209,25 +268,40 @@ export function planProgram(text: string, start: StartState): Plan {
     if (has(80)) state.cycle = undefined
     if (w.F !== undefined) {
       state.feed = w.F * scale
-      if (state.feed <= 0 || state.feed > VF2.maxFeed) fail('送り F の範囲は 0 超〜16500 mm/min です')
+      if (state.feed <= 0 || state.feed > SMM.maxFeed + 1e-8)
+        fail(`Feed F must be positive, up to ${SMM.maxFeed} mm/min (833 ipm).`)
     }
     if (w.S !== undefined) {
-      if (w.S < 0 || w.S > VF2.maxRpm) fail('主軸速度 S は 0〜8100 rpm で指定してください')
+      if (w.S < 0 || w.S > maxRpm) fail(`Spindle S must be 0–${maxRpm} rpm.`)
       state.rpm = w.S
     }
     if (w.T !== undefined) {
-      if (w.T < 1 || w.T > VF2.pockets) fail('工具は T1〜T20 から選択してください')
+      if (w.T < 1 || w.T > TOOL_COUNT) fail(`Select a loaded tool T01–T${TOOL_COUNT}.`)
+      if (pockets && w.T !== state.tool && !pockets.includes(w.T)) fail(`T${pad(w.T)} is unloaded.`)
       state.selected = w.T
     }
     const axes = AXES.filter((a) => w[a.toUpperCase()] !== undefined)
+    if (
+      w.E !== undefined &&
+      (rapidFactor <= 0 ||
+        rapidFactor > 1 ||
+        state.motion !== 0 ||
+        state.cycle ||
+        !axes.length ||
+        has(28) ||
+        has(81) ||
+        has(82) ||
+        has(83))
+    )
+      fail('E requires a G00 axis move and a percentage above 0 through 100.')
     const enterComp = has(41) || has(42)
     const leaveComp = has(40) || w.D === 0
     if (enterComp) {
-      if (state.comp) fail('工具径補正は G40 で解除してから切り替えてください')
-      if (!w.D || w.D > VF2.pockets) fail('G41 / G42 には D01〜D20 を指定してください')
+      if (state.comp) fail('Cancel cutter compensation with G40 before switching sides.')
+      if (!w.D || w.D > TOOL_COUNT) fail(`G41 / G42 requires D01–D${TOOL_COUNT}.`)
       state.comp = { code: has(41) ? 41 : 42, d: w.D! }
       compStart = blocks.length
-    } else if (w.D) fail('D は G41 / G42 と同じ行で指定してください')
+    } else if (w.D) fail('Specify D in the G41 or G42 block.')
     if (state.comp) {
       if (
         state.plane !== 17 ||
@@ -240,37 +314,49 @@ export function planProgram(text: string, start: StartState): Plan {
         has(83) ||
         m === 6
       )
-        fail('工具径補正は G17 平面の連続した輪郭で使用してください')
+        fail('Compensation requires a continuous G17 contour.')
       if ((enterComp || leaveComp) && (state.motion !== 1 || (!axes.includes('x') && !axes.includes('y'))))
-        fail('工具径補正の開始と解除は G01 の XY 移動で指令してください')
+        fail('Enter and exit compensation on a G01 XY move.')
       if (axes.includes('z') || state.motion === 0)
-        fail('工具径補正中は一定の Z で G01〜G03 を使用してください')
+        fail('Use G01–G03 at constant Z with cutter compensation.')
       if (leaveComp) state.comp = undefined
       if (state.comp && m !== undefined && [0, 1, 2, 30].includes(m))
-        fail('停止の前に G40 で工具径補正を解除してください')
+        fail('Cancel cutter compensation with G40 before stopping.')
     }
     if (m === 6) {
-      if (axes.length) fail('M06 と軸移動は行を分けてください')
-      if (state.selected < 1) fail('交換する工具を指定してください')
+      if (axes.length) fail('Use separate blocks for M06 and axis motion.')
+      if (state.selected < 1) fail('Select a tool for M06.')
       state.spindle = 0
       state.coolant = false
       state.cycle = undefined
       if (state.tool !== state.selected) {
         move({ ...p, z: 0 })
-        add('atc', p, 4.2, state.selected)
+        if (pockets) {
+          const pocket = pockets.indexOf(state.selected)
+          if (pocket === -1) fail(`T${pad(state.selected)} is unloaded.`)
+          pockets[pocket] = state.tool
+        }
+        // Pre-position only as far back as the manual's 80-line look-ahead
+        // permits. Never cross a stop, work offset, slash or earlier T call.
+        for (let i = blocks.length - 1; i >= 0; i--) {
+          const prev = blocks[i]
+          if (prev.line <= lookAheadBarrier || line - prev.line > 80 || prev.m === 6 || prev.preCall) break
+          prev.preCall = state.selected
+        }
+        add('atc', p, SMM.toolChange, state.selected)
       }
       state.h = state.tool = state.selected
     }
     if (has(49)) {
-      if (w.H) fail('G49 と H の指令が矛盾しています')
+      if (w.H) fail('G49 conflicts with a nonzero H.')
       state.h = 0
     } else if (w.H !== undefined || has(43)) {
       state.h = w.H ?? state.tool
-      if (state.h > VF2.pockets) fail('工具長補正は H00〜H20 で指定してください')
+      if (state.h > TOOL_COUNT) fail(`Use H00–H${TOOL_COUNT} for length compensation.`)
     }
     if (m === 3 || m === 4) {
-      if (!state.tool) fail('主軸に工具がありません')
-      if (!state.rpm) fail('主軸回転数 S を指定してください')
+      if (!state.tool) fail('Spindle is empty.')
+      if (!state.rpm) fail('Specify spindle speed S.')
       state.spindle = m === 3 ? 1 : -1
     }
     if (m === 5 || state.rpm === 0) state.spindle = 0
@@ -287,39 +373,38 @@ export function planProgram(text: string, start: StartState): Plan {
     const inCycle = drill !== null || !!state.cycle
     const circular = !inCycle && (state.motion === 2 || state.motion === 3)
     const center = ['I', 'J', 'K'].some((k) => w[k] !== undefined)
-    if (center && !circular) fail('中心オフセットは G02 / G03 でのみ有効です')
-    if (w.R !== undefined && !(circular || inCycle)) fail('R は円弧または穴あけ用です')
-    if ((w.Q !== undefined || w.L !== undefined) && !inCycle) fail('Q / L は穴あけサイクルでのみ有効です')
-    if (w.P !== undefined && !has(4) && !inCycle) fail('P はドウェルまたは穴あけ用です')
-    if (has(53) && (!state.absolute || inCycle || circular))
-      fail('G53 は G90 と G00 / G01 の組合せで指定してください')
+    if (center && !circular) fail('Center offsets require G02 or G03.')
+    if (w.R !== undefined && !(circular || inCycle)) fail('R requires an arc or drilling cycle.')
+    if ((w.Q !== undefined || w.L !== undefined) && !inCycle) fail('Q and L require a drilling cycle.')
+    if (w.P !== undefined && !has(4) && !inCycle) fail('P requires a dwell or drilling cycle.')
+    if (has(53) && (!state.absolute || inCycle || circular)) fail('Use G53 with G90 and G00 or G01.')
     if (has(4)) {
-      if (axes.length || w.P === undefined || drill) fail('G04 P のみを別の行に指定してください')
+      if (axes.length || w.P === undefined || drill) fail('Program G04 P on its own line.')
       if (dwell) add('dwell', p, dwell)
     } else if (has(28)) {
-      if (inCycle) fail('G28 の前にサイクルを解除してください')
+      if (inCycle) fail('Cancel the cycle before G28.')
       if (axes.length) move(next())
       const end = { ...p }
       for (const a of axes.length ? axes : AXES) end[a] = HOME[a]
       move(end)
     } else if (inCycle && (axes.length || drill || w.L !== undefined)) {
-      if (state.plane !== 17 || g.some((c) => c <= 3)) fail('穴あけは G17 平面で単独指定してください')
+      if (state.plane !== 17 || g.some((c) => c <= 3)) fail('Use a separate drilling cycle in G17.')
       if (drill) {
-        if (w.Z === undefined || w.R === undefined) fail('穴あけの Z と R を指定してください')
+        if (w.Z === undefined || w.R === undefined) fail('Drilling requires Z and R.')
         const r = target('z', w.R!)
         const z = state.absolute ? target('z', w.Z!) : r + w.Z! * scale
         const peck = (w.Q ?? 0) * scale
-        if (drill === 83 && peck < 0.001) fail('G83 の切込み量 Q を指定してください')
-        if (z >= r) fail('穴あけ終点 Z は R 点より下に指定してください')
+        if (drill === 83 && peck < 0.001) fail('G83 requires a positive peck Q.')
+        if (z >= r) fail('Hole bottom Z must be below the R plane.')
         state.cycle = { code: drill, initial: p.z, r, z, peck, dwell }
       } else if (w.Z !== undefined || w.R !== undefined || w.Q !== undefined || w.P !== undefined) {
-        fail('穴あけ条件を変える場合は G81〜G83 を再指定してください')
+        fail('Repeat G81–G83 to change cycle parameters.')
       }
       const c = state.cycle!
       if ((w.Q !== undefined && c.code !== 83) || (w.P !== undefined && c.code === 81))
-        fail('穴あけ条件を確認してください')
+        fail('Invalid drilling cycle parameter.')
       const n = w.L ?? 1
-      if (n > 10000) fail('繰返し数 L が大きすぎます')
+      if (n > 10000) fail('Repeat count L is too high.')
       for (let repeat = 0; repeat < n; repeat++) {
         if (p.z < c.r) move({ ...p, z: c.r })
         move({ ...next(), z: p.z })
@@ -341,7 +426,15 @@ export function planProgram(text: string, start: StartState): Plan {
     }
 
     const stop = m === 0 ? 'pause' : m === 1 ? 'optional' : m === 2 || m === 30 ? 'end' : null
-    blocks.push({ line, modal: { ...state }, segments, stop, m, arc: geometry })
+    blocks.push({
+      line,
+      modal: { ...state },
+      segments,
+      stop,
+      m,
+      arc: geometry,
+      preCall: m === 6 ? undefined : w.T,
+    })
     if (leaveComp && compStart >= 0) {
       const span = blocks.slice(compStart)
       const { code, d } = span[0].modal.comp!
@@ -362,8 +455,8 @@ export function planProgram(text: string, start: StartState): Plan {
     }
     if (stop === 'end') break
   }
-  if (compStart >= 0) throw new ProgramError(blocks[compStart].line, 'G40 による工具径補正の解除が必要です')
-  if (!blocks.length) throw new ProgramError(0, '実行するブロックがありません')
+  if (compStart >= 0) throw new ProgramError(blocks[compStart].line, 'Cancel compensation with G40.')
+  if (!blocks.length) throw new ProgramError(0, 'No executable blocks.')
   let seconds = 0
   for (const b of blocks) for (const seg of b.segments) seconds += seg.seconds
   return { blocks, seconds, end: p }

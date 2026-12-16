@@ -1,32 +1,32 @@
 import * as T from 'three'
-import {
-  group,
-  box,
-  bolt,
-  profile,
-  batch,
-  cylinder,
-  m,
-  metal,
-  tube,
-  decal,
-  mesh,
-  canvasMap,
-  type XYZ,
-} from './parts'
+import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
 import { towerBadge, warnings } from './labels'
-import { TOOLS, VF2 } from '../cnc/machine'
+import { sideMountChanger } from './smtc'
+import { TOOLS, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
 function holder(g: T.Group) {
-  cylinder(g, m.steel, 31, 10, 0, -5, 0, 31, 48)
+  cylinder(g, m.steel, 13, 67, 0, 33.5, 0, 23, 32)
+  cylinder(g, m.gunmetal, 9, 18, 0, 76, 0)
+  cylinder(g, m.steel, 11, 7, 0, 84, 0)
+  cylinder(g, m.steel, HOLDER.flange.radius, 10, 0, -5, 0, HOLDER.flange.radius, 48)
   cylinder(g, m.gunmetal, 26, 5, 0, -12.5, 0, 26, 48)
-  cylinder(g, m.chrome, 31, 5, 0, -17.5, 0, 31, 48)
-  cylinder(g, m.gunmetal, 27, 16, 0, -28, 0, 17, 48)
+  cylinder(
+    g,
+    m.chrome,
+    HOLDER.flange.radius,
+    5,
+    0,
+    2.5 - HOLDER.flange.projection,
+    0,
+    HOLDER.flange.radius,
+    48,
+  )
+  cylinder(g, m.gunmetal, HOLDER.taper.radius, 16, 0, 8 - HOLDER.taper.projection, 0, 17, 48)
   cylinder(g, m.steel, 17, 7, 0, -39.5, 0, 17, 48)
-  cylinder(g, m.gunmetal, 18, 17, 0, -51.5, 0, 18, 40)
-  cylinder(g, m.steel, 18, 4, 0, -62, 0, 14, 48)
-  cylinder(g, m.black, 11, 3, 0, -65, 0, 10, 32)
+  cylinder(g, m.gunmetal, HOLDER.nut.radius, 17, 0, -51.5, 0, HOLDER.nut.radius, 40)
+  cylinder(g, m.steel, HOLDER.nut.radius, 4, 0, 2 - HOLDER.nut.projection, 0, 14, 48)
+  cylinder(g, m.black, HOLDER.collet.radius, 3, 0, 1.5 - HOLDER.collet.projection, 0, 10, 32)
   for (let j = 0; j < 8; j++) {
     const k = group(g)
     k.rotation.y = (Math.PI / 4) * j
@@ -42,9 +42,10 @@ function cutter(parent: T.Group, index: number) {
   const tool = TOOLS[index - 1]
   if (!tool) return g
   const r = tool.diameter / 2
-  const length = tool.length - 65
+  const start = HOLDER.collet.projection - 1.5
+  const length = tool.length - start
   const fluteLength = Math.min(3.7 * tool.diameter, length * 0.84)
-  cylinder(g, m.chrome, r, length - fluteLength + 1, 0, -65 - (length - fluteLength) / 2, 0, r, 40)
+  cylinder(g, m.steel, r, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, r, 40)
   const body = new T.BufferGeometry()
   const pos: number[] = [],
     indices: number[] = [],
@@ -66,7 +67,7 @@ function cutter(parent: T.Group, index: number) {
     const y = h - tool.length
     const tip =
       tool.kind === 'Drill'
-        ? Math.min(1, h / (r * 0.6))
+        ? Math.min(1, h / (r * DRILL_SLOPE))
         : tool.kind === 'Ball Mill' && h < r
           ? Math.sqrt(1 - ((r - h) / r) ** 2)
           : 1
@@ -122,27 +123,52 @@ function head(parent: T.Group) {
   }
   box(g, m.cast, 288, 632, 390, 0, 388, -271, 19)
   cover(294, 244, 337, 498, m.dark)
-  cover(783, 788, 340, 500, m.base)
-  cover(6, 1185, 339, 500, m.dark)
+  const top = SMM.layout.headHeight - SMM.tableHeight - SMM.maxNose
+  cover(top - 400, (top + 390) / 2, 340, 500, m.base)
+  cover(6, top - 3, 339, 500, m.dark)
   box(g, m.dark, 293, 47, 434, 0, 72, -67, 9)
   box(g, m.rubber, 324, 8, 480, 0, 392, -69)
   for (const s of [-1, 1]) {
-    box(g, m.gunmetal, 34, 641, 140, 149 * s, 599, -347, 5)
+    box(g, m.gunmetal, 34, 628, 140, 149 * s, 608, -347, 5)
     box(g, m.satin, 14, 573, 108, 170 * s, 503, -328, 3)
     for (let i = 0; i < 6; i++) bolt(g, 162 * s, 143 + 44 * i, 119, 4)
-    for (const y of [130, 360, 432, 1145]) bolt(g, 101 * s, y, 185, 4)
+    for (const y of [130, 360, 432, top - 25]) bolt(g, 101 * s, y, 185, 4)
   }
-  decal(g, towerBadge(), 215, 211, 0, 1051, 186)
+  decal(g, towerBadge(), 160, 157, 0, top - 101, 186)
   decal(g, warnings(), 161, 140, -14, 190, 186)
   cylinder(g, m.satin, 12, 11, 94, 151, 190).rotation.x = Math.PI / 2
   cylinder(g, m.black, 9, 13, 94, 151, 194).rotation.x = Math.PI / 2
   box(g, m.gunmetal, 64, 117, 166, 191, 205, 20, 4)
   box(g, m.black, 40, 82, 11, 193, 207, 104, 3)
   for (const s of [-1, 1]) bolt(g, 192, 204 + s * 45, 109)
+  batch(g)
+  return g
+}
+
+// The cutaway retains the nose and shows the spindle axis without the
+// head sheet metal. The cartridge is schematic, not an internal CAD model.
+function cartridge(parent: T.Group) {
+  const g = group(parent)
+  cylinder(g, m.cast, 98, 256, 0, 182, 0, 98, 48)
+  cylinder(g, m.gunmetal, 103, 18, 0, 70, 0, 103, 48)
+  cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
+  cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
+  cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
+  cylinder(g, m.satin, 106, 24, 0, 395, 0, 106, 48)
+  for (let i = 0; i < 10; i++) cylinder(g, m.cast, 112, 9, 0, 425 + i * 24, 0, 112, 48)
+  cylinder(g, m.gunmetal, 110, 26, 0, 688, 0, 110, 48)
+  cylinder(g, m.cast, 78, 85, 0, 735, 0, 78, 48)
+  box(g, m.dark, 184, 150, 255, 0, 240, -210, 10)
+  box(g, m.cast, 212, 510, 86, 0, 427, -334, 6)
+  batch(g)
+  return g
+}
+function nose(parent: T.Group) {
+  const g = group(parent)
   cylinder(g, m.satin, 110, 13, 0, 48, 0, 110, 64)
   cylinder(g, m.gunmetal, 85, 14, 0, 35, 0, 81, 64)
   cylinder(g, m.steel, 81, 21, 0, 18, 0, 66, 64)
-  cylinder(g, m.chrome, 66, 7, 0, 5, 0, 66, 64)
+  cylinder(g, m.chrome, HOLDER.nose.radius, 7, 0, 5, 0, HOLDER.nose.radius, 64)
   cylinder(g, m.rubber, 52, 2, 0, 1)
   for (let i = 0; i < 12; i++) {
     const a = (Math.PI * i) / 6
@@ -169,101 +195,43 @@ function head(parent: T.Group) {
     const nozzle = cylinder(g, m.orange, 11, 29, 64 * sign, -43, 60, 5, 16)
     nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(sign, 0.7, 1).normalize())
     tube(g, m.rubber, 10, [
-      [sign * 105, 127, -295],
-      [sign * 201, 180, -340],
-      [sign * 186, 225, -418],
+      [sign * 86, 142, -38],
+      [sign * 118, 155, -165],
+      [sign * 105, 204, -300],
+      [sign * 94, 225, -386],
     ])
   }
   batch(g)
 }
 
+// One chain end travels with Z and the other stays on the column. Move
+// the loop half the head displacement so link pitch and arc radius hold.
 function energyChain(parent: T.Group) {
   const g = group(parent)
-  const p: XYZ[] = [
-    [0, 0, 0],
-    [0, 0, -103],
-    [0, 127, -283],
-    [0, 146, -452],
-    [0, 23, -610],
-    [0, -140, -637],
-    [0, -373, -637],
-  ]
-  const chain = new T.CatmullRomCurve3(p.map((p) => new T.Vector3(...p)))
-  const geo = new T.BoxGeometry(184, 53, 39)
-  for (let i = 0; i < 31; i++) {
-    const t = i / 30
-    const link = mesh(g, i % 2 ? m.rubber : m.carbon, geo)
-    link.position.copy(chain.getPointAt(t))
-    link.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), chain.getTangentAt(t))
-  }
-  return g
-}
-
-const smooth = (a: number, b: number, f: number) => T.MathUtils.smoothstep(f, a, b)
-function carousel(parent: T.Group) {
-  const mount = group(parent)
-  const outline: [number, number][] = [
-    [-405, 0],
-    [405, 0],
-    [405, 273],
-    [317, 388],
-    [-310, 388],
-    [-405, 277],
-  ]
-  profile(mount, m.dark, outline, 616, -655, 1725, -99, 4)
-  box(mount, m.carbon, 742, 60, 655, -650, 1701, -91, 5)
-  box(mount, m.red, 759, 26, 54, -653, 1680, 235, 5)
-  for (const z of [-256, 248]) {
-    box(mount, m.gunmetal, 688, 58, 65, -679, 1540, z, 6)
-    box(mount, m.chrome, 600, 11, 54, -645, 1512, z, 3)
-  }
-  box(mount, m.dark, 165, 134, 704, -1000, 1593, 0, 6)
-  for (let i = 0; i < 12; i++) box(mount, m.carbon, 432, 5, 9, -651, 1846 + i * 16, 212, 1)
-  batch(mount)
-  const rail = group(parent, 0, VF2.tableHeight + VF2.maxNose, 0)
-  const wheel = group(rail)
-  const disk = group(wheel)
-  cylinder(disk, m.ivory, 326, 103, 0, -1, 0, 324, 96)
-  cylinder(disk, m.satin, 323, 7, 0, -55, 0, 323, 96)
-  cylinder(disk, m.gunmetal, 313, 10, 0, -63, 0, 313, 96)
-  cylinder(disk, m.base, 259, 42, 0, -76, 0, 258, 80)
-  cylinder(disk, m.black, 69, 34, 0, -104)
-  const labels = canvasMap(2048, 64, (c) => {
-    c.fillStyle = '#282b30'
-    c.font = 'bold 48px sans-serif'
-    c.textAlign = 'center'
-    for (let i = 0; i < 20; i++) c.fillText(String(i + 1), ((i + 0.5) * 2048) / 20, 50)
-  })
-  const label = mesh(
-    disk,
-    new T.MeshStandardMaterial({ map: labels, transparent: true, depthWrite: false }),
-    new T.CylinderGeometry(327, 327, 55, 120, 1, true),
-  )
-  label.rotation.y = Math.PI / 2 - Math.PI / 20
-  const pockets: T.Group[] = []
-  for (let i = 0; i < 20; i++) {
-    const a = (i * Math.PI) / 10
-    const x = 288 * Math.cos(a),
-      z = -288 * Math.sin(a)
-    cylinder(disk, m.black, 33, 6, x, -69, z, 33, 16)
-    const tool = group(wheel, x, -69, z)
-    cylinder(tool, m.steel, 28, 17, 0, -9, 0, 28, 16)
-    cylinder(tool, m.gunmetal, 22, 26, 0, -30, 0, 15, 16)
-    cylinder(tool, m.chrome, TOOLS[i].diameter / 2, 34, 0, -60, 0, TOOLS[i].diameter / 2, 12)
-    batch(tool)
-    pockets.push(tool)
-  }
-  batch(disk)
-  return (s: Controller) => {
-    const f = s.toolChange
-    rail.position.x = -743 + (smooth(0, 0.24, f) - smooth(0.76, 1, f)) * 455
-    const current = s.modal.tool - 1
-    const target = (s.segment?.tool ?? s.modal.tool) - 1
-    const delta = T.MathUtils.euclideanModulo(target - current + 10, 20) - 10
-    wheel.rotation.y = (-(current + delta * smooth(0.34, 0.66, f)) * Math.PI) / 10
-    for (let i = 0; i < pockets.length; i++)
-      pockets[i].visible = i !== (f < 0.33 ? current : f < 0.67 ? -1 : target)
-    return smooth(0.24, 0.34, f) - smooth(0.66, 0.76, f)
+  const startZ = -170,
+    fixedZ = -692,
+    fixedY = 2020
+  const radius = (startZ - fixedZ) / 2
+  const headY = SMM.layout.headHeight - 21
+  const tangentY = SMM.layout.height - radius - 26.5
+  const length = 2 * tangentY - headY - fixedY + Math.PI * radius
+  const pitch = length / 28
+  const geo = new T.BoxGeometry(184, 53, pitch - 0.5)
+  const links = Array.from({ length: 28 }, (_, i) => mesh(g, i % 2 ? m.rubber : m.carbon, geo))
+  let lastZ = Infinity
+  return (z: number, visible: boolean) => {
+    g.visible = visible
+    if (!visible || z === lastZ) return
+    lastZ = z
+    const bend = tangentY + z / 2
+    const leg = bend - (headY + z)
+    links.forEach((link, i) => {
+      const d = (i + 0.5) * pitch - leg
+      const arc = Math.max(0, Math.min(Math.PI, d / radius))
+      const drop = Math.max(-d, d - Math.PI * radius, 0)
+      link.position.set(0, bend + radius * Math.sin(arc) - drop, startZ - radius * (1 - Math.cos(arc)))
+      link.rotation.x = Math.PI / 2 - arc
+    })
   }
 }
 
@@ -351,24 +319,45 @@ function coolant(parent: T.Group) {
 
 export function spindle(parent: T.Group) {
   const moving = group(parent)
-  head(moving)
+  const housing = head(moving)
+  const inner = cartridge(moving)
+  nose(moving)
+  // Reuse the same 31 cutter meshes during a transfer. Only the two
+  // gripped holders move on the arm. The head stays at machine Z zero.
   const shaft = group(moving)
-  const toolHolder = group(shaft)
-  holder(toolHolder)
+  const incoming = group(moving)
+  holder(shaft)
+  holder(incoming)
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
-  const chain = energyChain(moving)
-  chain.position.set(0, 1118, -311)
-  const updateCarousel = carousel(parent)
+  const chain = energyChain(parent)
+  const changer = sideMountChanger(parent)
   const updateWater = coolant(moving)
   return {
     moving,
+    cutaway(open: boolean) {
+      housing.visible = changer.shroud.visible = !open
+      inner.visible = open
+    },
     update(s: Controller, dt: number) {
-      const lift = updateCarousel(s)
-      moving.position.y = VF2.tableHeight + VF2.maxNose + s.machine.z + lift * 105
-      shaft.rotation.y -= s.modal.spindle * dt * Math.min(38, (s.rpm * Math.PI) / 30)
-      const active = s.toolChange >= 0.67 ? s.segment!.tool : s.modal.tool
-      shaft.visible = !!active && (s.toolChange < 0.33 || s.toolChange > 0.67)
-      bits.forEach((b, i) => (b.visible = active === i + 1))
+      const pose = changer.update(s, dt)
+      moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
+      chain(s.machine.z, moving.visible && housing.visible)
+      if (s.toolChange > 0) shaft.rotation.y = 0
+      else shaft.rotation.y -= s.modal.spindle * dt * Math.min(38, (s.rpm * Math.PI) / 30)
+      const target = s.segment?.tool ?? s.modal.tool
+      const active = pose.swapped ? target : s.modal.tool
+      shaft.visible = !!active
+      incoming.visible = pose.carrying && !!target
+      if (pose.carrying) {
+        shaft.position.copy(pose.outgoing).sub(moving.position)
+        incoming.position.copy(pose.incoming).sub(moving.position)
+      } else shaft.position.set(0, 0, 0)
+      bits.forEach((bit, i) => {
+        const carried = pose.carrying && target === i + 1
+        bit.visible = active === i + 1 || carried
+        const parent = carried ? incoming : shaft
+        if (bit.parent !== parent) parent.add(bit)
+      })
       updateWater(s, dt)
     },
   }

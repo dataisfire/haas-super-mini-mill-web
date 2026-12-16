@@ -7,7 +7,7 @@ import { studio } from './studio'
 import { previewLines } from './toolpath'
 import { chips } from './chips'
 import { group, ring } from './parts'
-import { VF2, TOOLS, clamp, type Point } from '../cnc/machine'
+import { SMM, TOOLS, clamp, type Point } from '../cnc/machine'
 import type { MachineState } from './monitor'
 import type { View } from '../cnc/types'
 import type { Plan } from '../cnc/planner'
@@ -34,7 +34,7 @@ export function createWorld(
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.03
   const canvas = renderer.domElement
-  canvas.setAttribute('aria-label', 'VF-2 3D ビュー')
+  canvas.setAttribute('aria-label', 'Super Mini Mill 3D view')
   host.prepend(canvas)
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(30, 1, 2, 29000)
@@ -91,6 +91,8 @@ export function createWorld(
       s.stock.revision,
       s.viseOpen,
       s.modal.tool,
+      s.activePocket,
+      s.inch,
       s.modal.spindle,
       s.modal.coolant,
       s.auger,
@@ -145,20 +147,25 @@ export function createWorld(
 
   function preset() {
     const p = s.physical
-    const stockY = VF2.tableHeight + s.stock.top
+    const stockY = SMM.tableHeight + s.stock.top
     const offset = new T.Vector3()
     const target = new T.Vector3()
     let v, h
     if (view === 'machine') {
-      offset.set(0.42, 0.246, 1)
-      target.set(-21, 1145, 0)
-      v = 2810
-      h = 3030
+      offset.set(0.39, 0.255, 1)
+      target.set(-148, 1154, 0)
+      v = 2840
+      h = 2860
+    } else if (view === 'changer') {
+      offset.set(0.68, 0.085, 1)
+      target.set(-315, 1530, -70)
+      v = 1250
+      h = 1330
     } else if (view === 'inside') {
       offset.set(0.46, 0.37, 1)
-      target.set(0, 1067, 0)
-      v = 905
-      h = 1400
+      target.set(-56, 1070, 0)
+      v = 995
+      h = 1490
     } else if (view === 'tool') {
       offset.set(0.4, 0.51, 1)
       target.set(-p.x * 0.57, stockY + 23, p.y * 0.57)
@@ -186,6 +193,7 @@ export function createWorld(
     dirty = true
     lastWork.set(s.physical.x, 0, s.physical.y)
     outer.group.visible = view === 'machine'
+    head.cutaway(view === 'changer')
     head.moving.visible = view !== 'top'
     indicator.visible = view === 'top'
     if (!transition) snapView(1)
@@ -300,7 +308,7 @@ export function createWorld(
     orientation()
     for (const l of studioScene.lights) l.visible = s.light && s.powered
     indicator.visible = view === 'top' && !points && !!s.modal.tool
-    indicator.position.y = VF2.tableHeight + s.stock.top + 1
+    indicator.position.y = SMM.tableHeight + s.stock.top + 1
     indicator.scale.setScalar((TOOLS[s.modal.tool - 1]?.diameter ?? 12) * 0.5)
     outer.update(s)
     work.update(s)

@@ -1,6 +1,6 @@
 import type { Controller } from '../cnc/controller'
 import { activeCodes } from '../cnc/planner'
-import { AXES, clock, fmt, pad, TOOLS } from '../cnc/machine'
+import { AXES, clock, pad, SMM, TOOLS } from '../cnc/machine'
 import {
   cursorKeys,
   displayKeys,
@@ -46,6 +46,7 @@ export function cabinetMonitor() {
     const index = s.active || s.alarmLine !== null ? s.line : s.cursor
     const p = s.work
     const key = [
+      s.inch,
       s.powered,
       s.mode,
       s.display,
@@ -97,22 +98,24 @@ export function cabinetMonitor() {
     const t = TOOLS[s.modal.tool - 1]
     if (t) {
       text(t.kind, 450, 138, 16, '#1c283e', 94)
-      text('Ø ' + t.diameter, 450, 165)
+      text('Ø ' + (s.inch ? s.readout(t.diameter) : t.diameter), 450, 165)
     }
     text(s.modal.coolant ? 'ON' : 'OFF', 579, 83)
-    rect('#fff', 577, 110, 38, 153)
-    rect('#39b958', 579, 135, 34, 126)
+    text(s.inch ? '45 gal' : SMM.coolantL + ' L', 575, 111, 16)
+    rect('#fff', 577, 123, 38, 140)
+    rect('#39b958', 579, 125, 34, 136)
     bar('Main Spindle', 4, 288, 207)
     bar('Positions G' + s.modal.wcs, 215, 288, 246)
     bar('Timers', 465, 288, 171)
     text(s.rpm + ' RPM', 16, 339, 20)
-    text(fmt(s.feed, 1) + ' mm/min', 16, 363, 17)
+    text(s.feedReadout(s.feed), 16, 363, 17)
     text('F ' + s.feedOverride + '%  S ' + s.spindleOverride + '%', 16, 389, 17)
     AXES.forEach((a, i) => {
-      text(a.toUpperCase() + ' ' + fmt(p[a]).padStart(9), 222, 338 + i * 25, 21)
+      text(a.toUpperCase() + ' ' + s.readout(p[a]).padStart(9), 222, 338 + i * 25, 21)
       rect('#52ba62', 370, 327 + i * 25, 72, 8)
       rect('#ffcc41', 420, 327 + i * 25, 15, 8)
       rect('#d64e43', 435, 327 + i * 25, 8, 8)
+      rect('#12213b', 370 + Math.round((70 * Math.abs(s.machine[a])) / SMM.travel[a]), 325 + i * 25, 3, 12)
     })
     text(clock(s.elapsed), 477, 341, 20)
     text('Parts  ' + s.parts, 477, 370)
@@ -125,7 +128,7 @@ export function cabinetMonitor() {
     rect('#76ceee', 4, 427, 260, 29)
     text('Input ' + s.input.slice(-18), 9, 448)
     text(
-      s.emergency ? 'EMERGENCY STOP' : s.alarm ? 'ALARM' : 'Simulator · MM',
+      s.emergency ? 'EMERGENCY STOP' : s.alarm ? 'ALARM' : 'SMM · ' + s.unit.toUpperCase(),
       272,
       448,
       16,

@@ -31,7 +31,7 @@ function offsetCurve(block: Block, radius: number, fail: Fail): Curve {
   const arc = block.arc
   if (arc) {
     const r = arc.radius - Math.sign(arc.sweep) * radius
-    if (r <= EPS) fail(block, '内側の円弧半径が工具径補正量以下です')
+    if (r <= EPS) fail(block, 'Inside arc is too small for the compensation radius.')
     const shift = (p: Point) => step(arc.center, unit(subtract(p, arc.center)), r)
     return { block, first: shift(first), last: shift(last), arc: { ...arc, radius: r }, start: 0, end: 1 }
   }
@@ -98,7 +98,8 @@ function join(a: Curve, b: Curve, radius: number, fail: Fail) {
     v = tangent(b, false)
   const angle = Math.atan2(cross(u, v), dot(u, v))
   if (Math.abs(angle) < EPS) return
-  if (Math.abs(angle) > Math.PI - EPS) return fail(b.block, '工具径補正中に折り返すことはできません')
+  if (Math.abs(angle) > Math.PI - EPS)
+    return fail(b.block, 'Cannot reverse direction with cutter compensation active.')
   if (angle * radius < 0) {
     // An outer corner is a constant-distance roll around the nominal vertex.
     a.corner = { center: a.block.segments.at(-1)!.to, radius: Math.abs(radius), sweep: angle }
@@ -118,7 +119,7 @@ function join(a: Curve, b: Curve, radius: number, fail: Fail) {
       best = score
     }
   }
-  if (!Number.isFinite(best)) fail(b.block, '工具径補正後に内側コーナーが干渉します')
+  if (!Number.isFinite(best)) fail(b.block, 'Cutter compensation causes interference at an inside corner.')
 }
 
 // A bounded 2D contour has an XY lead-in, one or more cuts and a lead-out.
@@ -129,10 +130,10 @@ export function compensate(blocks: Block[], radius: number, fail: Fail, budget: 
   for (const b of [entry, exit]) {
     const seg = b.segments[0]
     if (!seg || distance(seg.from, seg.to) + EPS < Math.abs(radius))
-      fail(b, '工具径補正の進入・退出距離が不足しています')
+      fail(b, 'Lead-in or lead-out is shorter than the compensation radius.')
   }
   const body = blocks.slice(1, -1).filter((b) => b.segments.length)
-  if (!body.length) fail(entry, '工具径補正の開始と解除の間に輪郭を指定してください')
+  if (!body.length) fail(entry, 'A compensated contour requires at least one cutting move.')
   if (Math.abs(radius) < EPS) return
   const curves = body.map((b) => offsetCurve(b, radius, fail))
   for (let i = 1; i < curves.length; i++) join(curves[i - 1], curves[i], radius, fail)
@@ -140,11 +141,11 @@ export function compensate(blocks: Block[], radius: number, fail: Fail, budget: 
   let from = entry.segments[0].from
   const end = exit.segments[0].to
   function emit(b: Block, to: Point) {
-    if (outOfRange(to)) return fail(b, '工具径補正後の位置が軸の移動範囲外です')
+    if (outOfRange(to)) return fail(b, 'Compensated path exceeds machine travel.')
     const length = distance(from, to)
     if (length < 1e-9) return
     const seconds = (length * 60) / b.modal.feed
-    if (--budget < 0 || !(seconds <= 86400)) return fail(b, '工具径補正後の経路が長すぎます')
+    if (--budget < 0 || !(seconds <= 86400)) return fail(b, 'Compensated path is too long.')
     b.segments.push({ kind: 'feed', from, to, tool: b.modal.tool, seconds })
     from = to
   }
@@ -155,7 +156,7 @@ export function compensate(blocks: Block[], radius: number, fail: Fail, budget: 
       const n = Math.ceil(
         Math.abs(sweep) / Math.min(Math.PI / 32, 2 * Math.acos(Math.max(-1, 1 - 0.01 / radius))),
       )
-      if (n > budget) fail(b, '工具径補正後の円弧が長すぎます')
+      if (n > budget) fail(b, 'Compensated arc is too long.')
       for (let i = 1; i < n; i++) {
         const a = start + (sweep * i) / n
         emit(b, step(center, point(Math.cos(a), Math.sin(a)), radius))
