@@ -458,15 +458,18 @@ function machinePanel(parent: T.Group) {
   const lcd = cabinetMonitor()
   decal(g, lcd.map, 284, 207, 54, 107, 16, false)
   return (s: MachineState) => {
+    const flash = performance.now() % 1000 < 500
     const color = !s.powered
-      ? 0x000000
+      ? 0
       : s.alarm || s.emergency
-        ? 0xff2211
-        : s.status === 'hold'
-          ? 0xff981a
-          : 0x00cb48
+        ? flash
+          ? 0xff2211
+          : 0
+        : (s.running && !s.isGraphics) || (s.status === 'hold' && flash)
+          ? 0x00cb48
+          : 0
     beacon.emissive.setHex(color)
-    beacon.color.setHex(s.powered ? color : 0x6b777a)
+    beacon.color.setHex(color || 0x6b777a)
     stop.position.z = s.emergency ? -12 : 0
     handle.rotation.z = (-s.wheel * Math.PI) / 50
     lcd.update(s)

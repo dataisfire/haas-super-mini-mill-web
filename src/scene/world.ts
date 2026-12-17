@@ -7,7 +7,7 @@ import { studio } from './studio'
 import { previewLines } from './toolpath'
 import { chips } from './chips'
 import { group, ring } from './parts'
-import { SMM, TOOLS, clamp, type Point } from '../cnc/machine'
+import { PROBE, SMM, TOOLS, clamp, type Point } from '../cnc/machine'
 import type { MachineState } from './monitor'
 import type { View } from '../cnc/types'
 import type { Plan } from '../cnc/planner'
@@ -166,6 +166,11 @@ export function createWorld(
       target.set(-56, 1070, 0)
       v = 995
       h = 1490
+    } else if (view === 'tool' && s.probing) {
+      offset.set(0.25, 0.2, 1)
+      target.set(38, SMM.tableHeight + PROBE.height, 0)
+      v = 155
+      h = 200
     } else if (view === 'tool') {
       offset.set(0.4, 0.51, 1)
       target.set(-p.x * 0.57, stockY + 23, p.y * 0.57)
@@ -265,7 +270,10 @@ export function createWorld(
   }
   canvas.addEventListener('pointerdown', press)
   canvas.addEventListener('click', click)
+  let wasProbing = false
   function frame(dt: number) {
+    if (wasProbing !== s.probing && view === 'tool' && automated) setView('tool')
+    wasProbing = s.probing
     if (!width || !height) return
     // Limit the GPU queue to a single outstanding frame. On a slow renderer this
     // leaves the event loop available for the stop button and controller clock.
@@ -283,7 +291,7 @@ export function createWorld(
       snapView(t)
       dirty = true
       if (t >= 1) transition = 0
-    } else if (view === 'top' || view === 'tool') {
+    } else if (view === 'top' || (view === 'tool' && !s.probing)) {
       const p = s.physical,
         k = view === 'top' ? 1 : 0.57
       const move = new T.Vector3((lastWork.x - p.x) * k, 0, (p.y - lastWork.z) * k)
@@ -295,6 +303,8 @@ export function createWorld(
     }
     lastWork.set(s.physical.x, 0, s.physical.y)
     controls.update()
+    if (s.powered && (s.status === 'hold' || s.alarm || s.emergency) && performance.now() - lastIdle >= 100)
+      dirty = true
     if (!dirty && !s.running && !s.jogDir) {
       if (!s.rpm && !s.modal.coolant && !s.auger && !drifting) return
       if (software && performance.now() - lastIdle < 650) return

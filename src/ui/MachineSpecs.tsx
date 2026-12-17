@@ -150,7 +150,7 @@ function Configuration({ s }: Props) {
         onClick={() => {
           if (s.measureTool()) {
             s.close()
-            s.setView('inside')
+            s.setView('tool')
           }
         }}
       >

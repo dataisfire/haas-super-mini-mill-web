@@ -110,6 +110,8 @@ export const PROBE = {
   rotation: Math.PI / 2,
   radius: 6.35,
   height: 93,
+  // Simulated stopping distance after trigger, not a calibration value.
+  deflection: 0.1,
   baseRadius: 31.25,
 } as const
 export const MATERIALS = { aluminum: 'Aluminum', steel: 'Steel', brass: 'Brass' }

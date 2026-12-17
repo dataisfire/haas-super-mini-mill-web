@@ -81,7 +81,7 @@ export const PITCH = 0.25
 const EPS = 1e-8
 
 // The vise and table are conservative boxes in the virtual setup, not CAD collision bodies.
-function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
+function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
   const shift = stock.origin.y - TABLE_CENTER.y
   const jaw = stock.halfY,
     z = VISE.grip - stock.blank.height
@@ -110,12 +110,22 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
     box(115, -293 - shift, 145 - shift, VISE.bodyHeight - stock.top),
     box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
     box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
-    box(47, PROBE.baseY - 25.5 - shift, PROBE.baseY + 25.5 - shift, 85 - stock.top, PROBE.baseX),
+    // OTS foot, body, optical cap, battery housing and stylus arm.
+    ...[
+      [0, 31.25, 31.25, 15],
+      [0, 15.5, 25.5, 88],
+      [0, 15, 15, 102.5],
+      [41.65, 26.15, 27, 86.25],
+      [-21.25, 5.75, 14, 73.25],
+      [-38.55, 11.55, 7, 69],
+    ].map(([dx, w, d, h]) =>
+      box(w, PROBE.baseY - d - shift, PROBE.baseY + d - shift, h - stock.top, PROBE.baseX + dx),
+    ),
     box(
       PROBE.radius,
       PROBE.y - PROBE.radius - shift,
       PROBE.y + PROBE.radius - shift,
-      PROBE.height - stock.top,
+      PROBE.height - stock.top - (probing ? PROBE.deflection : 0),
       PROBE.x,
     ),
   )
@@ -171,7 +181,7 @@ export class Stock {
     return point(col * pitchX - halfX, row * pitchY - halfY, this.heights[row * cols + col])
   }
 
-  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean) {
+  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean, probing = false) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
     if (low >= 0) return
@@ -197,7 +207,7 @@ export class Stock {
     }
     if (cutter) {
       const r = cutter.diameter / 2
-      const fixture = Math.min(limit, fixtureLimit(from, to, r, this))
+      const fixture = Math.min(limit, fixtureLimit(from, to, r, this, probing))
       const stock = this.sweepShape(from, to, r, fixture, cutter, cuttingAllowed)
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)

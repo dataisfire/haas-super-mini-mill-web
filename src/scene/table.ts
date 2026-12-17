@@ -262,25 +262,35 @@ function toolSetter(parent: T.Group) {
   cylinder(g, m.steel, 15, 2, 0, 89, 0, 15, 48)
   cylinder(g, m.black, 15, 10, 0, 95, 0, 15, 48)
   cylinder(g, m.satin, 15, 2.5, 0, 101.25, 0, 14, 48)
-  const green = metal(0x20b86b)
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4
-    cylinder(g, i === 0 ? green : m.carbon, 2.6, 0.6, 15 * Math.sin(a), 95, 15 * Math.cos(a)).rotation.set(
-      Math.PI / 2,
-      a,
-      0,
-      'YXZ',
-    )
+  const led = metal(0x171b1d, 0.1, 0.25)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + Math.PI / 2
+    cylinder(g, led, 2.6, 0.6, 15 * Math.sin(a), 95, 15 * Math.cos(a)).rotation.set(Math.PI / 2, a, 0, 'YXZ')
   }
   axial(m.steel, 14, -22, -15.5)
   axial(m.rubber, 12, -27, -22)
   axial(m.satin, 6, -32, -27, 7)
-  axial(m.steel, 4, -38, -32)
-  box(g, m.satin, 12, 14, -38 - stem + 6, 0, 62, (stem - 6 - 38) / 2, 2)
-  bolt(g, 6, 62, stem, 3, 'right')
-  cylinder(g, m.steel, 2.5, 16, 0, 77, stem)
-  cylinder(g, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
   batch(g)
+  const moving = group(g)
+  cylinder(moving, m.steel, 4, 6, 0, 59.25, -35).rotation.x = Math.PI / 2
+  box(moving, m.satin, 12, 14, -38 - stem + 6, 0, 62, (stem - 6 - 38) / 2, 2)
+  bolt(moving, 6, 62, stem, 3, 'right')
+  cylinder(moving, m.steel, 2.5, 16, 0, 77, stem)
+  cylinder(moving, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
+  batch(moving)
+  let previous = 0,
+    since = 0
+  return (s: Controller) => {
+    moving.position.y = -s.stylusTravel
+    const color = s.probing ? (s.stylusTravel > 1e-8 ? 0xff1604 : 0x00ff48) : 0
+    const now = performance.now()
+    if (previous !== color) {
+      previous = color
+      since = now
+    }
+    led.emissive.setHex((now - since) % 800 < 400 ? color : 0)
+    led.emissiveIntensity = 2
+  }
 }
 export function table(parent: T.Group, stock: Stock) {
   const cross = group(parent, 0, SMM.tableHeight, 0)
@@ -367,7 +377,7 @@ export function table(parent: T.Group, stock: Stock) {
   batch(saddle)
   batch(body)
   const vise = clampVise(slide)
-  toolSetter(slide)
+  const updateSetter = toolSetter(slide)
   const part = group(slide)
   const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
   let sync = stockMesh(part, stock)
@@ -383,6 +393,7 @@ export function table(parent: T.Group, stock: Stock) {
       slide.position.x = TABLE_CENTER.x - s.machine.x
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
+      updateSetter(s)
       if (s.stock !== sync.stock) {
         sync.dispose()
         sync = stockMesh(part, s.stock)

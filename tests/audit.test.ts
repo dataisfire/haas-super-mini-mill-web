@@ -87,3 +87,19 @@ test('Unfitted rotary, auxiliary coolant and programmable coolant keys give feed
     assert.deepEqual(s.machine, p)
   }
 })
+test('OTS deflects at contact, stays depressed through hold and releases on retract', () => {
+  const s = new Controller()
+  assert.equal(s.stylusTravel, 0)
+  assert.ok(s.measureTool())
+  for (let i = 0; i < 2000 && s.stylusTravel < PROBE.deflection - 1e-7; i++) s.tick(0.01)
+  assert.ok(Math.abs(s.stylusTravel - PROBE.deflection) < 1e-7)
+  assert.ok(s.probing)
+  s.hold()
+  const held = s.stylusTravel
+  s.tick(1)
+  assert.equal(s.stylusTravel, held)
+  assert.ok(s.start(''))
+  finish(s)
+  assert.equal(s.stylusTravel, 0)
+  assert.equal(s.probing, false)
+})

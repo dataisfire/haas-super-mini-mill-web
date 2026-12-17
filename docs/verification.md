@@ -4,7 +4,7 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 73 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 74 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -60,3 +60,5 @@ node tests/browser.mjs --url=https://dataisfire.github.io/haas-super-mini-mill-w
 ```
 
 Screenshots are written to the ignored test-results folder. Public site captures use the live- prefix and offline captures use offline-.
+
+![Simulated T1 touch-off with red OTS LEDs at contact](ots-contact.png)

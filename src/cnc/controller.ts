@@ -597,6 +597,7 @@ export class Controller {
       tip(to, this.modal.tool, this.stock.origin),
       this.modal.tool,
       feed && !!this.rpm,
+      this.probing && feed,
     )
     if (result) {
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
@@ -606,6 +607,8 @@ export class Controller {
       )
     }
     this.machine = { ...to }
+    if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
+      this.triggerZ = to.z + this.stylusTravel
     return true
   }
   private enterBlock() {
@@ -627,6 +630,20 @@ export class Controller {
     }
     this.blockStarted = true
   }
+  get probing() {
+    return this.active && this.runKind === 'probe'
+  }
+  get stylusTravel() {
+    const tool = TOOLS[this.modal.tool - 1]
+    if (
+      !tool ||
+      Math.abs(this.machine.x - TABLE_CENTER.x - PROBE.x) > 1e-6 ||
+      Math.abs(this.machine.y - TABLE_CENTER.y - PROBE.y) > 1e-6
+    )
+      return 0
+    return clamp(TABLE_CENTER.z + PROBE.height + tool.length - this.machine.z, 0, PROBE.deflection)
+  }
+  private triggerZ: number | undefined
   probeResult = ''
   measureTool() {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool) return false
@@ -640,13 +657,14 @@ export class Controller {
       'G90 G80 G00 G53 Z0.',
       'G53 X' + value(x) + ' Y' + value(y),
       'G53 Z' + value(contact + 10),
-      'G53 G01 Z' + value(contact) + ' F' + value(60),
+      'G53 G01 Z' + value(contact - PROBE.deflection) + ' F' + value(60),
       'G04 P0.25',
       'G53 G00 Z0.',
     ].join('\n')
     try {
       const plan = planProgram(source, this)
       this.stopOutputs()
+      this.triggerZ = undefined
       this.probeResult = ''
       return this.begin(plan, 'probe')
     } catch (e) {
@@ -662,12 +680,13 @@ export class Controller {
     this.stock.cutting = false
     if (stop === 'end' || this.blockIndex + 1 === this.plan!.blocks.length) {
       if (this.runKind === 'probe') {
-        const tool = TOOLS[this.modal.tool - 1]
+        if (this.triggerZ === undefined) return this.fault('OTS did not trigger')
+        const length = Number((this.triggerZ - TABLE_CENTER.z - PROBE.height).toFixed(6))
         const offset = this.offsets.tools[this.modal.tool - 1]
-        offset.length = tool.length
+        offset.length = length
         offset.wear = 0
         this.probeResult =
-          'T' + this.modal.tool + ' measured · Length ' + this.readout(tool.length) + ' ' + this.unit
+          'T' + this.modal.tool + ' measured · Length ' + this.readout(length) + ' ' + this.unit
       }
       if (this.runKind === 'home') this.homed = this.returnHomed
       if (this.runKind === 'program' || (this.runKind === 'mdi' && stop === 'end')) {
