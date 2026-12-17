@@ -167,7 +167,14 @@ async function machineChecks(page) {
   await waitStatus(page, 'Complete')
   assert.deepEqual(await page.locator('.dro div span').allTextContents(), ['0.000', '0.000', '70.000'])
   await restore()
-  console.log('Travel, inch readouts, spindle selection and a P30 / T31 exchange passed')
+  await click('Machine specs')
+  await click('Measure tool length with OTS')
+  await waitStatus(page, 'Ready')
+  await click('Machine specs')
+  await page.getByRole('status').filter({ hasText: 'T1 measured' }).waitFor()
+  await click('Close')
+  await restore()
+  console.log('Travel, units, spindle, magazine and OTS length measurement passed')
 }
 async function desktop() {
   const page = await open({ viewport: { width: 1440, height: 900 } })

@@ -248,9 +248,9 @@ test('The collet can enter a machined pocket, but its wall and vise still stop a
   const wall = stock.sweep(point(0, 0, -40), point(35, 0, -40), 1, true)!
   assert.match(wall.reason, /Holder contacts stock/)
   assert.ok(wall.at > 0 && wall.at < 0.3)
-  const jaw = new Stock().sweep(point(130, 100, -51), point(75, 100, -51), 1, true)!
+  const jaw = new Stock().sweep(point(130, 100, -65), point(75, 100, -65), 1, true)!
   assert.match(jaw.reason, /Holder contacts vise/)
-  assert.ok(Math.abs(130 - 55 * jaw.at - (94.5 + HOLDER.nut.radius)) < 1e-5)
+  assert.ok(Math.abs(130 - 55 * jaw.at - (76 + HOLDER.nut.radius)) < 1e-5)
 })
 
 test('Outboard stock setup and empty spindle motions check more than the cutter tip', () => {

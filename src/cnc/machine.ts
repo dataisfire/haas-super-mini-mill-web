@@ -79,7 +79,31 @@ export const SLOT_CENTERS = Array.from(
 export const initialPockets = () => Array.from({ length: SMM.pockets }, (_, i) => i + 2)
 // The simulated centering vise and parallels stay on the table. Only the
 // original blank defines the initial WCS registers.
-export const VISE = { bed: 112, grip: 18, jawWidth: 189, jawDepth: 85, gap: 10 }
+export const VISE = {
+  bed: 112,
+  grip: 5.5,
+  jawWidth: 152,
+  jawDepth: 65,
+  gap: 10,
+  bodyHeight: 73,
+  jawTop: 117.5,
+  width: 230,
+  length: 438,
+  overallLength: 494,
+  fixedY: 50,
+  base: 22,
+  maxOpening: 215,
+}
+// Table coordinates in the CNC frame, relative to the initial stock center.
+export const PROBE = {
+  x: 145,
+  y: -65.6,
+  baseX: 145,
+  baseY: -110,
+  radius: 6.35,
+  height: 93,
+  baseRadius: 31.25,
+} as const
 export const MATERIALS = { aluminum: 'Aluminum', steel: 'Steel', brass: 'Brass' }
 export type Blank = Readonly<{
   width: number
@@ -90,7 +114,11 @@ export type Blank = Readonly<{
 export const DEFAULT_BLANK: Blank = { width: 160, depth: 100, height: 32, material: 'aluminum' }
 export const TABLE_CENTER = point(-SMM.travel.x / 2, -SMM.travel.y / 2, -SMM.maxNose)
 export function stockOrigin(blank: Blank) {
-  return { ...TABLE_CENTER, z: TABLE_CENTER.z + VISE.bed + blank.height }
+  return {
+    ...TABLE_CENTER,
+    y: TABLE_CENTER.y + VISE.fixedY - blank.depth / 2,
+    z: TABLE_CENTER.z + VISE.bed + blank.height,
+  }
 }
 export const ORIGIN = stockOrigin(DEFAULT_BLANK)
 export const HOME = point()

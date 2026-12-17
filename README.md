@@ -21,6 +21,10 @@ The supplied `release/references` folder holds local PDFs. Keep that folder besi
 
 ![A paused tool exchange in the side-mount changer with the pocket table open](docs/changer.png)
 
+The fixture now uses the Haas 05-0002 fixed-jaw vise with flange clamps and a right-hand Renishaw OTS. Open **Machine specs → Measure tool length with OTS** for the virtual touch-off cycle. [Fixture dimensions and mounting notes](docs/machine.md#virtual-fixtures-and-limits) explain the selected parallels and mounting positions.
+
+![Haas vise and right-hand OTS mounted on the table](docs/fixture.png)
+
 ## Which machine is this?
 
 The [Haas redesign brochure](https://pub-aem.haascnc.com/content/dam/haascnc/assets/seriesflyers/mini-mill-reboot/23_12_MiniMill_4Pager.pdf) distinguishes this model from earlier Super Mini Mills. It has 16 × 14 × 15 in of travel, a 36 × 12 in T-slot table, a 40-taper spindle and 30 magazine pockets plus the spindle. Older carousel machines, the Super Mini Mill 2 and the Mini Mill have different specifications.

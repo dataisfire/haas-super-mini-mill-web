@@ -18,6 +18,8 @@ import {
   fmt,
   TOOL_COUNT,
   TOOLS,
+  PROBE,
+  TABLE_CENTER,
   type SpindleRating,
   workOrigin,
   type Axis,
@@ -147,7 +149,7 @@ export class Controller {
   segmentIndex = 0
   fraction = 0
   nominalElapsed = 0
-  runKind: 'program' | 'mdi' | 'home' | 'atc' | 'graphics' = 'program'
+  runKind: 'program' | 'mdi' | 'home' | 'atc' | 'graphics' | 'probe' = 'program'
   graphicsPos = point()
   private blockStarted = false
   private doorSpindle: Modal['spindle'] | null = null
@@ -234,6 +236,7 @@ export class Controller {
   }
   get statusText() {
     if (this.running) {
+      if (this.runKind === 'probe') return 'Tool measurement'
       if (this.runKind === 'home') return 'Homing'
       if (this.isGraphics) return 'Graphics'
       if (this.segment?.kind === 'atc') return 'Tool change'
@@ -624,6 +627,32 @@ export class Controller {
     }
     this.blockStarted = true
   }
+  probeResult = ''
+  measureTool() {
+    if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool) return false
+    const tool = TOOLS[this.modal.tool - 1]
+    const scale = this.unitScale
+    const value = (n: number) => (n / scale).toFixed(7)
+    const x = TABLE_CENTER.x + PROBE.x,
+      y = TABLE_CENTER.y + PROBE.y
+    const contact = -SMM.maxNose + PROBE.height + tool.length
+    const source = [
+      'G90 G80 G00 G53 Z0.',
+      'G53 X' + value(x) + ' Y' + value(y),
+      'G53 Z' + value(contact + 10),
+      'G53 G01 Z' + value(contact) + ' F' + value(60),
+      'G04 P0.25',
+      'G53 G00 Z0.',
+    ].join('\n')
+    try {
+      const plan = planProgram(source, this)
+      this.stopOutputs()
+      this.probeResult = ''
+      return this.begin(plan, 'probe')
+    } catch (e) {
+      return this.inform(String(e))
+    }
+  }
   private finishBlock() {
     const stop = this.block!.stop
     if (!this.isGraphics && this.block!.m === 30 && this.settings[83] === 'ON') this.resetOverrides()
@@ -632,6 +661,14 @@ export class Controller {
     this.fraction = 0
     this.stock.cutting = false
     if (stop === 'end' || this.blockIndex + 1 === this.plan!.blocks.length) {
+      if (this.runKind === 'probe') {
+        const tool = TOOLS[this.modal.tool - 1]
+        const offset = this.offsets.tools[this.modal.tool - 1]
+        offset.length = tool.length
+        offset.wear = 0
+        this.probeResult =
+          'T' + this.modal.tool + ' measured · Length ' + this.readout(tool.length) + ' ' + this.unit
+      }
       if (this.runKind === 'home') this.homed = this.returnHomed
       if (this.runKind === 'program' || (this.runKind === 'mdi' && stop === 'end')) {
         this.stopOutputs()

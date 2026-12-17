@@ -35,6 +35,22 @@ const localReferences = [
 ] as const
 const references = [
   [
+    'Haas 05-0002 vise',
+    'Fixed-jaw vise dimensions, flange and supplied mounting kit.',
+    'https://www.haastooling.com/p/05-0002',
+  ],
+  [
+    'Haas WIPS installation',
+    'Right-hand table probe location and calibration clearance.',
+    'https://haascnc.com/service/online-operator-s-manuals/wips---interactive-operator-s-manual-supplement/wips---installation.html.html',
+  ],
+  [
+    'Renishaw OTS dimensions',
+    '62.5 mm mounting base, M10/M12 mounting, 12.7 mm disc stylus.',
+    'https://www.renishaw.com/resourcecentre/download/data-sheet-ots--87277?userLanguage=en',
+  ],
+
+  [
     'Mill Operator’s Manual · NGC',
     'Full 96-8210 manual, revision V, December 2025. See PDF pages 73, 198–204 and 508–527.',
     'https://www.haascnc.com/content/dam/haascnc/en/service/manual/operator/english---mill-ngc---operator%27s-manual---2025.pdf',
@@ -123,6 +139,27 @@ function Configuration({ s }: Props) {
   const nose = SMM.maxNose + s.machine.z
   return (
     <>
+      <p className="spec-note">
+        Haas 05-0002 fixed-jaw vise · two M12 toe clamps in the center T-slot · 39 mm parallels. Renishaw OTS
+        on the right, secured to the front T-slot with an M12 screw and T-nut.
+      </p>
+      <button
+        className="secondary"
+        disabled={!s.canConfigure || !s.modal.tool || s.viseOpen}
+        onClick={() => {
+          if (s.measureTool()) {
+            s.close()
+            s.setView('inside')
+          }
+        }}
+      >
+        Measure tool length with OTS
+      </button>
+      {s.probeResult && <p role="status">{s.probeResult}</p>}
+      <p className="spec-note">
+        The virtual OTS touches the active tool and records its geometric length. RESET or E-stop cancels the
+        measurement. This is a simulator cycle, without WIPS macros.
+      </p>
       <div className="spec-config">
         <label>
           Spindle

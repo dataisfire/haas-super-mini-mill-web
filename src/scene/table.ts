@@ -6,7 +6,6 @@ import {
   profile,
   batch,
   cylinder,
-  ring,
   m,
   contact,
   mesh,
@@ -15,7 +14,7 @@ import {
   canvasMap,
   decal,
 } from './parts'
-import { VISE, SMM, SLOT_CENTERS } from '../cnc/machine'
+import { VISE, PROBE, TABLE_CENTER, SMM, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
 import { finishes } from './materials'
 import type { Controller } from '../cnc/controller'
@@ -171,67 +170,79 @@ export function stockMesh(parent: T.Group, stock: Stock) {
 }
 function clampVise(parent: T.Group) {
   const g = group(parent)
-  const jaws: T.Group[] = []
-  const parallels = group(parent)
-  box(g, m.vise, 195, 25, 325, 0, 13, 0, 4)
-  box(g, m.gunmetal, 168, 13, 316, 0, 31, 0, 3)
-  box(g, m.dark, 104, 8, 316, 0, 39, 0, 2)
-  cylinder(g, m.steel, 17, 297, 0, 49, 0).rotation.x = Math.PI / 2
-  for (let i = 0; i < 42; i++) cylinder(g, m.gunmetal, 18, 3, 0, 49, 148 - 7 * i).rotation.x = Math.PI / 2
+  box(g, m.vise, 230, 22, 438, 0, 11, 34, 3)
   for (const sign of [-1, 1]) {
-    box(g, m.vise, 37, 44, 315, sign * 63, 52, 0, 3)
-    box(g, m.satin, 38, 8, 314, sign * 63, 75, 0, 1)
-    box(parallels, m.steel, 144, 34, 10, 0, VISE.bed - 17, sign * 42, 1)
-    const jaw = group(parent)
-    jaws.push(jaw)
-    box(jaw, m.vise, 174, 62, 67, 0, 97, sign * 51, 5)
-    box(jaw, m.gunmetal, VISE.jawWidth, 52, 19, 0, 103, sign * 9.5, 1.4)
-    box(jaw, m.satin, 185, 3, 18, 0, VISE.bed + VISE.grip - 1.5, sign * 9.5, 1)
-    for (const x of [-64, 64]) {
-      cylinder(jaw, m.rubber, 8, 3, x, 127.7, sign * 47)
-      bolt(jaw, x, 129, sign * 47, 6, 'top')
-    }
-    for (const x of [-1, 1]) {
-      box(g, m.cast, 39, 13, 36, x * 109, 24, sign * SMM.table.pitch, 2)
-      cylinder(g, m.steel, 8.5, 32, x * 114, 16, sign * SMM.table.pitch)
-      cylinder(g, m.gunmetal, 13, 5, x * 114, 33, sign * SMM.table.pitch)
-      cylinder(g, m.chrome, 11, 10, x * 114, 39, sign * SMM.table.pitch, 11, 6)
-      bolt(g, x * 114, 44, sign * SMM.table.pitch, 5, 'top')
-    }
+    box(g, m.vise, 40, 51, 390, sign * 56, 47.5, 34, 3)
+    box(g, m.satin, 40, 3, 390, sign * 56, 71.5, 34, 0.5)
+    // Two supplied toe clamps hook the flanges. Studs and T-nuts share
+    // the center T-slot. There are no bolts floating between slots.
+    const x = sign * 133
+    box(g, m.steel, 50, 16, 32, x, 29, 0, 2)
+    box(g, m.steel, 17, 22, 32, sign * 150, 11, 0, 1)
+    box(g, m.gunmetal, 26, 9, 15.8, x, -20, 0, 1)
+    cylinder(g, m.steel, 6, 75, x, 12, 0)
+    cylinder(g, m.chrome, 11, 10, x, 42, 0, 11, 6)
+    bolt(g, x, 48, 0, 5, 'top')
+    box(g, m.steel, 25, 9.9, 15.8, sign * 49.215, -4.95, 0, 0.3)
   }
-  box(g, m.vise, 127, 56, 37, 0, 49, 145, 7)
-  cylinder(g, m.gunmetal, 24, 17, 0, 50, 165).rotation.x = Math.PI / 2
-  cylinder(g, m.chrome, 18, 15, 0, 50, 176).rotation.x = Math.PI / 2
-  cylinder(g, m.steel, 12, 25, 0, 50, 194, 12, 6).rotation.x = Math.PI / 2
-  ring(g, m.black, 16, 0.9, 0, 50, 184)
-  box(jaws[1], m.rubber, 69, 20, 1, 32, 100, 85)
+  cylinder(g, m.steel, 14, 353, 0, 23.8, 43).rotation.x = Math.PI / 2
+  for (let i = 0; i < 42; i++)
+    cylinder(g, m.gunmetal, 14.5, 2, 0, 23.8, -110 + i * 8).rotation.x = Math.PI / 2
+  const jaw = (z: number, sign: number) => {
+    const j = group(parent, 0, 0, z)
+    box(j, m.vise, 152, 44.5, 53, 0, 95.25, sign * 38, 3)
+    box(j, m.gunmetal, 152, 44.5, 12, 0, 95.25, sign * 6, 1)
+    for (const x of [-49.215, 49.215]) bolt(j, x, 117.5, sign * 32, 5, 'top')
+    batch(j)
+    return j
+  }
+  jaw(-VISE.fixedY, -1)
+  const moving = jaw(50, 1)
+  box(g, m.vise, 120, 47, 40, 0, 23.5, 233, 4)
+  cylinder(g, m.chrome, 18, 18, 0, 23.8, 260).rotation.x = Math.PI / 2
+  cylinder(g, m.steel, 9.5, 22, 0, 23.8, 276, 9.5, 6).rotation.x = Math.PI / 2
   decal(
-    jaws[1],
-    canvasMap(256, 70, (c) => {
-      c.fillStyle = 'white'
-      c.font = 'bold italic 46px sans-serif'
-      c.fillText('PRECISION', 8, 53, 240)
+    g,
+    canvasMap(256, 64, (c) => {
+      c.fillStyle = '#fff'
+      c.font = 'bold italic 34px Arial'
+      c.fillText('HAAS  05-0002', 8, 44)
     }),
-    65,
-    16,
-    32,
-    100,
-    86,
-    false,
+    120,
+    30,
+    0,
+    40,
+    254,
   )
-  contact(g, 277, 429, 0, 1, 0, 0.56, 0.38)
-  const shadow = contact(parent, 203, 145, 0, 80, 0, 0.57, 0.38)
+  const parallels = group(parent)
+  for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.5)
+  contact(g, 250, 485, 0, 1, 34, 0.5, 0.38)
   batch(g)
-  jaws.forEach(batch)
   return (s: Controller) => {
-    const half = s.stock.halfY
-    const gap = half + (s.viseOpen ? VISE.gap : 0)
-    jaws[0].position.z = -gap
-    jaws[1].position.z = gap
-    parallels.children[0].position.z = 8 - half
-    parallels.children[1].position.z = half - 8
-    shadow.scale.z = (s.stock.blank.depth + 45) / 145
+    const center = VISE.fixedY - s.stock.halfY
+    moving.position.z = s.stock.blank.depth - VISE.fixedY + (s.viseOpen ? VISE.gap : 0)
+    parallels.position.z = -center
+    parallels.children[0].position.z = 8 - s.stock.halfY
+    parallels.children[1].position.z = s.stock.halfY - 8
   }
+}
+function toolSetter(parent: T.Group) {
+  const g = group(parent, PROBE.baseX, 0, -PROBE.baseY)
+  cylinder(g, m.satin, 31.25, 12, 0, 6, 0, 31.25, 48)
+  box(g, m.gunmetal, 26, 9, 15.8, 0, -20, 0, 1)
+  cylinder(g, m.steel, 6, 30, 0, -3, 0)
+  bolt(g, 0, 13, 0, 6, 'top')
+  cylinder(g, m.gunmetal, 24, 40, 0, 32, 0, 24, 48)
+  const head = cylinder(g, m.satin, 25.5, 68, 0, 59.25, 0, 25.5, 48)
+  head.rotation.x = Math.PI / 2
+  cylinder(g, m.black, 23, 3, 0, 59.25, 35, 23, 48).rotation.x = Math.PI / 2
+  cylinder(g, m.dark, 18, 23, 0, 59.25, -37, 18, 32).rotation.x = Math.PI / 2
+  box(g, m.black, 33, 14, 22, 0, 82, -9, 3)
+  const led = cylinder(g, metal(0x1ba557), 3, 2, 16, 75, 19)
+  led.rotation.x = Math.PI / 2
+  cylinder(g, m.steel, 3, 20, 0, 79, -44.4)
+  cylinder(g, m.satin, PROBE.radius, 8, 0, 89, -44.4, PROBE.radius, 32)
+  batch(g)
 }
 export function table(parent: T.Group, stock: Stock) {
   const cross = group(parent, 0, SMM.tableHeight, 0)
@@ -318,20 +329,22 @@ export function table(parent: T.Group, stock: Stock) {
   batch(saddle)
   batch(body)
   const vise = clampVise(slide)
-  let sync = stockMesh(slide, stock)
+  toolSetter(slide)
+  const part = group(slide)
+  let sync = stockMesh(part, stock)
   return {
     slide,
     get surface() {
       return sync.surface
     },
     update(s: Controller) {
-      const p = s.physical
-      cross.position.z = p.y
-      slide.position.x = -p.x
+      cross.position.z = s.machine.y - TABLE_CENTER.y
+      slide.position.x = TABLE_CENTER.x - s.machine.x
+      part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
       if (s.stock !== sync.stock) {
         sync.dispose()
-        sync = stockMesh(slide, s.stock)
+        sync = stockMesh(part, s.stock)
       }
       sync.update()
     },

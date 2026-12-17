@@ -229,7 +229,7 @@ test('Continuous ramps with flat, drill and ball cutters are invariant to segmen
 })
 test('Clamp collision point is independent of the presentation frame', () => {
   const sim = new Controller()
-  const hit = sim.stock.sweep(point(0, 0, -15), point(0, 110, -15), 1, true)
+  const hit = sim.stock.sweep(point(0, 0, -28), point(0, 110, -28), 1, true)
   assert.ok(hit)
   near(hit.at * 110, 44, 0.0001)
   const rapid = sim.stock.sweep(point(24, 0, 2), point(24, 0, -9), 1, false)

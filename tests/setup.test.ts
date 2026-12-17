@@ -47,8 +47,9 @@ test('A new blank changes only physical stock, leaving machine, WCS, H/D and mod
   install(s)
   assert.deepEqual(snapshot(), before)
   assert.deepEqual(s.stock.blank, custom)
-  assert.deepEqual(s.physical, { ...tip, z: tip.z - 8 })
-  assert.deepEqual(s.stock.origin, { ...ORIGIN, z: ORIGIN.z + 8 })
+  assert.ok(Math.abs(s.physical.y - (tip.y - (50 - custom.depth / 2))) < 1e-8)
+  assert.equal(s.physical.z, tip.z - 8)
+  assert.deepEqual(s.stock.origin, { ...ORIGIN, y: ORIGIN.y + 50 - custom.depth / 2, z: ORIGIN.z + 8 })
   assert.equal(s.stock.top, VISE.bed + 40)
   assert.equal(s.stock.sample(0, 0)!.z, 0)
   s.press('RESET')
@@ -235,8 +236,9 @@ test('Candidate clearance checks actual tip, diameter and the swept jaws before 
   s.machine.z -= 7
   assert.equal(s.setupBlock(), '')
   assert.match(s.setupBlock({ ...custom, width: 170 }), /new stock/)
-  s.machine.z -= 14
-  s.machine.y += 36
+  s.machine.z -= 30
+  s.machine.x -= 20
+  s.machine.y += 65
   assert.match(s.setupBlock({ ...custom, width: 120, depth: 70 }), /vise/)
 })
 

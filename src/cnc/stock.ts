@@ -7,6 +7,8 @@ import {
   SMM,
   TOOLS,
   VISE,
+  PROBE,
+  TABLE_CENTER,
   clamp,
   point,
   stockOrigin,
@@ -48,7 +50,10 @@ export function setupCollision(machine: Point, tool: number, current: Blank, nex
   function test(z: number, r: number, name: string) {
     const overlaps = (b: Blank) =>
       z <= b.height - current.height + EPS &&
-      Math.hypot(Math.max(0, Math.abs(p.x) - b.width / 2), Math.max(0, Math.abs(p.y) - b.depth / 2)) <= r
+      Math.hypot(
+        Math.max(0, Math.abs(p.x) - b.width / 2),
+        Math.max(0, Math.abs(p.y - (stockOrigin(b).y - stockOrigin(current).y)) - b.depth / 2),
+      ) <= r
     if (overlaps(current)) return name + ' overlaps the current stock. '
     if (overlaps(next)) return name + ' overlaps the new stock. '
     if (
@@ -77,11 +82,12 @@ const EPS = 1e-8
 
 // The vise and table are conservative boxes in the virtual setup, not CAD collision bodies.
 function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
+  const shift = stock.origin.y - TABLE_CENTER.y
   const jaw = stock.halfY,
     z = VISE.grip - stock.blank.height
-  function box(x: number, y0: number, y1: number, z: number) {
-    const lo = point(-x - r, y0 - r, -Infinity),
-      hi = point(x + r, y1 + r, z)
+  function box(x: number, y0: number, y1: number, z: number, centerX = 0) {
+    const lo = point(centerX - x - r, y0 - r, -Infinity),
+      hi = point(centerX + x + r, y1 + r, z)
     let enter = 0,
       leave = 1
     for (const k of AXES) {
@@ -99,10 +105,19 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
     return enter
   }
   return Math.min(
-    box(SMM.table.width / 2, -SMM.table.depth / 2, SMM.table.depth / 2, -stock.top),
-    box(100, -164, 164, -stock.blank.height),
+    box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
+    box(70, -stock.halfY, stock.halfY, -stock.blank.height),
+    box(115, -185 - shift, 253 - shift, VISE.bodyHeight - stock.top),
     box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
     box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
+    box(25.5, PROBE.baseY - 34 - shift, PROBE.baseY + 34 - shift, 85 - stock.top, PROBE.baseX),
+    box(
+      PROBE.radius,
+      PROBE.y - PROBE.radius - shift,
+      PROBE.y + PROBE.radius - shift,
+      PROBE.height - stock.top,
+      PROBE.x,
+    ),
   )
 }
 
