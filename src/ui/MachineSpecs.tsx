@@ -36,7 +36,7 @@ const localReferences = [
 const references = [
   [
     'Haas 05-0002 vise',
-    'Fixed-jaw vise dimensions, flange and supplied mounting kit.',
+    'Original STEP assembly, fixed-jaw dimensions and mounting kit.',
     'https://www.haastooling.com/p/05-0002',
   ],
   [
@@ -140,8 +140,8 @@ function Configuration({ s }: Props) {
   return (
     <>
       <p className="spec-note">
-        Haas 05-0002 fixed-jaw vise · two M12 toe clamps in the center T-slot · 39 mm parallels. Renishaw OTS
-        on the right, secured to the front T-slot with an M12 screw and T-nut.
+        Haas 05-0002 manufacturer CAD assembly · two M12 toe clamps in the center T-slot · 39 mm parallels.
+        Renishaw OTS on the right, secured to the front T-slot with an M12 screw and T-nut.
       </p>
       <button
         className="secondary"

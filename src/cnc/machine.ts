@@ -96,9 +96,9 @@ export const VISE = {
 }
 // Table coordinates in the CNC frame, relative to the initial stock center.
 export const PROBE = {
-  x: 145,
+  x: 152,
   y: -65.6,
-  baseX: 145,
+  baseX: 152,
   baseY: -110,
   radius: 6.35,
   height: 93,

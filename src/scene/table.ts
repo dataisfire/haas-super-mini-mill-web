@@ -1,19 +1,6 @@
+import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
-import {
-  group,
-  box,
-  bolt,
-  profile,
-  batch,
-  cylinder,
-  m,
-  contact,
-  mesh,
-  metal,
-  tube,
-  canvasMap,
-  decal,
-} from './parts'
+import { group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
 import { VISE, PROBE, TABLE_CENTER, SMM, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
 import { finishes } from './materials'
@@ -169,59 +156,48 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   }
 }
 function clampVise(parent: T.Group) {
-  const g = group(parent)
-  box(g, m.vise, 230, 22, 438, 0, 11, 34, 3)
+  const moving = group(parent)
+  const cover = group(parent, 0, 0, -50)
+  const movingParts = new Set([1, 2, 3, 6, 7, 11])
+  viseCad.forEach((part, i) => {
+    const geometry = new T.BufferGeometry()
+    // STEP Y is vertical. Its X axis runs along the vise screw.
+    const positions = part.positions.slice()
+    for (let j = 0; j < positions.length; j += 3) {
+      const x = positions[j],
+        y = positions[j + 1],
+        z = positions[j + 2]
+      positions[j] = z
+      positions[j + 1] = y
+      positions[j + 2] = i === 8 ? -x - 123 : -x - 122.5
+    }
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(part.indices)
+    geometry.computeVertexNormals()
+    mesh(
+      i === 8 ? cover : movingParts.has(i) ? moving : parent,
+      i === 13 || i === 5 || i === 6 ? m.vise : i === 7 || i === 9 ? m.gunmetal : m.steel,
+      geometry,
+    )
+  })
+  const hardware = group(parent)
   for (const sign of [-1, 1]) {
-    box(g, m.vise, 40, 51, 390, sign * 56, 47.5, 34, 3)
-    box(g, m.satin, 40, 3, 390, sign * 56, 71.5, 34, 0.5)
-    // Two supplied toe clamps hook the flanges. Studs and T-nuts share
-    // the center T-slot. There are no bolts floating between slots.
     const x = sign * 133
-    box(g, m.steel, 50, 16, 32, x, 29, 0, 2)
-    box(g, m.steel, 17, 22, 32, sign * 150, 11, 0, 1)
-    box(g, m.gunmetal, 26, 9, 15.8, x, -20, 0, 1)
-    cylinder(g, m.steel, 6, 75, x, 12, 0)
-    cylinder(g, m.chrome, 11, 10, x, 42, 0, 11, 6)
-    bolt(g, x, 48, 0, 5, 'top')
-    box(g, m.steel, 25, 9.9, 15.8, sign * 49.215, -4.95, 0, 0.3)
+    box(hardware, m.steel, 50, 16, 32, x, 30, 0, 2)
+    box(hardware, m.steel, 17, 22, 32, sign * 150, 11, 0, 1)
+    box(hardware, m.gunmetal, 26, 9, 15.8, x, -20, 0, 1)
+    cylinder(hardware, m.steel, 6, 75, x, 12, 0)
+    cylinder(hardware, m.chrome, 11, 10, x, 43, 0, 11, 6)
+    box(hardware, m.steel, 25, 9.9, 15.8, sign * 49.215, -4.95, 0, 0.3)
   }
-  cylinder(g, m.steel, 14, 353, 0, 23.8, 43).rotation.x = Math.PI / 2
-  for (let i = 0; i < 42; i++)
-    cylinder(g, m.gunmetal, 14.5, 2, 0, 23.8, -110 + i * 8).rotation.x = Math.PI / 2
-  const jaw = (z: number, sign: number) => {
-    const j = group(parent, 0, 0, z)
-    box(j, m.vise, 152, 44.5, 53, 0, 95.25, sign * 38, 3)
-    box(j, m.gunmetal, 152, 44.5, 12, 0, 95.25, sign * 6, 1)
-    for (const x of [-49.215, 49.215]) bolt(j, x, 117.5, sign * 32, 5, 'top')
-    batch(j)
-    return j
-  }
-  jaw(-VISE.fixedY, -1)
-  const moving = jaw(50, 1)
-  box(g, m.vise, 120, 47, 40, 0, 23.5, 233, 4)
-  cylinder(g, m.chrome, 18, 18, 0, 23.8, 260).rotation.x = Math.PI / 2
-  cylinder(g, m.steel, 9.5, 22, 0, 23.8, 276, 9.5, 6).rotation.x = Math.PI / 2
-  decal(
-    g,
-    canvasMap(256, 64, (c) => {
-      c.fillStyle = '#fff'
-      c.font = 'bold italic 34px Arial'
-      c.fillText('HAAS  05-0002', 8, 44)
-    }),
-    120,
-    30,
-    0,
-    40,
-    254,
-  )
   const parallels = group(parent)
-  for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.5)
-  contact(g, 250, 485, 0, 1, 34, 0.5, 0.38)
-  batch(g)
+  for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
+  batch(hardware)
   return (s: Controller) => {
-    const center = VISE.fixedY - s.stock.halfY
-    moving.position.z = s.stock.blank.depth - VISE.fixedY + (s.viseOpen ? VISE.gap : 0)
-    parallels.position.z = -center
+    const opening = s.stock.blank.depth + (s.viseOpen ? VISE.gap : 0)
+    moving.position.z = opening - 225
+    cover.scale.z = opening / 315
+    parallels.position.z = -(VISE.fixedY - s.stock.halfY)
     parallels.children[0].position.z = 8 - s.stock.halfY
     parallels.children[1].position.z = s.stock.halfY - 8
   }

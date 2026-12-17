@@ -250,3 +250,11 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+------------------------------------------------------------
+
+Haas 05-0002 manufacturer CAD geometry
+
+Tessellated from 05-0002_vise_model_STEP_2020-11.STEP, SolidWorks export 2020-11-24. Source https://www.haastooling.com/fr/content/dam/haascnc/ecommerce-assets/3d-models/05-0002.STEP
+Manufacturer geometry attributed to Haas Automation. See src/scene/cad/README.md for conversion details.

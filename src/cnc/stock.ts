@@ -107,7 +107,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
   return Math.min(
     box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
     box(70, -stock.halfY, stock.halfY, -stock.blank.height),
-    box(115, -185 - shift, 253 - shift, VISE.bodyHeight - stock.top),
+    box(115, -315.5 - shift, 122.5 - shift, VISE.bodyHeight - stock.top),
     box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
     box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
     box(25.5, PROBE.baseY - 34 - shift, PROBE.baseY + 34 - shift, 85 - stock.top, PROBE.baseX),

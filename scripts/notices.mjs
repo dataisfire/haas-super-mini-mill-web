@@ -14,6 +14,9 @@ const notices = await Promise.all(
     return [name + ' ' + version, await readFile(root + 'LICENSE', 'utf8')].join('\n\n')
   }),
 )
+notices.push(
+  'Haas 05-0002 manufacturer CAD geometry\n\nTessellated from 05-0002_vise_model_STEP_2020-11.STEP, SolidWorks export 2020-11-24. Source https://www.haastooling.com/fr/content/dam/haascnc/ecommerce-assets/3d-models/05-0002.STEP\nManufacturer geometry attributed to Haas Automation. See src/scene/cad/README.md for conversion details.',
+)
 await writeFile(
   'public/third-party.txt',
   notices.join('\n\n------------------------------------------------------------\n\n'),
