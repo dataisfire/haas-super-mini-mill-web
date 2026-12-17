@@ -1,0 +1,60 @@
+{
+  "before": "13428ef",
+  "after": "WORKSHOP",
+  "rows": [
+    [
+      "Inside",
+      668,
+      397,
+      "Coolant clearance",
+      "The two orange nozzles sit behind the spindle to clear the stock during tool measurement.",
+      88,
+      50
+    ],
+    [
+      "Spray",
+      640,
+      410,
+      "Coolant flow",
+      "Coolant now lands at the sampled surface and runs toward the sides of the workpiece.",
+      145,
+      79
+    ],
+    [
+      "Finish",
+      642,
+      500,
+      "Machined finish",
+      "The pocket floor shows individual cutter tracks that vary with feed per tooth.",
+      173,
+      54
+    ],
+    [
+      "Finish",
+      859,
+      506,
+      "Chip evacuation",
+      "More curled chips remain visible around the drilled hole as the coolant drains.",
+      48,
+      44
+    ],
+    [
+      "Setup",
+      621,
+      288,
+      "STEP workpieces",
+      "Import STEP opens a local file picker and previews the top projection before clamping.",
+      64,
+      23
+    ],
+    [
+      "Commands",
+      1199,
+      169,
+      "Pendant navigation",
+      "The new Timers tab shows cycle times, part count and live feed and spindle readings.",
+      31,
+      20
+    ]
+  ]
+}

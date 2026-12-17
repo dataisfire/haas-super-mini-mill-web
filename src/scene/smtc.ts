@@ -260,8 +260,7 @@ export function sideMountChanger(parent: T.Group) {
         const number = i === active && pose.swapped ? s.modal.tool : s.pockets[i]
         const tool = TOOLS[number - 1]
         const mounted = !!tool && !(pose.carrying && i === active)
-        const isProbe =
-          number === TOOLS.length && (s.workProbeMounted || (s.probing && s.routine === 'surface'))
+        const isProbe = number === TOOLS.length && (s.workProbeMounted || (s.probing && s.workCycle))
         stored.visible = mounted && !isProbe
         if (mounted && isProbe) {
           if (probe.g.parent !== pocket) pocket.add(probe.g)

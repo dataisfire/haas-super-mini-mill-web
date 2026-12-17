@@ -45,7 +45,7 @@ export class Pendant extends Controller {
   row = 0
   column = 0
   posTab = 0
-  toolTable = false
+  currentTab = 0
   settingIndex = 0
   dialog: Dialog = null
   returnDialog: Dialog = null
@@ -207,11 +207,11 @@ export class Pendant extends Controller {
     if (this.display === display) {
       if (display === 'offset') this.switchOffset(this.offsetTab === 'work' ? 'tool' : 'work')
       if (display === 'position') this.posTab = (this.posTab + 1) % 4
-      if (display === 'current') this.toolTable = !this.toolTable
+      if (display === 'current') this.currentTab = (this.currentTab + 1) % 3
     } else {
       this.back = this.display
       this.display = display
-      if (display === 'current') this.toolTable = false
+      if (display === 'current') this.currentTab = 0
       if (display === 'offset') this.switchOffset(this.offsetTab)
     }
     this.changed()
@@ -271,7 +271,7 @@ export class Pendant extends Controller {
     const next = (v: number, max: number) => clamp(v + amount, 0, max)
     if (this.display === 'alarms')
       this.alarmIndex = next(this.alarmIndex, Math.max(0, this.history.length - 1))
-    else if (this.display === 'current' && horizontal) this.toolTable = amount > 0
+    else if (this.display === 'current' && horizontal) this.currentTab = next(this.currentTab, 2)
     else if (this.display === 'list') this.listIndex = next(this.listIndex, this.library.length - 1)
     else if (this.display === 'offset') {
       const work = this.offsetTab === 'work'

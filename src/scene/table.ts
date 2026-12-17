@@ -1,7 +1,7 @@
 import { movingParts } from '../cnc/viseBounds'
 import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
-import { group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
+import { contact, group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
 import { VISE, PROBE, ORIGIN, TABLE_CENTER, SMM, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
 import { finishes } from './materials'
@@ -12,6 +12,19 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   const { cols, rows, halfX, halfY, pitchX, pitchY, blank: size } = stock
   const finish = finishes[size.material]
   const metalTop = metal(finish.top, finish.metalness, finish.roughness)
+  // Machine marks modulate the reflected highlights independently of depth.
+  const striae = new T.BufferAttribute(new Float32Array(cols * rows), 1)
+  metalTop.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute float groove; varying float track;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrack=groove;')
+    shader.fragmentShader =
+      'varying float track;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+track*.18,.12,.85);',
+      )
+  }
   metalTop.vertexColors = true
   metalTop.flatShading = true
   const geo = new T.BufferGeometry()
@@ -42,6 +55,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     function quad(i: number, width: number, depth: number) {
       const x = i + width,
         y = i + depth * cols
+      if (stock.imported && [i, x, y, y + width].every((k) => stock.heights[k] <= -size.height + 1e-5)) return
       indices.array[j++] = i
       indices.array[j++] = x
       indices.array[j++] = y + width
@@ -61,6 +75,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     indices.addUpdateRange(0, j)
     indices.needsUpdate = true
   }
+  geo.setAttribute('groove', striae)
   geo.setAttribute('position', pos)
   geo.setAttribute('color', color)
   geo.boundingSphere = new T.Sphere(new T.Vector3(), Math.hypot(halfX, halfY, size.height))
@@ -93,7 +108,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   function update() {
     if (stock.revision === revision) return
     revision = stock.revision
-    top.visible = stock.removed > 0
+    top.visible = stock.removed > 0 || !!stock.imported
     blank.visible = !top.visible
     if (!top.visible) {
       stock.consumeDirty()
@@ -108,7 +123,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
           added = true
         }
       }
-    if (added) rebuild()
+    if (added || stock.imported) rebuild()
     // Approximate local occlusion from nearby walls. Revisit the border too
     // when a neighboring pass uncovers a portion of the pocket floor.
     const lo = Math.max(0, bottom - 10),
@@ -119,6 +134,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
         const i = row * cols + col
         const z = h[i]
         pos.setY(i, z)
+        striae.setX(i, stock.marks[i] / 100)
         if (z >= 0) color.setXYZ(i, 1, 1, 1)
         else {
           let wall = 0
@@ -131,11 +147,11 @@ export function stockMesh(parent: T.Group, stock: Stock) {
             if (row < rows - step) wall += T.MathUtils.clamp((h[i + step * cols] - z) * invY, 0, 1)
           }
           const f =
-            (0.6 + stock.marks[i] * 0.00038 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
+            (0.68 + stock.marks[i] * 0.00125 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
           color.setXYZ(i, f * 0.83, f * 0.95, f)
         }
       }
-    for (const attribute of [pos, color]) {
+    for (const attribute of [pos, color, striae]) {
       attribute.addUpdateRange(lo * cols * 3, (hi - lo + 1) * cols * 3)
       attribute.needsUpdate = true
     }
@@ -284,7 +300,7 @@ function toolSetter(parent: T.Group) {
     since = 0
   return (s: Controller) => {
     moving.position.y = -s.stylusTravel
-    const color = s.probing && s.routine !== 'surface' ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
+    const color = s.probing && !s.workCycle ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
     const now = performance.now()
     if (previous !== color) {
       previous = color
@@ -388,6 +404,9 @@ export function table(parent: T.Group, stock: Stock) {
   )
   batch(saddle)
   batch(body)
+  contact(slide, 191, 490, 0, 0.25, 74, 0.67, 0.32)
+  for (const x of VISE.mountCenters) contact(slide, 65, 85, x, 0.28, 0, 0.58, 0.45)
+  contact(slide, 82, 82, PROBE.baseX, 0.25, -PROBE.baseY, 0.72, 0.34)
   const vise = clampVise(slide)
   const updateSetter = toolSetter(slide)
   const part = group(slide)

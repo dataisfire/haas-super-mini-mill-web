@@ -4,7 +4,7 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 80 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 90 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -20,6 +20,7 @@ The unit suite contains 80 passing tests. The production browser suite exercises
 | Interface | Five camera views, guide tabs, sound toggle, enlarged control display/keypad, phone and tablet layouts |
 | Local routines | M97 label resolution and repeats, source mapping, invalid M99 returns and recursion limits |
 | Measurements | Opposing diameter touches, reference height, length tolerance, failed cycles, G54 Z, interrupted T31 recovery and pocket restoration |
+| Workshop | Four edge and four corner directions, bore and boss centering, aborted offsets, moving hose interference, projected STEP stock, CURRENT COMMANDS navigation |
 | Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and published build |
 
 Browser automation uses installed Google Chrome with WebGL 2. Audible speaker output and other browser engines were not manually certified.

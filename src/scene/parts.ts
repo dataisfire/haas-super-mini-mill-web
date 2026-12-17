@@ -25,6 +25,18 @@ function finish(color: number, metalness: number, roughness: number, brushed = t
   tex.needsUpdate = true
   mat.roughnessMap = tex
   mat.roughness *= 1.22
+  if (!brushed && metalness < 0.3) {
+    const coated = new T.MeshPhysicalMaterial({
+      color,
+      metalness,
+      roughness: mat.roughness,
+      roughnessMap: tex,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.21,
+    })
+    mat.dispose()
+    return coated
+  }
   return mat
 }
 export const m = {
@@ -50,9 +62,9 @@ export const m = {
     clearcoat: 0.85,
     clearcoatRoughness: 0.06,
     ior: 1.51,
-    color: 0x799ba7,
+    color: 0x6191a0,
     transparent: true,
-    opacity: 0.135,
+    opacity: 0.185,
     roughness: 0.11,
     metalness: 0.02,
     depthWrite: false,

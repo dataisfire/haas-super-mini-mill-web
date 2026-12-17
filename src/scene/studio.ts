@@ -19,7 +19,10 @@ function lightbox() {
       if (x > 0 && z > -0.7 && z < 0.73 && y > 0.12 && y < 0.55) intensity = 2.9
       if (z > 0 && Math.abs(x) < 0.27 && y > -0.29 && y < 0.72) intensity = 1.65
       if (z < 0 && Math.abs(x) > 0.36 && Math.abs(x) < 0.56 && y > 0.12 && y < 0.71) intensity = 3.1
-      if (y > 0.82 && Math.abs(z) < 0.19) intensity = 4
+      // Parallel high-bay fixtures and mullions in the reflected workshop.
+      if (y > 0.62 && Math.abs(Math.abs(z) - 0.29) < 0.045 && Math.abs(x) < 0.66) intensity = 8.5
+      if (x < 0 && Math.abs(z) < 0.43 && Math.abs(y - 0.36) < 0.3 && Math.abs(Math.sin(z * 22)) < 0.12)
+        intensity *= 0.18
       if (y < 0.5 && Math.abs(x) > 0.3 && Math.abs(x) < 0.36) intensity *= 0.31
       data.set([intensity * 0.98, intensity, intensity * 1.035, 1], 4 * (j * w + i))
     }
@@ -36,7 +39,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   generator.dispose()
   map.dispose()
   scene.environment = env.texture
-  scene.environmentIntensity = 0.63
+  scene.environmentIntensity = 0.71
   const key = new T.DirectionalLight(0xfff9ee, 1.55)
   key.position.set(-2250, 4770, 3030)
   key.target.position.set(0, 940, 0)
@@ -50,7 +53,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     near: 300,
     far: 9300,
   })
-  key.shadow.normalBias = 2.3
+  key.shadow.normalBias = 1.2
   key.shadow.bias = -0.00023
   key.shadow.radius = 2.5
   scene.add(key, key.target)

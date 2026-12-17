@@ -11,3 +11,13 @@ O01001 cuts a pocket and four holes. O01002 drills a bolt circle. O01003 follows
 The supported NC subset includes G00–G03, G04, G17–G21, G28, G40–G43, G49, G53–G59, G80–G83, G90–G91, G94, G98–G99, M00–M06, M08–M09, M30–M31, M33 and local M97/M99 calls. Unsupported commands generate an alarm. G00 uses a shared acceleration profile with individual axis endpoints. For a local routine, use M97 P100 L2 to run the N100 section twice. Put the section after M30 and end it with M99. Use separate call and return blocks and unique labels. The simulator limits repeats to 1–99 and nesting to five levels. G01–G03 use the programmed feed. M06 retracts to Z home and stops the spindle and coolant. The option to pre-call a tool follows the manual’s 80-line look ahead and its stop barriers.
 
 The app is an educational visualization. The fixture, tool holders, timing, collision tests and cutting do not establish that a real machine can run a program safely. Compare all dimensions and operating procedures against the [machine notes](machine.md) and the specific machine’s documentation.
+
+## Import and probe a STEP workpiece
+
+1. Open **Setup → Import STEP**. Select a Z-up STEP solid up to 25 MiB. For a first run, use [the example with a 32 mm bore](../tests/bore-32.step). The reader runs on your device. The web version loads the STEP library when first needed.
+2. Review the top projection and dimensions, choose the material, then use **Open vise → Replace and clamp**. The shape is centered in XY with its highest surface at the top of the stock envelope. Check contact with the jaws and parallels yourself. Existing offsets remain in place.
+3. Open **Machine specs → Probe cycle → T31 · Bore center**. Enter 0 for X and Y on the example. Use **Run probe cycle**. After both tool changes, reopen Machine specs for the result. The example should report a 32 mm diameter.
+4. For a boss, select a point near its center. For edges and corners, enter a point on the top surface. The probe seeks the first boundary in each selected direction. An intervening pocket may be picked up instead of the outer perimeter. The ball center travels 3 mm below the top and needs over 6 mm of clear depth. Opposing spans that disagree by more than 0.6 mm trigger an alarm. Four touches alone cannot establish circularity.
+5. Only the selected G54 axes update after successful return. RESET cancels pending writes. If T31 remains mounted, select a cutter in MDI and use ATC FWD before resuming.
+
+Press **CURRENT COMMANDS** repeatedly or use the horizontal cursor keys to select active codes, tool table or timers. Remaining time uses nominal feed. **Sound** enables locally synthesized spindle, tooth, pump, auger and tool-change audio.

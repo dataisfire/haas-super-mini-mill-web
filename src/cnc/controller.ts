@@ -1,5 +1,5 @@
 import { rapidMotion } from './planner'
-import { WORK_SENSOR, probePath, surfaceHit, type Routine } from './probing'
+import { WORK_SENSOR, usesSensor, type Touch, probePath, surfaceHit, type Routine } from './probing'
 import { initialSettings, SETTINGS, type SettingId } from './settings'
 import {
   AXES,
@@ -351,11 +351,23 @@ export class Controller {
     this.changed()
     return true
   }
-  replaceStock(blank: Blank) {
+  replaceStock(blank: Blank, profile?: import('./project').Profile) {
     const reason = this.setupBlock(blank)
     if (reason) return this.inform(reason)
     if (!this.viseOpen) return this.inform('Open the vise first.')
-    this.stock = new Stock(blank, this.stock.generation + 1)
+    const replacement = new Stock(blank, this.stock.generation + 1)
+    if (profile) {
+      if (
+        profile.width !== blank.width ||
+        profile.depth !== blank.depth ||
+        profile.height !== blank.height ||
+        profile.heights.length !== replacement.heights.length
+      )
+        return this.inform('STEP dimensions changed.')
+      replacement.heights.set(profile.heights)
+      replacement.imported = profile.name
+    }
+    this.stock = replacement
     this.viseOpen = false
     this.clearRun()
     this.elapsed = 0
@@ -665,6 +677,11 @@ export class Controller {
       this.modal = { ...b.modal, coolant: this.coolantOverride ?? b.modal.coolant }
       if (toolChange) Object.assign(this.modal, { tool, h })
     }
+    if (this.probing && this.workProbeMounted && b.segments[0]?.kind === 'dwell') {
+      const touch = this.touches[this.contacts.length]
+      if (touch && Math.abs(this.machine[touch.axis] - touch.center) < 1e-5)
+        this.contacts.push(this.machine[touch.axis])
+    }
     this.blockStarted = true
   }
   get probing() {
@@ -684,6 +701,10 @@ export class Controller {
   probeResult = ''
   routine: Routine = 'length'
   probeHeight: number = PROBE.height
+  private touches: Touch[] = []
+  get workCycle() {
+    return usesSensor(this.routine)
+  }
   private expectedZ = 0
   private contacts: number[] = []
   workProbeMounted = false
@@ -698,6 +719,7 @@ export class Controller {
       const plan = planProgram(path.code, { ...this, modal: { ...this.modal, spindle: 0, coolant: false } })
       this.routine = mode
       this.stopOutputs()
+      this.touches = path.touches
       this.expectedZ = path.expected
       this.triggerZ = undefined
       this.contacts = []
@@ -718,6 +740,29 @@ export class Controller {
       offset.diameter = d
       offset.diaWear = 0
       this.probeResult = prefix + 'Diameter ' + format(d)
+      return true
+    }
+    if (this.touches.length) {
+      if (this.contacts.length !== this.touches.length) return this.fault('Missing work probe contact')
+      const result: Partial<Point> = {}
+      const spans: number[] = []
+      for (const axis of ['x', 'y'] as const) {
+        const points = this.touches.flatMap((touch, i) =>
+          touch.axis === axis ? [this.contacts[i] + (touch.sign * WORK_SENSOR.diameter) / 2] : [],
+        )
+        if (!points.length) continue
+        result[axis] = rounded((points[0] + points.at(-1)!) / 2)
+        if (points.length === 2) spans.push(Math.abs(points[1] - points[0]))
+      }
+      if (spans.length && Math.abs(spans[0] - spans[1]) > 0.6)
+        return this.fault('Opposing spans differ. Check feature center and shape.')
+      Object.assign(this.offsets.work[0], result)
+      this.probeResult =
+        'G54 ' +
+        Object.entries(result)
+          .map(([axis, v]) => axis.toUpperCase() + ' ' + format(v))
+          .join(' · ') +
+        (spans.length ? ' · Ø ' + format((spans[0] + spans[1]) / 2) : '')
       return true
     }
     if (this.triggerZ === undefined) return this.fault('Probe did not trigger')
@@ -778,6 +823,20 @@ export class Controller {
         : segment.kind === 'feed'
           ? Math.min(this.feedOverride / 100, SMM.maxFeed / this.block!.modal.feed)
           : 1
+    if (segment.kind === 'atc' && this.fraction === 0 && !this.isGraphics) {
+      // The exchange arm sweeps a 530 mm circle at its lowest lift. Bound
+      // both suspended tools throughout the swing before releasing either.
+      const length = (id: number) =>
+        id === WORK_SENSOR.slot && (this.workProbeMounted || (this.probing && this.workCycle))
+          ? WORK_SENSOR.length
+          : (TOOLS[id - 1]?.length ?? 0)
+      const longest = Math.max(length(this.modal.tool), length(segment.tool))
+      const low = SMM.maxNose + this.machine.z - (SMM.layout.armRest - SMM.layout.armSwing) - longest
+      if (low <= Math.max(this.stock.top, 117.5, 102.5) || this.machine.z < -1e-6) {
+        this.fault('Tool changer clearance · Check Z return and tool projection')
+        return 0
+      }
+    }
     const duration = segment.seconds / rate
     const used = Math.min(dt, (1 - this.fraction) * duration)
     this.nominalElapsed += used * rate
@@ -797,8 +856,7 @@ export class Controller {
         // transfer must not duplicate, lose, or silently exchange a tool.
         this.pockets[this.activePocket - 1] = this.modal.tool
         this.modal.tool = this.block!.modal.tool
-        this.workProbeMounted =
-          this.probing && this.routine === 'surface' && this.modal.tool === WORK_SENSOR.slot
+        this.workProbeMounted = this.probing && this.workCycle && this.modal.tool === WORK_SENSOR.slot
         this.modal.h = this.block!.modal.h
       }
       this.segmentIndex++

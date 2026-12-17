@@ -493,7 +493,50 @@ async function mobile() {
   await page.close()
   console.log('Touch and responsive layout checks passed')
 }
+async function workshop() {
+  const page = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+  const click = (name) => button(page, name)
+  await click('CURRENT COMMANDS')
+  await page.locator('.lcd-tabs').getByText('Timers', { exact: true }).click()
+  await page.getByText('Timers and Counters', { exact: true }).waitFor()
+  await click('PROGRAM')
+  await page.evaluate(() => {
+    const original = AudioContext.prototype.createOscillator
+    window.voices = 0
+    AudioContext.prototype.createOscillator = function () {
+      window.voices++
+      return original.call(this)
+    }
+  })
+  await click('Sound')
+  await page.locator('.speed select').selectOption('10')
+  await click('Hide pendant')
+  await click('Setup')
+  await page.getByLabel('Import STEP').setInputFiles('tests/bore-32.step')
+  await page.getByText(/Top projection only/).waitFor()
+  await page.getByLabel('STEP top projection').waitFor()
+  await shot(page, 'step-preview')
+  await click('Open vise')
+  await click('Replace and clamp')
+  await page.waitForTimeout(600)
+  await shot(page, 'imported')
+  await click('Machine specs')
+  await page.getByLabel('Probe cycle').selectOption('bore')
+  await click('Run probe cycle')
+  await waitStatus(page, 'Ready')
+  await click('Machine specs')
+  const report = await page.getByRole('status').filter({ hasText: 'G54 X' }).innerText()
+  console.log('STEP probe', report)
+  assert.match(report, /Ø 32\.000 mm/)
+  await click('Close')
+  await click('Start cycle')
+  await waitStatus(page, 'Complete')
+  await shot(page, 'machined-step')
+  assert.ok(await page.evaluate(() => window.voices > 3), 'Expected spindle and exchange audio voices')
+  await page.close()
+}
 try {
+  await workshop()
   await desktop()
   if (!offline) await mobile()
   assert.deepEqual(errors, [])

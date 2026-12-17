@@ -64,7 +64,7 @@ test('G20 and G21 can reach each axis end, but not one more thousandth of a mill
     s.setInch(false)
     s.mode = 'JOG'
     s.axis = a
-    s.machine = point(-390, -340, 0) // clear of the vise and stock
+    s.machine = point(-390, -10, 0) // rear left, clear of both coolant hoses
     s.jog(-1000)
     near(s.machine[a], -SMM.travel[a])
     s.jog(1000)
@@ -266,7 +266,9 @@ test('Outboard stock setup and empty spindle motions check more than the cutter 
     setupCollision(machine, 1, DEFAULT_BLANK, { ...DEFAULT_BLANK, height: 40 }),
     /Holder overlaps the new stock/,
   )
-  const empty = new Stock().sweep(point(130, 0, 1), point(130, 0, -5), 0, true)!
+  const nozzle = new Stock().sweep(point(130, 0, 60), point(130, 0, -5), 0, true)!
+  assert.match(nozzle.reason, /Coolant tip contacts stock/)
+  const empty = new Stock().sweep(point(0, 75, 1), point(0, 75, -5), 0, true)!
   assert.match(empty.reason, /Spindle nose contacts stock/)
   assert.ok(Math.abs(empty.at - 1 / 6) < 1e-6)
 })

@@ -185,7 +185,8 @@ function ProgramInfo({ s }: Props) {
           <div>
             <b>{codes[6]}</b>
             <b>{codes[7]}</b>
-            <b>T{pad(m.tool)}</b>
+            <b>{m.spindle === 1 ? 'M03' : m.spindle === -1 ? 'M04' : 'M05'}</b>
+            <b>{m.coolant ? 'M08' : 'M09'}</b>
           </div>
         </div>
       </div>
@@ -194,8 +195,8 @@ function ProgramInfo({ s }: Props) {
         <section>
           <b>Tool&nbsp; {pad(m.tool)}</b>
           <span>H{pad(m.h)}</span>
-          <span>{t?.kind ?? 'Empty'}</span>
-          {t && (
+          <span>{s.workProbeMounted ? 'Work Probe' : (t?.kind ?? 'Empty')}</span>
+          {t && !s.workProbeMounted && (
             <>
               <b>Ø{s.inch ? s.readout(t.diameter) : t.diameter}</b>
               <EndMill index={m.tool} />
@@ -269,7 +270,9 @@ function Monitor({ s }: Props) {
   return (
     <div className="monitor">
       <div className="pane spindle">
-        <Bar onClick={() => s.show('current')}>Main Spindle</Bar>
+        <Bar onClick={() => s.show('current')}>
+          {s.probing ? 'WIPS' : s.toolChange ? 'Tool Change' : 'Main Spindle'}
+        </Bar>
         <Data
           rows={[
             [s.modal.spindle === -1 ? 'CCW RPM' : 'Actual', Math.round(Math.abs(s.actualRpm)) + ' RPM'],
@@ -495,12 +498,12 @@ function PaneContent({ s }: Props) {
     return (
       <>
         <div className="lcd-tabs">
-          {['Active G & M Codes', 'Tool Table'].map((name, i) => (
+          {['Active G & M Codes', 'Tool Table', 'Timers'].map((name, i) => (
             <button
               key={name}
-              className={s.toolTable === !!i ? 'here' : ''}
+              className={s.currentTab === i ? 'here' : ''}
               onClick={() => {
-                s.toolTable = !!i
+                s.currentTab = i
                 s.changed()
               }}
             >
@@ -508,7 +511,21 @@ function PaneContent({ s }: Props) {
             </button>
           ))}
         </div>
-        {s.toolTable ? (
+        {s.currentTab === 2 ? (
+          <>
+            <Bar>Timers and Counters</Bar>
+            <Data
+              rows={[
+                ['Cycle time', clock(s.elapsed)],
+                ['Last cycle', clock(s.lastTime)],
+                ['Parts completed', s.parts],
+                ['Time remaining', clock(Math.max(0, (s.plan?.seconds ?? 0) - s.nominalElapsed))],
+                ['Spindle', Math.abs(Math.round(s.actualRpm)) + ' RPM'],
+                ['Feed', s.feedReadout(s.feed)],
+              ]}
+            />
+          </>
+        ) : s.currentTab === 1 ? (
           <>
             <div className="pocket-header">
               <strong>Spindle {s.modal.tool ? 'T' + pad(s.modal.tool) : 'Empty'}</strong>

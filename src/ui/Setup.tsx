@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import type { Profile } from '../cnc/project'
+import { useState, useRef, useEffect } from 'react'
 import { Check, CircleAlert, Crosshair, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
 import { DEFAULT_BLANK, MATERIALS, fmt, stockOrigin, subtract, type Blank } from '../cnc/machine'
-import { DIMENSIONS, blankError } from '../cnc/stock'
+import { PITCH, DIMENSIONS, blankError } from '../cnc/stock'
 import type { Pendant } from '../panel/pendant'
 import { finishes } from '../scene/materials'
 import './setup.css'
@@ -10,6 +11,35 @@ const color = (id: Blank['material']) => '#' + finishes[id].top.toString(16).pad
 const dimensions = (b: Blank) => [b.width, b.depth, b.height].join(' × ') + ' mm'
 const fields = (b: Blank) => ({ width: String(b.width), depth: String(b.depth), height: String(b.height) })
 
+function PlanView({ part }: { part: Profile }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const el = canvas.current!,
+      ctx = el.getContext('2d')!
+    el.width = 2 * Math.ceil(part.width / 2 / PITCH) + 1
+    el.height = part.heights.length / el.width
+    const image = ctx.createImageData(el.width, el.height)
+    for (let i = 0; i < part.heights.length; i++) {
+      const z = part.heights[i],
+        k = ((el.height - 1 - Math.floor(i / el.width)) * el.width + (i % el.width)) * 4
+      const f = Math.max(0, 1 + z / part.height)
+      image.data[k] = 50 + 96 * f
+      image.data[k + 1] = 71 + 101 * f
+      image.data[k + 2] = 86 + 114 * f
+      image.data[k + 3] = f > 1e-6 ? 255 : 0
+    }
+    ctx.putImageData(image, 0, 0)
+  }, [part])
+  return (
+    <div className="blank-drawing" style={{ position: 'relative' }}>
+      <canvas
+        aria-label="STEP top projection"
+        ref={canvas}
+        style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'contain', padding: 12 }}
+      />
+    </div>
+  )
+}
 // A dimensioned drawing of the draft. The mounted stock is untouched until the operator confirms.
 function Drawing({ blank }: { blank: Blank }) {
   const { width: w, depth: d, height: h } = blank
@@ -89,6 +119,23 @@ function Drawing({ blank }: { blank: Blank }) {
 }
 
 export function Setup({ s }: { s: Pendant }) {
+  const [profile, setProfile] = useState<Profile>()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  async function load(file: File) {
+    setLoading(true)
+    setError('')
+    setProfile(undefined)
+    try {
+      const part = await (await import('./step')).importPart(file)
+      setDraft(fields({ ...part, material }))
+      setProfile(part)
+    } catch (e) {
+      setError(String(e))
+    } finally {
+      setLoading(false)
+    }
+  }
   const mounted = s.stock.blank
   const [draft, setDraft] = useState(() => fields(mounted))
   const [material, setMaterial] = useState(mounted.material)
@@ -103,7 +150,7 @@ export function Setup({ s }: { s: Pendant }) {
   const blocked = viseBlock || s.setupBlock(next)
   const center = subtract(stockOrigin(next), s.offsets.work[s.modal.wcs - 54])
   const exchange = () => {
-    if (!s.replaceStock(next)) return
+    if (!s.replaceStock(next, profile)) return
     s.close()
     s.setView(
       s.view === 'top' || Math.abs(s.physical.x) > 120 || Math.abs(s.physical.y) > 100 ? 'top' : 'tool',
@@ -116,6 +163,7 @@ export function Setup({ s }: { s: Pendant }) {
         <div>
           <div className="mounted-title">
             <b>Current stock</b>
+            {s.stock.imported && <span>{s.stock.imported}</span>}
             <span className={'vise-status' + (s.viseOpen ? ' open' : '')}>
               {s.viseOpen ? 'Vise open' : 'Clamped'}
             </span>
@@ -137,8 +185,26 @@ export function Setup({ s }: { s: Pendant }) {
       <div className="setup-editor">
         <div className="blank-heading">
           <b>New stock</b>
+          <label style={{ position: 'relative', cursor: 'pointer', color: '#0067ba', fontWeight: 600 }}>
+            {loading ? 'Reading…' : 'Import STEP'}
+            <input
+              style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer' }}
+              type="file"
+              accept=".step,.stp"
+              aria-label="Import STEP"
+              disabled={loading}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void load(f)
+                e.target.value = ''
+              }}
+            />
+          </label>
           <button
+            disabled={loading}
             onClick={() => {
+              setError('')
+              setProfile(undefined)
               setDraft(fields(DEFAULT_BLANK))
               setMaterial(DEFAULT_BLANK.material)
             }}
@@ -146,8 +212,21 @@ export function Setup({ s }: { s: Pendant }) {
             <RotateCcw size={14} /> Standard stock
           </button>
         </div>
+        {error && <p role="alert">{error}</p>}
+        {profile && (
+          <p>
+            {profile.name} · Top projection only. Undercuts fill to the base. Dimensions rounded to 0.1 mm.
+            Check jaw contact.
+          </p>
+        )}
         <div className="blank-options">
-          {valid ? <Drawing blank={next} /> : <div className="blank-placeholder">Check dimensions</div>}
+          {profile ? (
+            <PlanView part={profile} />
+          ) : valid ? (
+            <Drawing blank={next} />
+          ) : (
+            <div className="blank-placeholder">Check dimensions</div>
+          )}
           <div className="blank-fields">
             {DIMENSIONS.map(({ key, axis, label, min, max }) => (
               <label key={key}>
@@ -158,6 +237,7 @@ export function Setup({ s }: { s: Pendant }) {
                 <input
                   aria-label={axis + ' ' + label}
                   type="number"
+                  readOnly={!!profile || loading}
                   min={min}
                   max={max}
                   required
@@ -220,7 +300,11 @@ export function Setup({ s }: { s: Pendant }) {
           <button className="secondary" onClick={() => s.close()}>
             {s.viseOpen ? 'Back to 3D' : 'Cancel'}
           </button>
-          <button className="primary" disabled={!s.viseOpen || !!blocked} onClick={exchange}>
+          <button
+            className="primary"
+            disabled={!s.viseOpen || !!blocked || loading || !!error}
+            onClick={exchange}
+          >
             <Check />
             Replace and clamp
           </button>

@@ -176,20 +176,20 @@ function nose(parent: T.Group) {
   // Loc-Line style segmented coolant hoses.
   for (const sign of [-1, 1]) {
     const path = new T.CatmullRomCurve3([
-      new T.Vector3(121 * sign, 54, 82),
-      new T.Vector3(119 * sign, 17, 91),
-      new T.Vector3(101 * sign, -14, 91),
-      new T.Vector3(73 * sign, -37, 68),
+      new T.Vector3(121 * sign, 54, -82),
+      new T.Vector3(119 * sign, 17, -91),
+      new T.Vector3(101 * sign, -14, -91),
+      new T.Vector3(73 * sign, -37, -68),
     ])
-    cylinder(g, m.brass, 13, 22, 121 * sign, 38, 82, 13, 6)
+    cylinder(g, m.brass, 13, 22, 121 * sign, 38, -82, 13, 6)
     for (let j = 0; j < 10; j++) {
       const t = (j + 2) / 12
       const o = cylinder(g, m.blue, 12, 12, 0, 0, 0, 8, 14)
       o.position.copy(path.getPointAt(t))
       o.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), path.getTangentAt(t))
     }
-    const nozzle = cylinder(g, m.orange, 11, 29, 64 * sign, -43, 60, 5, 16)
-    nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(sign, 0.7, 1).normalize())
+    const nozzle = cylinder(g, m.orange, 11, 29, 64 * sign, -43, -60, 5, 16)
+    nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(sign, 0.7, -1).normalize())
     tube(g, m.rubber, 10, [
       [sign * 86, 142, -38],
       [sign * 118, 155, -165],
@@ -233,7 +233,7 @@ function energyChain(parent: T.Group) {
 
 function coolant(parent: T.Group) {
   const g = group(parent)
-  const pos = new T.BufferAttribute(new Float32Array(480 * 3), 3)
+  const pos = new T.BufferAttribute(new Float32Array(840 * 3), 3)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', pos)
   const dot = canvasMap(32, 32, (c) => {
@@ -263,16 +263,16 @@ function coolant(parent: T.Group) {
     depthWrite: false,
   })
   const jets = [-1, 1].map((sign) => {
-    const nozzle = group(g, sign * 56, -48, 51)
+    const nozzle = group(g, sign * 56, -48, -51)
     tube(
       nozzle,
       water,
       3.1,
       [
         [0, 0, 0],
-        [-22 * sign, -16, -20],
-        [-47 * sign, -42, -43],
-        [-56 * sign, -57, -51],
+        [-22 * sign, -16, 20],
+        [-47 * sign, -42, 43],
+        [-56 * sign, -57, 51],
       ],
       14,
     )
@@ -285,7 +285,9 @@ function coolant(parent: T.Group) {
     if (!g.visible) return
     clock += dt
     const length = TOOLS[s.modal.tool - 1]?.length ?? 100
-    const height = Math.min(length - 48, length - 48 + s.physical.z)
+    const p = s.physical
+    const impact = s.stock.sample(p.x, p.y)
+    const height = Math.max(1, length - 48 + p.z - (impact?.z ?? -s.stock.top))
     for (const jet of jets) jet.scale.y = height / 57
     for (let i = 0; i < pos.count; i++) {
       const sign = i % 2 ? 1 : -1
@@ -297,15 +299,26 @@ function coolant(parent: T.Group) {
         const v = f / 0.65
         const spread = (1.5 + v * 5) * seed
         x = 56 * sign * (1 - v) + Math.sin(a) * spread
-        z = 51 * (1 - v) + Math.cos(a) * spread
+        z = -51 * (1 - v) + Math.cos(a) * spread
         y = -48 - height * (0.67 * v + 0.33 * v * v)
       } else {
         const v = (f - 0.65) / 0.35
         const radius = 5 + v * (22 + seed * 32)
         x = radius * Math.sin(a)
         z = radius * Math.cos(a)
-        const air = s.physical.z > 15
+        const air = !impact
         y = -48 - height + (air ? -v * 110 : v * (1 - v) * (7 + seed * 34) - v * v * 8)
+      }
+      if (i % 4 === 0 && impact) {
+        // Carry the fluid film across the sampled surface and drop it past the free edge.
+        const side = i % 8 === 0 ? 1 : -1
+        const reach = s.stock.halfX - side * p.x
+        const distance = f * (reach + 38)
+        x = side * distance
+        z = Math.sin(a) * Math.min(28, distance * 0.35)
+        const surface = s.stock.sample(p.x + x, p.y - z)
+        const fall = Math.max(0, distance - reach) / 190
+        y = -length - p.z + (surface ? surface.z + 0.4 + seed * 0.55 : -4905 * fall * fall)
       }
       pos.setXYZ(i, x, y, z)
     }
@@ -362,7 +375,7 @@ export function spindle(parent: T.Group) {
       }
       if (active) mounted(TOOLS[active - 1].diameter)
       if (target) nextHolder(TOOLS[target - 1].diameter)
-      const assigned = s.workProbeMounted || (s.probing && s.routine === 'surface')
+      const assigned = s.workProbeMounted || (s.probing && s.workCycle)
       const atSpindle = assigned && active === TOOLS.length
       const arriving = assigned && target === TOOLS.length && pose.carrying
       shaft.visible = !!active && !atSpindle

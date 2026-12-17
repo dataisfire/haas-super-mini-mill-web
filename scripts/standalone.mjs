@@ -19,7 +19,7 @@ const { output } = await build({
   build: {
     target: 'es2022',
     write: false,
-    assetsInlineLimit: 1024 * 1024,
+    assetsInlineLimit: 12 * 1024 * 1024,
     modulePreload: false,
     cssCodeSplit: false,
     rolldownOptions: { output: { codeSplitting: false } },

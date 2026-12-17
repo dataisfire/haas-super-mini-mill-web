@@ -167,7 +167,7 @@ export function createWorld(
       target.set(-56, 1070, 0)
       v = 995
       h = 1490
-    } else if (view === 'tool' && s.probing && s.routine !== 'surface') {
+    } else if (view === 'tool' && s.probing && !s.workCycle) {
       offset.set(0.25, 0.2, 1)
       target.set(38, SMM.tableHeight + PROBE.height, 0)
       v = 155
@@ -292,7 +292,7 @@ export function createWorld(
       snapView(t)
       dirty = true
       if (t >= 1) transition = 0
-    } else if (view === 'top' || (view === 'tool' && (!s.probing || s.routine === 'surface'))) {
+    } else if (view === 'top' || (view === 'tool' && (!s.probing || s.workCycle))) {
       const p = s.physical,
         k = view === 'top' ? 1 : 0.57
       const move = new T.Vector3((lastWork.x - p.x) * k, 0, (p.y - lastWork.z) * k)

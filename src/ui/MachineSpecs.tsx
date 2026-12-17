@@ -1,3 +1,4 @@
+import { usesSensor } from '../cnc/probing'
 import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { AXES, fmt, SMM, pad, TOOLS } from '../cnc/machine'
@@ -155,9 +156,19 @@ function Configuration({ s }: Props) {
             <option value="check">OTS · Verify length</option>
             <option value="calibrate">OTS · Reference height</option>
             <option value="surface">T31 · Set G54 Z</option>
+            <option value="edgeX">T31 · Left edge X</option>
+            <option value="right">T31 · Right edge X</option>
+            <option value="edgeY">T31 · Front edge Y</option>
+            <option value="rear">T31 · Rear edge Y</option>
+            <option value="corner">T31 · Front left corner</option>
+            <option value="frontRight">T31 · Front right corner</option>
+            <option value="rearLeft">T31 · Rear left corner</option>
+            <option value="rearRight">T31 · Rear right corner</option>
+            <option value="bore">T31 · Bore center</option>
+            <option value="boss">T31 · Boss center</option>
           </select>
         </label>
-        {routine === 'surface' && (
+        {usesSensor(routine) && (
           <label>
             Stock X / Y ({s.unit})
             <span style={{ display: 'flex', gap: 5 }}>
@@ -183,7 +194,7 @@ function Configuration({ s }: Props) {
           !s.modal.tool ||
           s.viseOpen ||
           s.workProbeMounted ||
-          (routine === 'surface' && xy.some((n) => !n.trim()))
+          (usesSensor(routine) && xy.some((n) => !n.trim()))
         }
         onClick={() => {
           if (s.measureTool(routine, Number(xy[0]) * s.unitScale, Number(xy[1]) * s.unitScale)) {
@@ -198,13 +209,15 @@ function Configuration({ s }: Props) {
       <p className="spec-note">
         {routine === 'surface'
           ? 'T31 temporarily carries the work probe. Two touches set G54 Z at a flat point measured from the stock center.'
-          : routine === 'diameter'
-            ? 'A rotating flat end mill touches both sides of the disc.'
-            : routine === 'calibrate'
-              ? 'Use the active tool’s known geometric length as the height reference.'
-              : routine === 'check'
-                ? 'Check measured length against the register and wear within 0.1 mm.'
-                : 'Length is recorded after retraction.'}{' '}
+          : usesSensor(routine)
+            ? 'Enter a point on the part or the approximate feature center relative to stock center. Contacts at 3 mm below the top set G54. Allow over 6 mm of depth and room for the ball.'
+            : routine === 'diameter'
+              ? 'A rotating flat end mill touches both sides of the disc.'
+              : routine === 'calibrate'
+                ? 'Use the active tool’s known geometric length as the height reference.'
+                : routine === 'check'
+                  ? 'Check measured length against the register and wear within 0.1 mm.'
+                  : 'Length is recorded after retraction.'}{' '}
         RESET cancels the cycle. {s.message}
       </p>
       <div className="spec-config">

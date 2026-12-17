@@ -35,13 +35,14 @@ try {
           await img.decode()
           if (img.naturalWidth !== 1280 || img.naturalHeight !== 800)
             throw Error('Expected 1280 x 800 screenshots')
-          img.style.left = 50 - x / 4 + '%'
+          const left = Math.max(-220, Math.min(0, 50 - x / 4))
+          img.style.left = left + '%'
           img.style.top = 50 - y * 0.55 + '%'
           panel.append(img)
           const circle = document.createElement('div')
           Object.assign(circle.style, {
             position: 'absolute',
-            left: '50%',
+            left: left + x / 4 + '%',
             top: '50%',
             transform: 'translate(-50%,-50%)',
             width: rx / 2 + '%',

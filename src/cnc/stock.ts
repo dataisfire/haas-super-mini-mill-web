@@ -42,6 +42,18 @@ const noseOnly = [HOLDER.nose]
 const assembly = [HOLDER.collet, HOLDER.nut, HOLDER.taper, HOLDER.flange, HOLDER.nose]
 const sections = (tool: Tool | undefined) => (tool ? assembly : noseOnly)
 
+const headSections = [
+  [0, 0, -8, 81, 'Spindle shoulder'],
+  [0, 0, -28, 85, 'Spindle housing'],
+  [0, 0, -41, 110, 'Spindle skirt'],
+  ...([-1, 1] as const).flatMap((side) => [
+    [55 * side, 51, 54, 6, 'Coolant tip'] as const,
+    [65 * side, 60, 49, 11, 'Coolant nozzle'] as const,
+    [80 * side, 74, 43, 14, 'Coolant hose'] as const,
+    [102 * side, 91, 27, 14, 'Coolant hose'] as const,
+    [118 * side, 91, 4, 15, 'Coolant hose'] as const,
+  ]),
+] as const
 // Check the current part, the proposed blank and the space swept by the
 // jaws. No register values enter this test, even with G49 in effect.
 export function setupCollision(machine: Point, tool: number, current: Blank, next: Blank = current) {
@@ -49,20 +61,20 @@ export function setupCollision(machine: Point, tool: number, current: Blank, nex
   const p = tip(machine, tool, stockOrigin(current))
   const near = Math.min(current.depth, next.depth) / 2
   const far = Math.max(current.depth, next.depth) / 2 + VISE.jawDepth + VISE.gap
-  function test(z: number, r: number, name: string) {
+  function test(z: number, r: number, name: string, x = p.x, y = p.y) {
     const overlaps = (b: Blank) =>
       z <= b.height - current.height + EPS &&
       Math.hypot(
-        Math.max(0, Math.abs(p.x) - b.width / 2),
-        Math.max(0, Math.abs(p.y - (stockOrigin(b).y - stockOrigin(current).y)) - b.depth / 2),
+        Math.max(0, Math.abs(x) - b.width / 2),
+        Math.max(0, Math.abs(y - (stockOrigin(b).y - stockOrigin(current).y)) - b.depth / 2),
       ) <= r
     if (overlaps(current)) return name + ' overlaps the current stock. '
     if (overlaps(next)) return name + ' overlaps the new stock. '
     if (
       z <= VISE.grip - current.height + EPS &&
-      Math.abs(p.x) <= VISE.jawWidth / 2 + r &&
-      Math.abs(p.y) >= near - r &&
-      Math.abs(p.y) <= far + r
+      Math.abs(x) <= VISE.jawWidth / 2 + r &&
+      Math.abs(y) >= near - r &&
+      Math.abs(y) <= far + r
     )
       return name + ' intersects vise travel. '
     return ''
@@ -73,6 +85,10 @@ export function setupCollision(machine: Point, tool: number, current: Blank, nex
   }
   for (const { projection, radius } of sections(cutter)) {
     const hit = test(p.z + (cutter?.length ?? 0) - projection, radius, projection ? 'Holder' : 'Spindle nose')
+    if (hit) return hit
+  }
+  for (const [x, y, z, r, label] of headSections) {
+    const hit = test(p.z + (cutter?.length ?? 0) - z, r, label, p.x + x, p.y + y)
     if (hit) return hit
   }
   return ''
@@ -145,6 +161,7 @@ export class Stock {
   readonly pitchX: number
   readonly pitchY: number
   readonly heights: Float32Array
+  imported = ''
   marks: Int8Array
   feedPerTooth = 0
   removed = 0
@@ -190,13 +207,30 @@ export class Stock {
   sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean, probing = false, sensor = false) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
-    if (low >= 0) return
+    if (low >= (tool ? 0 : 55)) return
     if ((to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS && to.z > from.z) return
     const cutter: Tool | undefined = sensor
       ? { kind: 'Ball Mill', flutes: 0, length: WORK_SENSOR.length, diameter: WORK_SENSOR.diameter }
       : TOOLS[tool - 1]
     let limit = 1,
       reason = ''
+    // Sweep the moving nose steps and the two off-axis Loc-Line assemblies.
+    // Offsets are in the CNC frame, with positive Y towards the rear wall.
+    const gauge = low + (cutter?.length ?? 0)
+    if (gauge < 55) {
+      for (const [x, y, z, r, label] of headSections) {
+        if (gauge >= z) continue
+        const offset = (p: Point) => point(p.x + x, p.y + y, p.z + (cutter?.length ?? 0) - z)
+        const a = offset(from),
+          b = offset(to)
+        const fixture = Math.min(limit, fixtureLimit(a, b, r, this))
+        const part = this.sweepShape(a, b, r, fixture)
+        if (Math.min(fixture, part) < limit) {
+          limit = Math.min(fixture, part)
+          reason = label + (part < fixture ? ' contacts stock' : ' contacts fixture')
+        }
+      }
+    }
     // Find the first obstruction before removing material. A holder must
     // also clear the walls of an existing pocket when entering or leaving.
     for (const { radius, projection } of sensor
