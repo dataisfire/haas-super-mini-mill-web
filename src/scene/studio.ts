@@ -37,7 +37,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   map.dispose()
   scene.environment = env.texture
   scene.environmentIntensity = 0.63
-  const key = new T.DirectionalLight(0xfff9ee, 1.87)
+  const key = new T.DirectionalLight(0xfff9ee, 1.55)
   key.position.set(-2250, 4770, 3030)
   key.target.position.set(0, 940, 0)
   key.castShadow = true
@@ -58,12 +58,12 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   fill.position.set(3.5, 2, 2)
   const rim = new T.DirectionalLight(0xe7f0ff, 1.15)
   rim.position.set(1, 3, -4)
-  scene.add(fill, rim, new T.HemisphereLight(0xffffff, 0xbbcbdf, 0.42))
-  const lamp = new T.PointLight(0xf3faff, 230000, 1210, 2)
-  lamp.position.set(-218, 1426, 311)
+  scene.add(fill, rim, new T.HemisphereLight(0xffffff, 0xbbcbdf, 0.32))
+  const lamp = new T.PointLight(0xf3faff, 245000, 1420, 2)
+  lamp.position.set(-572, 1331, -346)
   scene.add(lamp)
-  const otherLamp = new T.PointLight(0xffffff, 104000, 941, 2)
-  otherLamp.position.set(386, 1460, -103)
+  const otherLamp = new T.PointLight(0xffffff, 270000, 1420, 2)
+  otherLamp.position.set(572, 1500, -346)
   scene.add(otherLamp)
   const ground = new T.Mesh(
     new T.PlaneGeometry(14000, 14000),

@@ -1,3 +1,5 @@
+import { WORK_SENSOR } from './probing'
+import { viseLimit } from './viseBounds'
 import {
   AXES,
   DEFAULT_BLANK,
@@ -80,11 +82,10 @@ export function setupCollision(machine: Point, tool: number, current: Blank, nex
 export const PITCH = 0.25
 const EPS = 1e-8
 
-// The vise and table are conservative boxes in the virtual setup, not CAD collision bodies.
+// Bound the table and accessories separately from the moving vise solids.
 function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
   const shift = stock.origin.y - TABLE_CENTER.y
-  const jaw = stock.halfY,
-    z = VISE.grip - stock.blank.height
+
   function box(x: number, y0: number, y1: number, z: number, centerX = 0) {
     const lo = point(centerX - x - r, y0 - r, -Infinity),
       hi = point(centerX + x + r, y1 + r, z - EPS)
@@ -107,9 +108,11 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
   return Math.min(
     box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
     box(70, -stock.halfY, stock.halfY, -stock.blank.height),
-    box(115, -293 - shift, 145 - shift, VISE.bodyHeight - stock.top),
-    box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
-    box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
+    Math.min(a.z, b.z) + stock.top > VISE.jawTop
+      ? 1
+      : viseLimit(a, b, r, stock.blank.depth, shift, stock.top, box),
+    box(29.5, -stock.halfY, stock.halfY, 72.3 - stock.top),
+    ...VISE.mountCenters.map((x) => box(12, -12 - shift, 12 - shift, 38.25 - stock.top, x)),
     // OTS foot, body, optical cap, battery housing and stylus arm.
     ...[
       [0, 31.25, 31.25, 15],
@@ -142,6 +145,8 @@ export class Stock {
   readonly pitchX: number
   readonly pitchY: number
   readonly heights: Float32Array
+  marks: Int8Array
+  feedPerTooth = 0
   removed = 0
   revision = 0
   cutting = false
@@ -162,6 +167,7 @@ export class Stock {
     this.rows = 2 * Math.ceil(this.halfY / PITCH) + 1
     this.pitchX = blank.width / (this.cols - 1)
     this.pitchY = blank.depth / (this.rows - 1)
+    this.marks = new Int8Array(this.cols * this.rows)
     this.heights = new Float32Array(this.cols * this.rows)
     this.dirty = { left: 0, right: this.cols - 1, bottom: 0, top: this.rows - 1 }
   }
@@ -181,17 +187,25 @@ export class Stock {
     return point(col * pitchX - halfX, row * pitchY - halfY, this.heights[row * cols + col])
   }
 
-  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean, probing = false) {
+  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean, probing = false, sensor = false) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
     if (low >= 0) return
     if ((to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS && to.z > from.z) return
-    const cutter = TOOLS[tool - 1]
+    const cutter: Tool | undefined = sensor
+      ? { kind: 'Ball Mill', flutes: 0, length: WORK_SENSOR.length, diameter: WORK_SENSOR.diameter }
+      : TOOLS[tool - 1]
     let limit = 1,
       reason = ''
     // Find the first obstruction before removing material. A holder must
     // also clear the walls of an existing pocket when entering or leaving.
-    for (const { radius, projection } of sections(cutter)) {
+    for (const { radius, projection } of sensor
+      ? [
+          { radius: WORK_SENSOR.bodyRadius, projection: WORK_SENSOR.bodyProjection },
+          HOLDER.flange,
+          HOLDER.nose,
+        ]
+      : sections(cutter)) {
       const rise = (cutter?.length ?? 0) - projection
       if (low + rise >= 0) continue
       const a = { ...from, z: from.z + rise },
@@ -279,6 +293,14 @@ export class Stock {
             contact = Math.min(contact, Math.max(low, dz < 0 ? (previous - from.z) / dz : 0))
           }
           continue
+        }
+        // Magnify sub-grid tooth spacing for shading, leaving measured depth unchanged.
+        if (this.feedPerTooth > 0) {
+          const along = len > EPS ? ((x + from.x) * dx + (y + from.y) * dy) / len : Math.sqrt(d2)
+          const phase =
+            ((along + Math.sqrt(Math.max(0, r * r - normal2))) * Math.PI * 2) /
+            Math.max(0.75, this.feedPerTooth * 16)
+          this.marks[i] = Math.round(100 * Math.cos(phase))
         }
         this.heights[i] = depth
         const area =

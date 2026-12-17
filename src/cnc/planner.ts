@@ -33,7 +33,27 @@ export type Segment = {
   to: Point
   seconds: number
   rapidFactor?: number
+  profile?: { offset: number; start: number; span: number; total: number; duration: number; peak: number }
   tool: number
+}
+// Estimated 100 ms run-up to full traverse. Keep one clock across axis endpoints.
+const acceleration = 5080
+export function rapidMotion(segment: Segment, fraction: number) {
+  const p = segment.profile
+  if (!p) return { progress: fraction, speed: SMM.rapid }
+  const t = p.offset + segment.seconds * fraction
+  const remaining = Math.max(0, p.duration - t)
+  const ramp = p.peak / acceleration
+  const distance =
+    t < ramp
+      ? (acceleration * t * t) / 2
+      : remaining < ramp
+        ? p.total - (acceleration * remaining * remaining) / 2
+        : p.peak * (t - ramp / 2)
+  return {
+    progress: Math.max(0, Math.min(1, (distance - p.start) / p.span)),
+    speed: 60 * Math.min(p.peak, acceleration * t, acceleration * remaining),
+  }
 }
 export type Block = {
   line: number
@@ -72,7 +92,7 @@ const groups = [
   [94],
   [98, 99],
 ]
-const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 33]
+const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 33, 97, 99]
 type Words = Partial<Record<string, number>>
 type Fail = (msg: string) => never
 
@@ -196,7 +216,21 @@ export function planProgram(text: string, start: StartState): Plan {
   let count = 0,
     compStart = -1
   const lines = text.split(/\r\n?|\n/)
+  const labels = new Map<number, number>()
+  const calls: { line: number; target: number; remaining: number }[] = []
+  if (/M\s*0*97/i.test(text))
+    lines.forEach((raw, index) => {
+      let code = raw.replace(/\([^()]*\)/g, '').trim()
+      if (code.startsWith('/') && start.blockDelete) return
+      const label = code.match(/^\/?\s*N\s*(\d+)(?![\d.])/i)
+      if (label) {
+        const id = Number(label[1])
+        labels.set(id, labels.has(id) ? -1 : index)
+      }
+    })
+  let visits = 0
   for (let line = 0; line < lines.length; line++) {
+    if (++visits > MAX_CHARS * 2) throw new ProgramError(line, 'Local subprogram expansion limit exceeded.')
     const fail = (message: string): never => {
       throw new ProgramError(line, message)
     }
@@ -206,6 +240,28 @@ export function planProgram(text: string, start: StartState): Plan {
     const { words: w, g, dwell } = parsed
     const has = (code: number) => g.includes(code)
     const m = w.M
+    if (m === 97 || m === 99) {
+      if (g.length || Object.keys(w).some((k) => !(m === 97 ? 'NMPL' : 'NM').includes(k)))
+        fail('Use a separate local subprogram block.')
+      if (m === 97) {
+        const target = labels.get(w.P ?? NaN)
+        const remaining = w.L ?? 1
+        if (target === undefined || target < 0 || remaining < 1 || remaining > 99 || calls.length >= 5)
+          fail('M97 requires a unique N label, L1–99 and at most five call levels.')
+        calls.push({ line, target: target!, remaining })
+        line = target! - 1
+      } else {
+        const call = calls[calls.length - 1]
+        if (!call) fail('M99 without a local call.')
+        if (--call.remaining) line = call.target - 1
+        else {
+          line = call.line
+          calls.pop()
+        }
+      }
+      lookAheadBarrier = line
+      continue
+    }
     const rapidFactor = (w.E ?? 100) / 100
     const segments: Segment[] = []
     if (g.some((code) => code >= 54 && code <= 59) || m === 0 || m === 1) lookAheadBarrier = line
@@ -239,6 +295,17 @@ export function planProgram(text: string, start: StartState): Plan {
       const from = p
       const distances = AXES.map((a) => Math.abs(to[a] - from[a]))
       const stops = [...new Set(distances)].filter((d) => d > 0).sort((a, b) => a - b)
+      const total = stops[stops.length - 1]
+      const peak = Math.min((SMM.rapid * rapidFactor) / 60, Math.sqrt(acceleration * total))
+      const ramp = peak / acceleration,
+        edge = (peak * ramp) / 2,
+        duration = total / peak + ramp
+      const time = (d: number) =>
+        d < edge
+          ? Math.sqrt((2 * d) / acceleration)
+          : total - d < edge
+            ? duration - Math.sqrt((2 * (total - d)) / acceleration)
+            : d / peak + ramp / 2
       let last = 0
       for (const d of stops) {
         const end = { ...to }
@@ -246,7 +313,15 @@ export function planProgram(text: string, start: StartState): Plan {
           const delta = to[a] - from[a]
           if (Math.abs(delta) > d) end[a] = from[a] + Math.sign(delta) * d
         }
-        add('rapid', end, ((d - last) * 60) / SMM.rapid)
+        add('rapid', end, (time(d) - time(last)) * rapidFactor)
+        segments[segments.length - 1].profile = {
+          offset: time(last),
+          start: last,
+          span: d - last,
+          total,
+          duration,
+          peak,
+        }
         last = d
       }
     }
@@ -455,6 +530,7 @@ export function planProgram(text: string, start: StartState): Plan {
     }
     if (stop === 'end') break
   }
+  if (calls.length) throw new ProgramError(calls[0].line, 'Local subprogram needs M99.')
   if (compStart >= 0) throw new ProgramError(blocks[compStart].line, 'Cancel compensation with G40.')
   if (!blocks.length) throw new ProgramError(0, 'No executable blocks.')
   let seconds = 0

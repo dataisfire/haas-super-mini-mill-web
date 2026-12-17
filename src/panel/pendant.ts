@@ -39,6 +39,7 @@ export class Pendant extends Controller {
   mdi = ''
   input = ''
   shift = false
+  alarmIndex = 0
   cursor = 0
   offsetTab: 'tool' | 'work' = 'tool'
   row = 0
@@ -268,7 +269,9 @@ export class Pendant extends Controller {
   }
   moveCursor(amount: number, horizontal = false) {
     const next = (v: number, max: number) => clamp(v + amount, 0, max)
-    if (this.display === 'current' && horizontal) this.toolTable = amount > 0
+    if (this.display === 'alarms')
+      this.alarmIndex = next(this.alarmIndex, Math.max(0, this.history.length - 1))
+    else if (this.display === 'current' && horizontal) this.toolTable = amount > 0
     else if (this.display === 'list') this.listIndex = next(this.listIndex, this.library.length - 1)
     else if (this.display === 'offset') {
       const work = this.offsetTab === 'work'
@@ -401,7 +404,10 @@ export class Pendant extends Controller {
     if (key === 'FEED HOLD') return this.hold()
     if (key === 'CYCLE START') return this.cycle()
     if (key === 'POWER UP') return this.home(undefined, true)
-    if (key === 'RECOVER') return this.show('diagnostic')
+    if (key === 'RECOVER' || key === 'ALARMS') {
+      this.alarmIndex = 0
+      return this.show(key === 'ALARMS' || this.alarm || this.workProbeMounted ? 'alarms' : 'diagnostic')
+    }
     if (key === 'F1' && this.display === 'offset') return this.confirm()
     if (key === 'F1') return this.open('programs')
     if (key === 'F2' && !this.locked) return this.open('editor')

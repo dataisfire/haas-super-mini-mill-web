@@ -136,16 +136,15 @@ export const DEFAULT_POS = point(ORIGIN.x, ORIGIN.y, ORIGIN.z + 100 + 70)
 export const STEPS = [0.001, 0.01, 0.1, 1]
 export const INCH_STEPS = [0.0001, 0.001, 0.01, 0.1]
 export const JOG_FEEDS = [2.54, 25.4, 254, 2540]
-// The virtual tool assembly in scene/spindle.ts. Dimensions here describe
-// this holder, not a Haas specification. Projections are below the gage line.
+// Haas 04-0010 CT40 ER32. Conservative radial bounds from the tessellated solids.
 export const HOLDER = {
   nose: { radius: 66, projection: 0 },
-  flange: { radius: 31, projection: 20 },
-  taper: { radius: 27, projection: 36 },
-  nut: { radius: 18, projection: 64 },
-  collet: { radius: 11, projection: 66.5 },
+  flange: { radius: 31.75, projection: 19.05 },
+  taper: { radius: 24, projection: 39.5 },
+  nut: { radius: 25, projection: 60.325 },
+  collet: { radius: 19.5, projection: 63.5 },
 } as const
-export const DRILL_SLOPE = Math.tan((31 * Math.PI) / 180)
+export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
   kind: 'End Mill' | 'Drill' | 'Ball Mill'
   length: number

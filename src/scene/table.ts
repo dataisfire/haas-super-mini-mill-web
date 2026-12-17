@@ -1,3 +1,4 @@
+import { movingParts } from '../cnc/viseBounds'
 import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
@@ -129,7 +130,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
             if (row >= step) wall += T.MathUtils.clamp((h[i - step * cols] - z) * invY, 0, 1)
             if (row < rows - step) wall += T.MathUtils.clamp((h[i + step * cols] - z) * invY, 0, 1)
           }
-          const f = (0.56 + 0.018 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
+          const f =
+            (0.6 + stock.marks[i] * 0.00038 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
           color.setXYZ(i, f * 0.83, f * 0.95, f)
         }
       }
@@ -158,7 +160,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
 function clampVise(parent: T.Group) {
   const moving = group(parent)
   const cover = group(parent, 0, 0, -VISE.fixedY)
-  const movingParts = new Set([1, 2, 3, 6, 7, 11])
+
   viseCad.forEach((part, i) => {
     const geometry = new T.BufferGeometry()
     // STEP Y is vertical. Its X axis runs along the vise screw.
@@ -282,7 +284,7 @@ function toolSetter(parent: T.Group) {
     since = 0
   return (s: Controller) => {
     moving.position.y = -s.stylusTravel
-    const color = s.probing ? (s.stylusTravel > 1e-8 ? 0xff1604 : 0x00ff48) : 0
+    const color = s.probing && s.routine !== 'surface' ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
     const now = performance.now()
     if (previous !== color) {
       previous = color
@@ -374,6 +376,16 @@ export function table(parent: T.Group, stock: Stock) {
     [246, -178, 266],
     [96, -182, 236],
   ])
+  const leaves = [-1, 1].flatMap((sign) =>
+    Array.from({ length: 6 }, (_, i) => {
+      const leaf = group(parent, 0, SMM.tableHeight - 198 - i * 5)
+      box(leaf, m.steel, 510 - i * 6, 3, 72, 0, 0, 0, 1)
+      box(leaf, m.rubber, 508 - i * 6, 2, 4, 0, -2.5, sign * 34)
+      return () => {
+        leaf.position.z = T.MathUtils.lerp(cross.position.z + sign * 229, sign * 363, i / 5)
+      }
+    }),
+  )
   batch(saddle)
   batch(body)
   const vise = clampVise(slide)
@@ -390,6 +402,7 @@ export function table(parent: T.Group, stock: Stock) {
     },
     update(s: Controller) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
+      for (const update of leaves) update()
       slide.position.x = TABLE_CENTER.x - s.machine.x
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
@@ -436,11 +449,12 @@ export function interior(parent: T.Group) {
     box(base, m.satin, 600, 5, 18, 0, y + 31, -380 + i * 0.7, 1)
   }
   decal(base, specLabel(), 79, 132, 668, 1315, -407)
-  box(base, m.wall, 112, 150, 106, 689, 1540, -337, 6)
+  box(base, m.wall, 112, 150, 106, 689, 1630, -337, 6)
+  const lens = new T.MeshBasicMaterial()
   for (const sign of [-1, 1]) {
     const y = sign > 0 ? 1504 : 1335
     box(base, m.gunmetal, 345, 44, 49, sign * 572, y, -403, 6)
-    box(base, new T.MeshBasicMaterial({ color: 0xfcffff }), 324, 35, 23, sign * 572, y - 4, -376, 7)
+    box(base, lens, 324, 35, 23, sign * 572, y - 4, -376, 7)
   }
   batch(base)
   const auger = group(parent, -135, 452, 455)
@@ -452,5 +466,5 @@ export function interior(parent: T.Group) {
     ),
   )
   mesh(auger, m.steel, new T.TubeGeometry(helix, 520, 8, 7))
-  return auger
+  return { auger, lens }
 }

@@ -1,3 +1,5 @@
+import { rapidMotion } from './planner'
+import { WORK_SENSOR, probePath, surfaceHit, type Routine } from './probing'
 import { initialSettings, SETTINGS, type SettingId } from './settings'
 import {
   AXES,
@@ -135,6 +137,7 @@ export class Controller {
   auger = 0
   light = true
   autoCamera = true
+  actualRpm = 0
   elapsed = 0
   lastTime = 0
   parts = 0
@@ -207,14 +210,17 @@ export class Controller {
     return this.segment?.kind === 'feed'
       ? Math.min(SMM.maxFeed, (this.modal.feed * this.feedOverride) / 100)
       : this.segment?.kind === 'rapid'
-        ? (SMM.rapid * (this.segment.rapidFactor ?? 1) * this.rapidOverride) / 100
+        ? (rapidMotion(this.segment, this.fraction).speed * this.rapidOverride) / 100
         : 0
   }
   get work() {
-    return subtract(this.machine, workOrigin(this.offsets, this.modal))
+    const origin = workOrigin(this.offsets, this.modal)
+    if (this.workProbeMounted && this.modal.h === WORK_SENSOR.slot)
+      origin.z = this.offsets.work[this.modal.wcs - 54].z + WORK_SENSOR.length
+    return subtract(this.machine, origin)
   }
   get physical() {
-    return tip(this.machine, this.modal.tool, this.stock.origin)
+    return this.toolPoint(this.machine)
   }
   get toGo() {
     const target =
@@ -317,6 +323,7 @@ export class Controller {
   // Validate again on each action. The dialog can be opened even when
   // changing the setup is blocked, so it can explain what is preventing it.
   setupBlock(blank: Blank = this.stock.blank) {
+    if (this.workProbeMounted) return 'Change out the work probe first.'
     if (this.emergency) return 'Release the E-stop and press RESET.'
     if (!this.powered) return 'Power is off. Press POWER ON.'
     if (this.alarm) return 'Alarm active. Review the message and press RESET.'
@@ -364,6 +371,9 @@ export class Controller {
     this.homed = true
     this.resetOverrides()
     this.status = 'ready'
+    this.workProbeMounted = false
+    this.probeHeight = PROBE.height
+    this.probeResult = ''
     this.modal = initialModal()
     this.modal.metric = !this.inch
     this.pockets = initialPockets()
@@ -465,6 +475,7 @@ export class Controller {
       this.changed()
       return true
     }
+    if (this.workProbeMounted) return this.inform('Change out the work probe before running a program.')
     if (!this.canMove(graphics)) return false
     if (!graphics && this.mode !== 'MEM' && this.mode !== 'MDI')
       return this.inform('Select MEMORY or MDI to run.')
@@ -519,7 +530,13 @@ export class Controller {
   // TOOL RELEASE toggles the spindle tool and the virtual hand rack. An
   // empty spindle exchanged with a full pocket leaves that pocket vacant.
   manualTool(requested = this.modal.selected) {
-    if (!this.canConfigure || this.viseOpen || !['MDI', 'JOG', 'ZERO'].includes(this.mode)) return false
+    if (
+      this.workProbeMounted ||
+      !this.canConfigure ||
+      this.viseOpen ||
+      !['MDI', 'JOG', 'ZERO'].includes(this.mode)
+    )
+      return false
     if (this.modal.tool) {
       this.modal.selected = this.modal.tool
       this.modal.tool = this.modal.h = 0
@@ -536,6 +553,7 @@ export class Controller {
   }
   manualSpindle(direction: Modal['spindle'], rpm = this.modal.rpm || 1000) {
     if (this.active) return this.inform('Press RESET to cancel the cycle.')
+    if (direction && this.workProbeMounted) return this.inform('Work probe installed.')
     if (direction && !this.canMove()) return false
     if (direction && !this.modal.tool) return this.inform('Load a tool.')
     if (direction && (!(rpm > 0) || rpm > this.maxRpm))
@@ -591,13 +609,27 @@ export class Controller {
     else if (this.handle === 'axis' && this.mode === 'JOG') this.jog(steps * this.jogStep * this.unitScale)
     this.changed()
   }
+  private toolPoint(to: Point) {
+    const p = tip(to, this.modal.tool, this.stock.origin)
+    if (this.workProbeMounted) p.z = to.z - this.stock.origin.z - WORK_SENSOR.length
+    return p
+  }
   private travel(to: Point, feed: boolean) {
+    if (
+      this.workProbeMounted &&
+      !this.probing &&
+      (to.z < this.machine.z || to.x !== this.machine.x || to.y !== this.machine.y)
+    )
+      return this.fault('Retract Z and change out the work probe.')
+    this.stock.feedPerTooth =
+      feed && this.rpm && this.modal.tool ? this.feed / this.rpm / TOOLS[this.modal.tool - 1].flutes : 0
     const result = this.stock.sweep(
       this.physical,
-      tip(to, this.modal.tool, this.stock.origin),
+      this.toolPoint(to),
       this.modal.tool,
-      feed && !!this.rpm,
-      this.probing && feed,
+      feed && !!this.rpm && !this.probing,
+      this.probing && feed && !this.workProbeMounted && this.routine !== 'diameter',
+      this.workProbeMounted,
     )
     if (result) {
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
@@ -607,7 +639,12 @@ export class Controller {
       )
     }
     this.machine = { ...to }
-    if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
+    if (this.probing && feed && this.workProbeMounted && surfaceHit(to, this.expectedZ)) this.triggerZ = to.z
+    else if (this.probing && feed && this.routine === 'diameter') {
+      const dy = to.y - TABLE_CENTER.y - PROBE.y
+      if (Math.abs(Math.abs(dy) - PROBE.radius - TOOLS[this.modal.tool - 1].diameter / 2) < 1e-6)
+        this.contacts[dy > 0 ? 1 : 0] = to.y
+    } else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
       this.triggerZ = to.z + this.stylusTravel
     return true
   }
@@ -645,31 +682,62 @@ export class Controller {
   }
   private triggerZ: number | undefined
   probeResult = ''
-  measureTool() {
-    if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool) return false
-    const tool = TOOLS[this.modal.tool - 1]
-    const scale = this.unitScale
-    const value = (n: number) => (n / scale).toFixed(12)
-    const x = TABLE_CENTER.x + PROBE.x,
-      y = TABLE_CENTER.y + PROBE.y
-    const contact = -SMM.maxNose + PROBE.height + tool.length
-    const source = [
-      'G90 G80 G00 G53 Z0.',
-      'G53 X' + value(x) + ' Y' + value(y),
-      'G53 Z' + value(contact + 10),
-      'G53 G01 Z' + value(contact - PROBE.deflection) + ' F' + value(60),
-      'G04 P0.25',
-      'G53 G00 Z0.',
-    ].join('\n')
+  routine: Routine = 'length'
+  probeHeight: number = PROBE.height
+  private expectedZ = 0
+  private contacts: number[] = []
+  workProbeMounted = false
+  get probeTriggered() {
+    return this.probing && (this.stylusTravel > 1e-8 || this.segment?.kind === 'dwell')
+  }
+  measureTool(mode: Routine = 'length', x = 0, y = 0) {
+    if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool || this.workProbeMounted)
+      return false
     try {
-      const plan = planProgram(source, this)
+      const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y)
+      const plan = planProgram(path.code, { ...this, modal: { ...this.modal, spindle: 0, coolant: false } })
+      this.routine = mode
       this.stopOutputs()
+      this.expectedZ = path.expected
       this.triggerZ = undefined
+      this.contacts = []
       this.probeResult = ''
       return this.begin(plan, 'probe')
     } catch (e) {
-      return this.inform(String(e))
+      return this.inform(e instanceof Error ? e.message : String(e))
     }
+  }
+  private commitProbe() {
+    const offset = this.offsets.tools[this.modal.tool - 1]
+    const prefix = 'T' + this.modal.tool + ' measured · '
+    const format = (v: number) => this.readout(v) + ' ' + this.unit
+    const rounded = (v: number) => Number(v.toFixed(6))
+    if (this.routine === 'diameter') {
+      const d = rounded(this.contacts[1] - this.contacts[0] - PROBE.radius * 2)
+      if (!(d > 0)) return this.fault('OTS missing side contact')
+      offset.diameter = d
+      offset.diaWear = 0
+      this.probeResult = prefix + 'Diameter ' + format(d)
+      return true
+    }
+    if (this.triggerZ === undefined) return this.fault('Probe did not trigger')
+    const length = rounded(this.triggerZ - TABLE_CENTER.z - this.probeHeight)
+    if (this.routine === 'surface') {
+      this.offsets.work[0].z = rounded(this.triggerZ - WORK_SENSOR.length)
+      this.probeResult = 'G54 Z · ' + format(this.offsets.work[0].z)
+    } else if (this.routine === 'calibrate') {
+      this.probeHeight = rounded(this.triggerZ - TABLE_CENTER.z - TOOLS[this.modal.tool - 1].length)
+      this.probeResult = 'OTS height · ' + format(this.probeHeight)
+    } else if (this.routine === 'check') {
+      if (Math.abs(length - offset.length - offset.wear) > 0.1)
+        return this.fault('Tool length outside 0.1 mm tolerance')
+      this.probeResult = prefix + 'Length within tolerance'
+    } else {
+      offset.length = length
+      offset.wear = 0
+      this.probeResult = prefix + 'Length ' + format(length)
+    }
+    return true
   }
   private finishBlock() {
     const stop = this.block!.stop
@@ -679,15 +747,7 @@ export class Controller {
     this.fraction = 0
     this.stock.cutting = false
     if (stop === 'end' || this.blockIndex + 1 === this.plan!.blocks.length) {
-      if (this.runKind === 'probe') {
-        if (this.triggerZ === undefined) return this.fault('OTS did not trigger')
-        const length = Number((this.triggerZ - TABLE_CENTER.z - PROBE.height).toFixed(6))
-        const offset = this.offsets.tools[this.modal.tool - 1]
-        offset.length = length
-        offset.wear = 0
-        this.probeResult =
-          'T' + this.modal.tool + ' measured · Length ' + this.readout(length) + ' ' + this.unit
-      }
+      if (this.runKind === 'probe' && !this.commitProbe()) return
       if (this.runKind === 'home') this.homed = this.returnHomed
       if (this.runKind === 'program' || (this.runKind === 'mdi' && stop === 'end')) {
         this.stopOutputs()
@@ -726,8 +786,8 @@ export class Controller {
     const done = this.fraction >= 1 - 1e-9
     if (segment.kind === 'feed' || segment.kind === 'rapid') {
       const pos = { ...segment.to }
-      if (!done)
-        for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * this.fraction
+      const progress = segment.profile ? rapidMotion(segment, this.fraction).progress : this.fraction
+      if (!done) for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * progress
       if (this.isGraphics) this.graphicsPos = pos
       else if (!this.travel(pos, segment.kind === 'feed')) return 0
     }
@@ -737,6 +797,8 @@ export class Controller {
         // transfer must not duplicate, lose, or silently exchange a tool.
         this.pockets[this.activePocket - 1] = this.modal.tool
         this.modal.tool = this.block!.modal.tool
+        this.workProbeMounted =
+          this.probing && this.routine === 'surface' && this.modal.tool === WORK_SENSOR.slot
         this.modal.h = this.block!.modal.h
       }
       this.segmentIndex++
@@ -784,6 +846,15 @@ export class Controller {
         if (this.segment) dt -= this.advance(this.segment, dt)
         if (this.running && !this.segment) this.finishBlock()
       }
+      dirty = true
+    }
+    const target = this.rpm * this.modal.spindle
+    if (this.actualRpm !== target) {
+      const step = seconds * this.speed * 6000
+      this.actualRpm =
+        this.powered && !this.emergency && !this.toolChange
+          ? this.actualRpm + clamp(target - this.actualRpm, -step, step)
+          : 0
       dirty = true
     }
     if (dirty && (!this.running || performance.now() - this.lastTickUpdate > 45)) {

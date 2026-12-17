@@ -1,3 +1,4 @@
+import { workSensor } from './workSensor'
 import * as T from 'three'
 import { SMM, TOOLS } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
@@ -10,7 +11,7 @@ const pitch = (2 * Math.PI) / SMM.pockets
 const r = L.drumDiameter / 2
 const reach = L.armReach
 const gaugeY = SMM.tableHeight + SMM.maxNose
-const pivotHeight = 96
+const pivotHeight = 104
 const axisAngle = -Math.atan2(L.armY, L.armX)
 const pivotX = -reach * Math.cos(axisAngle)
 const pivotZ = reach * Math.sin(axisAngle)
@@ -122,10 +123,17 @@ function doubleArm(parent: T.Group) {
       cylinder(half, m.gunmetal, 12, 3, x, 29, 5)
     }
     // C-shaped spring finger captures the groove in the 40-taper flange.
-    const finger = mesh(half, m.satin, new T.TorusGeometry(34, 6, 10, 34, Math.PI * 1.05), reach, 17, 0)
+    const finger = mesh(
+      half,
+      m.satin,
+      new T.TorusGeometry(31.7, 2.5, 10, 40, Math.PI * 1.05),
+      reach,
+      gaugeY - pivotY - 11.125,
+      0,
+    )
     finger.rotation.x = Math.PI / 2
     finger.rotation.z = -0.08
-    box(half, m.gunmetal, 61, 13, 19, 244, 17, 32, 3)
+    box(half, m.gunmetal, 56, 10, 12, 242, 18, 38, 2)
     bolt(half, 223, 30, 22, 6, 'top')
     bolt(half, 206, 30, -26, 6, 'top')
     box(half, m.carbon, 103, 3, 5, 133, 28, 29)
@@ -161,15 +169,37 @@ function drum(parent: T.Group) {
     socket.rotation.x = a
     cylinder(disk, m.carbon, 32, 50, -8, socket.position.y, socket.position.z).rotation.z = Math.PI / 2
     const pocket = group(socket)
-    cylinder(pocket, m.gunmetal, 29, 87, 0, -45, 0, 31, 20)
-    cylinder(pocket, m.satin, 31, 8, 0, -88, 0, 31, 24)
-    cylinder(pocket, m.black, 23, 7, 0, -92, 0, 23, 20)
+    // Open pocket, with clearance for the pull stud and the 7:24 shank.
+    const wall = [
+      [29, -1],
+      [31, -86],
+      [31, -94],
+      [23, -94],
+      [13, -36],
+      [13, -1],
+      [29, -1],
+    ]
+    mesh(
+      pocket,
+      m.gunmetal,
+      new T.LatheGeometry(
+        wall.map(([x, y]) => new T.Vector2(x, y)),
+        32,
+      ),
+    )
+    ring(pocket, m.satin, 30, 1.4, 0, -92, 0).rotation.x = Math.PI / 2
     box(pocket, m.steel, 19, 62, 41, -22, -34, 0, 3)
     batch(pocket)
     const stored = group(pocket, 0, -pivotHeight, 0)
-    cylinder(stored, m.chrome, 30, 17, 0, -9, 0, 30, 18)
-    cylinder(stored, m.gunmetal, 27, 24, 0, -29, 0, 16, 16)
-    cylinder(stored, m.steel, 17, 24, 0, -53, 0, 17, 16)
+    // Low-detail version of the 04-0010 for the thirty parked tools.
+    cylinder(stored, m.steel, 12.27, 68.25, 0, 34.125, 0, 22.225, 24)
+    cylinder(stored, m.chrome, 22, 3.175, 0, -1.5875, 0, 22, 24)
+    cylinder(stored, m.chrome, 31.75, 5, 0, -5.675, 0, 31.75, 28)
+    cylinder(stored, m.gunmetal, 28, 5.875, 0, -11.1125, 0, 28, 28)
+    cylinder(stored, m.chrome, 31.75, 5, 0, -16.55, 0, 31.75, 28)
+    cylinder(stored, m.steel, 23, 20.45, 0, -29.275, 0, 20, 20)
+    cylinder(stored, m.gunmetal, 25, 21, 0, -50, 0, 25, 24)
+    cylinder(stored, m.gunmetal, 25, 3, 0, -62, 0, 18.46, 24)
     batch(stored)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
     const pos = group(disk, 4, -244 * Math.cos(a), -244 * Math.sin(a))
@@ -194,6 +224,7 @@ export function sideMountChanger(parent: T.Group) {
   const shroud = cover(parent)
   const { wheel, stations } = drum(parent)
   const { arm, quill } = doubleArm(parent)
+  const probe = workSensor(wheel)
   let index = 0
   let target = 0
   let start = 0
@@ -223,15 +254,24 @@ export function sideMountChanger(parent: T.Group) {
       quill.scale.y = 1400 - quillBase
       arm.position.y = pose.height
       arm.rotation.y = pose.yaw
+      probe.g.visible = false
       stations.forEach(({ pocket, stored, bit }, i) => {
         pocket.rotation.z = i === active ? pose.tip : Math.PI / 2
         const number = i === active && pose.swapped ? s.modal.tool : s.pockets[i]
         const tool = TOOLS[number - 1]
-        stored.visible = !!tool && !(pose.carrying && i === active)
+        const mounted = !!tool && !(pose.carrying && i === active)
+        const isProbe =
+          number === TOOLS.length && (s.workProbeMounted || (s.probing && s.routine === 'surface'))
+        stored.visible = mounted && !isProbe
+        if (mounted && isProbe) {
+          if (probe.g.parent !== pocket) pocket.add(probe.g)
+          probe.g.position.copy(stored.position)
+          probe.g.visible = true
+        }
         if (tool) {
-          const shaft = tool.length - 65
+          const shaft = tool.length - 63.5
           bit.scale.set(tool.diameter / 2, shaft, tool.diameter / 2)
-          bit.position.y = -65 - shaft / 2
+          bit.position.y = -63.5 - shaft / 2
         }
       })
       return pose

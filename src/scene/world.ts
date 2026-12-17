@@ -51,7 +51,7 @@ export function createWorld(
   const body = group(scene)
   const outer = enclosure(body)
   const inside = group(body)
-  const auger = interior(inside)
+  const { auger, lens } = interior(inside)
   const work = table(inside, s.stock)
   const head = spindle(inside)
   const path = previewLines(work.trace)
@@ -109,6 +109,7 @@ export function createWorld(
       s.cursor,
       s.wheel,
       s.rpm,
+      s.actualRpm,
       s.feedOverride,
       s.spindleOverride,
       s.work.x,
@@ -166,7 +167,7 @@ export function createWorld(
       target.set(-56, 1070, 0)
       v = 995
       h = 1490
-    } else if (view === 'tool' && s.probing) {
+    } else if (view === 'tool' && s.probing && s.routine !== 'surface') {
       offset.set(0.25, 0.2, 1)
       target.set(38, SMM.tableHeight + PROBE.height, 0)
       v = 155
@@ -291,7 +292,7 @@ export function createWorld(
       snapView(t)
       dirty = true
       if (t >= 1) transition = 0
-    } else if (view === 'top' || (view === 'tool' && !s.probing)) {
+    } else if (view === 'top' || (view === 'tool' && (!s.probing || s.routine === 'surface'))) {
       const p = s.physical,
         k = view === 'top' ? 1 : 0.57
       const move = new T.Vector3((lastWork.x - p.x) * k, 0, (p.y - lastWork.z) * k)
@@ -306,7 +307,7 @@ export function createWorld(
     if (s.powered && (s.status === 'hold' || s.alarm || s.emergency) && performance.now() - lastIdle >= 100)
       dirty = true
     if (!dirty && !s.running && !s.jogDir) {
-      if (!s.rpm && !s.modal.coolant && !s.auger && !drifting) return
+      if (!s.rpm && !s.actualRpm && !s.modal.coolant && !s.auger && !drifting) return
       if (software && performance.now() - lastIdle < 650) return
     }
     const interval = Math.min(1, (performance.now() - lastIdle) / 1000)
@@ -316,10 +317,11 @@ export function createWorld(
     camera.near = clamp(controls.getDistance() * 0.022, 0.5, 160)
     camera.updateProjectionMatrix()
     orientation()
+    lens.color.setHex(s.light && s.powered ? 0xf4fbff : 0x71797d)
     for (const l of studioScene.lights) l.visible = s.light && s.powered
     indicator.visible = view === 'top' && !points && !!s.modal.tool
     indicator.position.y = SMM.tableHeight + s.stock.top + 1
-    indicator.scale.setScalar((TOOLS[s.modal.tool - 1]?.diameter ?? 12) * 0.5)
+    indicator.scale.setScalar(s.workProbeMounted ? 3 : (TOOLS[s.modal.tool - 1]?.diameter ?? 12) * 0.5)
     outer.update(s)
     work.update(s)
     drifting = updateChips(s, interval)

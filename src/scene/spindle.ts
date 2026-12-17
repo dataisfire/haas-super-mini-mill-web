@@ -1,3 +1,4 @@
+import { workSensor } from './workSensor'
 import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
 import { towerBadge, warnings } from './labels'
@@ -5,37 +6,7 @@ import { sideMountChanger } from './smtc'
 import { TOOLS, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
-function holder(g: T.Group) {
-  cylinder(g, m.steel, 13, 67, 0, 33.5, 0, 23, 32)
-  cylinder(g, m.gunmetal, 9, 18, 0, 76, 0)
-  cylinder(g, m.steel, 11, 7, 0, 84, 0)
-  cylinder(g, m.steel, HOLDER.flange.radius, 10, 0, -5, 0, HOLDER.flange.radius, 48)
-  cylinder(g, m.gunmetal, 26, 5, 0, -12.5, 0, 26, 48)
-  cylinder(
-    g,
-    m.chrome,
-    HOLDER.flange.radius,
-    5,
-    0,
-    2.5 - HOLDER.flange.projection,
-    0,
-    HOLDER.flange.radius,
-    48,
-  )
-  cylinder(g, m.gunmetal, HOLDER.taper.radius, 16, 0, 8 - HOLDER.taper.projection, 0, 17, 48)
-  cylinder(g, m.steel, 17, 7, 0, -39.5, 0, 17, 48)
-  cylinder(g, m.gunmetal, HOLDER.nut.radius, 17, 0, -51.5, 0, HOLDER.nut.radius, 40)
-  cylinder(g, m.steel, HOLDER.nut.radius, 4, 0, 2 - HOLDER.nut.projection, 0, 14, 48)
-  cylinder(g, m.black, HOLDER.collet.radius, 3, 0, 1.5 - HOLDER.collet.projection, 0, 10, 32)
-  for (let j = 0; j < 8; j++) {
-    const k = group(g)
-    k.rotation.y = (Math.PI / 4) * j
-    box(k, m.rubber, 4, 12, 2, 0, -51, 17.45, 0.6)
-    box(k, m.gunmetal, 3, 10, 2, 0, -51, 17.6, 0.4)
-  }
-  batch(g)
-}
-
+import { holder, shank } from './tooling'
 // Helical cutting edges with a cylindrical land and recessed flute on each tooth.
 function cutter(parent: T.Group, index: number) {
   const g = group(parent)
@@ -44,8 +15,9 @@ function cutter(parent: T.Group, index: number) {
   const r = tool.diameter / 2
   const start = HOLDER.collet.projection - 1.5
   const length = tool.length - start
-  const fluteLength = Math.min(3.7 * tool.diameter, length * 0.84)
-  cylinder(g, m.steel, r, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, r, 40)
+  const fluteLength = index === 1 ? 26 : index === 2 ? 43 : Math.min(3.7 * tool.diameter, length * 0.84)
+  if (index <= 2) shank(g, index, tool.length)
+  else cylinder(g, m.steel, r, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, r, 40)
   const body = new T.BufferGeometry()
   const pos: number[] = [],
     indices: number[] = [],
@@ -74,7 +46,10 @@ function cutter(parent: T.Group, index: number) {
     for (let k = 0; k < sides; k++) {
       const [phase, f] = profile[k % profile.length]
       const a = ((Math.floor(k / profile.length) + phase) * Math.PI * 2) / tool.flutes + (h * 0.66) / r
-      const radius = r * tip * (1 - (1 - f) * Math.min(1, (fluteLength - h) / r))
+      const radius =
+        (index === 1 ? Math.min(r, r - 0.35 + h) : r) *
+        tip *
+        (1 - (1 - f) * Math.min(1, (fluteLength - h) / r))
       pos.push(radius * Math.cos(a), y, radius * Math.sin(a))
       colors.push(f * f, f * f, f * f)
       if (j > 0) {
@@ -147,10 +122,31 @@ function head(parent: T.Group) {
 
 // The cutaway retains the nose and shows the spindle axis without the
 // head sheet metal. The cartridge is schematic, not an internal CAD model.
+function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, base = r) {
+  const lo = y - h / 2,
+    hi = y + h / 2
+  const bore = (v: number) => Math.max(12.5, 22.25 - (v * 7) / 48)
+  const points = [
+    [base, lo],
+    [r, hi],
+    [bore(hi), hi],
+    ...(lo < 67 && hi > 67 ? [[bore(67), 67]] : []),
+    [bore(lo), lo],
+    [base, lo],
+  ]
+  mesh(
+    g,
+    mat,
+    new T.LatheGeometry(
+      points.map(([x, y]) => new T.Vector2(x, y)),
+      64,
+    ),
+  )
+}
 function cartridge(parent: T.Group) {
   const g = group(parent)
-  cylinder(g, m.cast, 98, 256, 0, 182, 0, 98, 48)
-  cylinder(g, m.gunmetal, 103, 18, 0, 70, 0, 103, 48)
+  sleeve(g, m.cast, 98, 256, 182, 98)
+  sleeve(g, m.gunmetal, 103, 18, 70, 103)
   cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
   cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
   cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
@@ -165,11 +161,11 @@ function cartridge(parent: T.Group) {
 }
 function nose(parent: T.Group) {
   const g = group(parent)
-  cylinder(g, m.satin, 110, 13, 0, 48, 0, 110, 64)
-  cylinder(g, m.gunmetal, 85, 14, 0, 35, 0, 81, 64)
-  cylinder(g, m.steel, 81, 21, 0, 18, 0, 66, 64)
-  cylinder(g, m.chrome, HOLDER.nose.radius, 7, 0, 5, 0, HOLDER.nose.radius, 64)
-  cylinder(g, m.rubber, 52, 2, 0, 1)
+  sleeve(g, m.satin, 110, 13, 48, 110)
+  sleeve(g, m.gunmetal, 85, 14, 35, 81)
+  sleeve(g, m.steel, 81, 21, 18, 66)
+  sleeve(g, m.chrome, HOLDER.nose.radius, 7, 5, HOLDER.nose.radius)
+  sleeve(g, m.rubber, 52, 2, 1)
   for (let i = 0; i < 12; i++) {
     const a = (Math.PI * i) / 6
     cylinder(g, m.gunmetal, 5, 13, Math.cos(a) * 98, 41, Math.sin(a) * 98, 5, 6)
@@ -326,11 +322,19 @@ export function spindle(parent: T.Group) {
   // gripped holders move on the arm. The head stays at machine Z zero.
   const shaft = group(moving)
   const incoming = group(moving)
-  holder(shaft)
-  holder(incoming)
+  const mounted = holder(shaft),
+    nextHolder = holder(incoming)
+  const drawbar = cylinder(moving, m.steel, 10, 175, 0, 197, 0)
+  const fingers = Array.from({ length: 6 }, (_, i) => {
+    const jaw = group(moving)
+    jaw.rotation.y = (i * Math.PI) / 3
+    return box(jaw, m.steel, 4, 6, 3, 0, 90, 6.6, 0.3)
+  })
+  const probe = workSensor(moving)
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
   const chain = energyChain(parent)
   const changer = sideMountChanger(parent)
+  let startYaw = 0
   const updateWater = coolant(moving)
   return {
     moving,
@@ -342,16 +346,40 @@ export function spindle(parent: T.Group) {
       const pose = changer.update(s, dt)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       chain(s.machine.z, moving.visible && housing.visible)
-      if (s.toolChange > 0) shaft.rotation.y = 0
-      else shaft.rotation.y -= s.modal.spindle * dt * Math.min(38, (s.rpm * Math.PI) / 30)
+      if (s.toolChange > 0) shaft.rotation.y = startYaw * (1 - T.MathUtils.smoothstep(s.toolChange, 0, 0.23))
+      else {
+        shaft.rotation.y -= Math.sign(s.actualRpm) * dt * Math.min(38, (Math.abs(s.actualRpm) * Math.PI) / 30)
+        startYaw = Math.atan2(Math.sin(shaft.rotation.y), Math.cos(shaft.rotation.y))
+      }
       const target = s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
-      shaft.visible = !!active
-      incoming.visible = pose.carrying && !!target
+      const unlock =
+        T.MathUtils.smoothstep(s.toolChange, 0.34, 0.39) - T.MathUtils.smoothstep(s.toolChange, 0.75, 0.8)
+      drawbar.position.y = 197 - unlock * 8
+      for (const finger of fingers) {
+        finger.position.z = 6.6 + unlock * 4
+        finger.position.y = 90 - unlock * 2
+      }
+      if (active) mounted(TOOLS[active - 1].diameter)
+      if (target) nextHolder(TOOLS[target - 1].diameter)
+      const assigned = s.workProbeMounted || (s.probing && s.routine === 'surface')
+      const atSpindle = assigned && active === TOOLS.length
+      const arriving = assigned && target === TOOLS.length && pose.carrying
+      shaft.visible = !!active && !atSpindle
+      incoming.visible = pose.carrying && !!target && !arriving
+      probe.g.visible = !!(atSpindle || arriving)
+      probe.led.emissive.setHex(
+        s.probing && !s.toolChange && performance.now() % 800 < 400
+          ? s.probeTriggered
+            ? 0xff1500
+            : 0x00dd45
+          : 0,
+      )
       if (pose.carrying) {
         shaft.position.copy(pose.outgoing).sub(moving.position)
         incoming.position.copy(pose.incoming).sub(moving.position)
       } else shaft.position.set(0, 0, 0)
+      probe.g.position.copy(arriving ? incoming.position : shaft.position)
       bits.forEach((bit, i) => {
         const carried = pose.carrying && target === i + 1
         bit.visible = active === i + 1 || carried

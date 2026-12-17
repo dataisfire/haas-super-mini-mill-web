@@ -12,3 +12,9 @@ Rendering rotates the original STEP coordinate system to the machine table and a
 Manufacturer geometry remains attributable to Haas Automation. This file grants no additional rights to its CAD geometry.
 Source STEP SHA-256 is `0a2bd98907dc86b7d2b313663dd89371a14d30f5cb8c7e8196c8b7c433f323fa`. The original file is retained in the local `release/cad` folder. Run `python scripts/convert-step.py input.STEP output.json` with `cadquery-ocp` installed to regenerate the mesh.
 The two mounting bores in base solid 13 have STEP axes X=-145, Z=±97.5 mm. Their radii are 9 mm, with 17 mm radius raised pads at Y22–24 mm. The transformation places these axes directly over the middle table slot, 195 mm apart. Two M12 socket-head screws use washers seated at Y24 mm and T-nuts under the slot lips. The CAD underside M6 alignment-key positions are at Z=±66.5 mm.
+
+## CT40 tooling
+
+Haas STEP sources include the [04-0010 holder and nut](https://www.haastooling.com/p/04-0010), [04-0293 pull stud](https://www.haastooling.com/p/04-0293), [04-0249 ER32 family](https://www.haastooling.com/p/04-0249), [03-0517 end mill](https://www.haastooling.com/p/03-0517) and [03-1336 drill](https://www.haastooling.com/p/03-1336).
+
+Convert each STEP with scripts/convert-step.py into tmp using the part number as basename and ER32 for the collet. Run `python scripts/tool-assembly.py tmp` from the repository root. The converter registers the gauge plane at zero and stores integer micrometres in ct40.json. Nut projection is 63.5 mm. The pull stud omits its internal thread. The visible collet face adapts to shank size. T1 and T2 use the supplied shank envelopes with reconstructed flutes. Other cutters and parked tools use procedural geometry.

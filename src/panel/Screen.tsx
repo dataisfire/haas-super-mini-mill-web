@@ -8,8 +8,6 @@ import {
   Maximize2,
   MoveHorizontal,
   Square,
-  Unplug,
-  Usb,
 } from 'lucide-react'
 import { type Pendant, offsetFields } from './pendant'
 import { activeCodes, type Plan } from '../cnc/planner'
@@ -274,7 +272,7 @@ function Monitor({ s }: Props) {
         <Bar onClick={() => s.show('current')}>Main Spindle</Bar>
         <Data
           rows={[
-            [s.modal.spindle === -1 ? 'CCW RPM' : 'Speed', s.rpm + ' RPM'],
+            [s.modal.spindle === -1 ? 'CCW RPM' : 'Actual', Math.round(Math.abs(s.actualRpm)) + ' RPM'],
             ['Feedrate', s.feedReadout(s.feed)],
           ]}
         />
@@ -283,7 +281,7 @@ function Monitor({ s }: Props) {
           <span>S {s.spindleOverride}%</span>
           <span>R {s.rapidOverride}%</span>
         </div>
-        {meter((100 * s.rpm) / s.maxRpm)}
+        {meter((100 * Math.abs(s.actualRpm)) / s.maxRpm)}
       </div>
       <div className="pane readout">
         <Bar onClick={() => s.show('position')}>
@@ -613,9 +611,20 @@ function PaneContent({ s }: Props) {
   return (
     <div className="alarm-page">
       <strong>{s.alarm || 'No Active Alarms'}</strong>
+      {s.workProbeMounted ? (
+        <div>Retract Z and select a cutter with ATC before resuming.</div>
+      ) : (
+        s.alarm && (
+          <div>
+            {s.alarmLine !== null ? 'Block ' + (s.alarmLine + 1) + ' · ' : ''}Check setup and program before
+            RESET.
+          </div>
+        )
+      )}
       <Bar>Alarm History</Bar>
-      {s.history.slice(0, 5).map(({ message, time }, i) => (
+      {s.history.slice(s.alarmIndex, s.alarmIndex + 5).map(({ message, time }, i) => (
         <div key={i}>
+          {i === 0 ? '▶ ' : ''}
           {time} &nbsp; {message}
         </div>
       ))}
@@ -631,8 +640,18 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
         <div className="lcd-status">
           <b>{modes[s.mode]}</b>
           <div>
-            <Unplug />
-            <Usb />
+            {s.alarm
+              ? 'ALARM'
+              : s.probing
+                ? s.probeTriggered
+                  ? 'CONTACT'
+                  : 'WIPS'
+                : s.toolChange
+                  ? 'M06'
+                  : 'G' + s.modal.wcs}
+            {s.singleBlock ? ' · SBL' : ''}
+            {s.blockDelete ? ' · BDT' : ''}
+            {s.optionalStop ? ' · OPT' : ''}
           </div>
           <Time />
         </div>

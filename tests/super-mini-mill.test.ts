@@ -77,7 +77,7 @@ test('G00 runs axes independently at 1,200 ipm, G01 interpolates at the vector f
   const p = planProgram('G91 G00 X100 Y-25 Z50', s)
   const parts = p.blocks[0].segments
   assert.equal(parts.length, 3)
-  near(p.seconds, 100 / ((1200 * INCH) / 60))
+  near(p.seconds, 100 / ((1200 * INCH) / 60) + 0.1)
   for (let i = 0; i < 3; i++) {
     const t = [25, 50, 100][i]
     near(parts[i].to.x, DEFAULT_POS.x + t)
@@ -89,10 +89,10 @@ test('G00 runs axes independently at 1,200 ipm, G01 interpolates at the vector f
   near(g1.seconds, Math.hypot(100, 25, 50) / 10)
   s.rapidOverride = 50
   s.start('G91 G00 X100 Y-25 Z50')
-  s.tick(10 / 254)
+  s.tick(2 * Math.sqrt(20 / 5080))
   near(s.toGo.x, 90)
   near(s.toGo.z, 40)
-  near(s.feed, 15240)
+  near(s.feed, 30 * Math.sqrt(20 * 5080))
   s.tick(2)
   near(s.elapsed, 2 * p.seconds)
 })
@@ -244,11 +244,17 @@ test('The collet can enter a machined pocket, but its wall and vise still stop a
   for (let y = -20; y <= 20; y += 8) {
     assert.equal(stock.sweep(point(-20, y, -22), point(20, y, -22), 1, true), undefined)
   }
+  // A 50 mm ER32 nut clips the scalloped edge of the original 40 mm pocket.
+  assert.match(stock.sweep(point(), point(0, 0, -40), 1, true)!.reason, /Holder contacts stock/)
+  for (let y = -24; y <= 24; y += 6) stock.sweep(point(-24, y, -22), point(24, y, -22), 1, true)
   assert.equal(stock.sweep(point(), point(0, 0, -40), 1, true), undefined)
   const wall = stock.sweep(point(0, 0, -40), point(35, 0, -40), 1, true)!
   assert.match(wall.reason, /Holder contacts stock/)
   assert.ok(wall.at > 0 && wall.at < 0.3)
-  const jaw = new Stock().sweep(point(130, 100, -65), point(75, 100, -65), 1, true)!
+  // The back of the jaw body is lower than the hardened jaw plate.
+  const shallow = new Stock().sweep(point(130, 100, -65), point(75, 100, -65), 1, true)!
+  near(Math.round(130 - 55 * shallow.at), 82)
+  const jaw = new Stock().sweep(point(130, 100, -74), point(75, 100, -74), 1, true)!
   assert.match(jaw.reason, /Holder contacts vise/)
   assert.ok(Math.abs(130 - 55 * jaw.at - (76 + HOLDER.nut.radius)) < 1e-5)
 })
@@ -324,14 +330,14 @@ test('G00 E is block-specific, combines with rapid override and respects individ
   const s = new Controller()
   const text = 'G91 G00 E25. X50. Y-25.\nX-50.'
   const p = planProgram(text, s)
-  near(p.seconds, 250 / 508)
+  near(p.seconds, 200 / 508 + 0.025 + 2 * Math.sqrt(50 / 5080))
   assert.equal(p.blocks[0].segments.length, 2)
   assert.ok(s.start(text))
   s.rapidOverride = 50
   s.tick(0.1)
   near(s.feed, 3810)
-  near(s.machine.x, DEFAULT_POS.x + 6.35)
-  s.tick(1)
+  near(s.machine.x, DEFAULT_POS.x + 127 * (0.05 - 0.0125))
+  s.tick(2)
   near(s.elapsed, 2 * p.seconds)
   for (const source of [
     'G00 E0 X1',

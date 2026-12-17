@@ -4,13 +4,13 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 74 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 80 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
 | Cutting | All five examples, pocket depth, hole removal, helical motion, compensation and stock volume across different simulation time steps |
 | Control | MEMORY, MDI, edit/undo, program selection, import, validation, single block, optional stop, block delete, graphics and persistent saved programs |
-| Axes | Exact travel bounds, G00 independent axes, G01 interpolation, machine/work coordinates, jog increments, handle and soft limits |
+| Axes | Exact travel bounds, G00 acceleration and independent axis endpoints, G01 interpolation, machine/work coordinates, jog increments, handle and soft limits |
 | Stops | Feed hold/resume, RESET, latched E-stop, power cycle, homing, door interlock and vise interlock |
 | Tool changer | T01–T31, physical pocket assignment, P30, empty spindle/pocket exchanges, pre-calls, feed hold and interrupted exchanges |
 | Tool setter | All 31 tools in both unit modes, pending-offset protection, successful length writes, hold/resume, door hold, RESET, E-stop and power interruption |
@@ -18,6 +18,8 @@ The unit suite contains 74 passing tests. The production browser suite exercises
 | Measurement | 5.00 mm pocket depth and sample snapping, independent stock and work offsets |
 | Settings | Units, decimal input, radius/diameter offset entry, overrides and override locks/reset settings |
 | Interface | Five camera views, guide tabs, sound toggle, enlarged control display/keypad, phone and tablet layouts |
+| Local routines | M97 label resolution and repeats, source mapping, invalid M99 returns and recursion limits |
+| Measurements | Opposing diameter touches, reference height, length tolerance, failed cycles, G54 Z, interrupted T31 recovery and pocket restoration |
 | Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and published build |
 
 Browser automation uses installed Google Chrome with WebGL 2. Audible speaker output and other browser engines were not manually certified.

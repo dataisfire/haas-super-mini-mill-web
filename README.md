@@ -21,7 +21,7 @@ The supplied `release/references` folder holds local PDFs. Keep that folder besi
 
 ![A paused tool exchange in the side-mount changer with the pocket table open](docs/changer.png)
 
-The fixture uses Haas’s original 05-0002 STEP assembly with two bolts through its mounting bores and a right-hand Renishaw OTS. The vise retains all 14 CAD solids. The OTS and mounting hardware are dimensioned models. Open **Machine specs → Measure tool length with OTS** for the virtual touch-off cycle. [Fixture dimensions and mounting notes](docs/machine.md#virtual-fixtures-and-limits) explain the selected parallels and mounting positions.
+The fixture uses Haas’s original 05-0002 STEP assembly with two bolts through its mounting bores and a right-hand Renishaw OTS. The vise retains all 14 CAD solids. The OTS and mounting hardware are dimensioned models. Open **Machine specs → Probe cycle** for tool measurement, reference height, length checks and T31 work probing. See [operation](docs/operation.md) and [model assumptions](docs/machine.md#physical-model). [Fixture dimensions and mounting notes](docs/machine.md#virtual-fixtures-and-limits) explain the selected parallels and mounting positions.
 
 ![Haas vise and right-hand OTS mounted on the table](docs/fixture.png)
 

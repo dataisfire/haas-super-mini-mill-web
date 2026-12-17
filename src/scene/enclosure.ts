@@ -135,8 +135,8 @@ function plinth(parent: T.Group) {
   box(g, m.cast, 700, 203, 1130, 0, 196, -87, 24)
   box(g, m.dark, 727, 44, 1152, 0, 100, -77, 9)
   for (const sign of [-1, 1]) {
-    const x = sign * 329
-    for (const z of [-573, 431]) {
+    const x = sign * 323.5
+    for (const z of [-566.5, 424.5]) {
       cylinder(g, m.satin, 26, 62, x, 45, z, 67)
       cylinder(g, m.rubber, 67, 11, x, 6, z)
       cylinder(g, m.gunmetal, 16, 87, x, 94, z)
@@ -306,11 +306,11 @@ function frontSides(g: T.Group) {
     }
   }
   const shelfY = 974
-  box(g, m.satin, 485, 27, 321, rackX, shelfY, front + 159, 3)
-  box(g, m.enamel, 485, 19, 322, rackX, 705, front + 161, 3)
-  box(g, m.enamel, 485, 37, 13, rackX, 716, front + 318, 3)
+  box(g, m.satin, 483, 27, 336, rackX, shelfY, front + 168, 3)
+  box(g, m.enamel, 483, 19, 336, rackX, 705, front + 168, 3)
+  box(g, m.enamel, 483, 37, 13, rackX, 716, front + 329.5, 3)
   for (const n of [-1, 1]) {
-    const x = rackX + 236 * n
+    const x = rackX + 235 * n
     profile(
       g,
       m.enamel,
@@ -327,8 +327,8 @@ function frontSides(g: T.Group) {
       front + 156,
       3,
     ).rotateY(Math.PI / 2)
-    box(g, m.enamel, 13, 96, 318, x, shelfY - 49, front + 159, 3)
-    bolt(g, x, 955, front + 321, 4)
+    box(g, m.enamel, 13, 96, 336, x, shelfY - 49, front + 168, 3)
+    bolt(g, x, 955, front + 337, 4)
   }
   // Side latch, washdown line and right accessory ledge.
   box(g, m.dark, 55, 96, 27, -984, 1192, front + 18, 3)

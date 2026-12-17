@@ -135,6 +135,8 @@ const references = [
 type Props = { s: Pendant }
 function Configuration({ s }: Props) {
   const mm = (v: number) => fmt(v / s.unitScale, s.inch ? 3 : 1).replace(/\.?0+$/, '')
+  const [routine, pick] = useState<Parameters<Pendant['measureTool']>[0]>('length')
+  const [xy, edit] = useState(['0', '0'])
   const { table: t } = SMM
   const nose = SMM.maxNose + s.machine.z
   return (
@@ -144,22 +146,66 @@ function Configuration({ s }: Props) {
         the center T-slot · 39 mm parallels. Renishaw OTS on the right, rotated 90°, secured to the back
         T-slot with an M12 screw and T-nut.
       </p>
+      <div className="spec-config">
+        <label>
+          Probe cycle
+          <select value={routine} onChange={(e) => pick(e.target.value as typeof routine)}>
+            <option value="length">OTS · Tool length</option>
+            <option value="diameter">OTS · Diameter</option>
+            <option value="check">OTS · Verify length</option>
+            <option value="calibrate">OTS · Reference height</option>
+            <option value="surface">T31 · Set G54 Z</option>
+          </select>
+        </label>
+        {routine === 'surface' && (
+          <label>
+            Stock X / Y ({s.unit})
+            <span style={{ display: 'flex', gap: 5 }}>
+              {xy.map((n, i) => (
+                <input
+                  key={i}
+                  style={{ width: '48%', padding: 6 }}
+                  type="number"
+                  step="any"
+                  aria-label={'Stock ' + (i ? 'Y' : 'X')}
+                  value={n}
+                  onChange={(e) => edit(xy.map((v, j) => (i === j ? e.target.value : v)))}
+                />
+              ))}
+            </span>
+          </label>
+        )}
+      </div>
       <button
         className="secondary"
-        disabled={!s.canConfigure || !s.modal.tool || s.viseOpen}
+        disabled={
+          !s.canConfigure ||
+          !s.modal.tool ||
+          s.viseOpen ||
+          s.workProbeMounted ||
+          (routine === 'surface' && xy.some((n) => !n.trim()))
+        }
         onClick={() => {
-          if (s.measureTool()) {
+          if (s.measureTool(routine, Number(xy[0]) * s.unitScale, Number(xy[1]) * s.unitScale)) {
             s.close()
             s.setView('tool')
           }
         }}
       >
-        Measure tool length with OTS
+        {routine === 'length' ? 'Measure tool length with OTS' : 'Run probe cycle'}
       </button>
       {s.probeResult && <p role="status">{s.probeResult}</p>}
       <p className="spec-note">
-        The virtual OTS touches the active tool and records its geometric length. RESET or E-stop cancels the
-        measurement. This is a simulator cycle, without WIPS macros.
+        {routine === 'surface'
+          ? 'T31 temporarily carries the work probe. Two touches set G54 Z at a flat point measured from the stock center.'
+          : routine === 'diameter'
+            ? 'A rotating flat end mill touches both sides of the disc.'
+            : routine === 'calibrate'
+              ? 'Use the active tool’s known geometric length as the height reference.'
+              : routine === 'check'
+                ? 'Check measured length against the register and wear within 0.1 mm.'
+                : 'Length is recorded after retraction.'}{' '}
+        RESET cancels the cycle. {s.message}
       </p>
       <div className="spec-config">
         <label>

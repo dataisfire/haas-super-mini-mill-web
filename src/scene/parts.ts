@@ -4,8 +4,31 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const metal = (color: number, metalness = 0.42, roughness = 0.38) =>
   new T.MeshStandardMaterial({ color, metalness, roughness })
+// Deterministic directional polishing lines and isotropic cast stipple.
+function finish(color: number, metalness: number, roughness: number, brushed = true) {
+  const mat = metal(color, metalness, roughness)
+  let seed = 491
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const data = new Uint8Array(256 * 256 * 4)
+  for (let row = 0; row < 256; row++) {
+    const line = rand()
+    for (let x = 0; x < 256; x++) {
+      const v = brushed ? 0.78 * line + 0.22 * rand() : rand()
+      data.fill(155 + 100 * v, (row * 256 + x) * 4, (row * 256 + x + 1) * 4)
+    }
+  }
+  const tex = new T.DataTexture(data, 256, 256)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.generateMipmaps = true
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.needsUpdate = true
+  mat.roughnessMap = tex
+  mat.roughness *= 1.22
+  return mat
+}
 export const m = {
-  enamel: metal(0xe9ebeb, 0.18, 0.36),
+  enamel: finish(0xe9ebeb, 0.18, 0.36, false),
   ivory: metal(0xf8f9f8, 0.11, 0.42),
   wall: metal(0xcbd2d6, 0.22, 0.5),
   dark: metal(0x42464a, 0.36, 0.36),
@@ -17,18 +40,21 @@ export const m = {
   blue: metal(0x114695, 0.29, 0.38),
   orange: metal(0xff660c, 0.16, 0.39),
   brass: metal(0xcc9854, 0.8, 0.22),
-  steel: metal(0x9da5af, 0.81, 0.29),
+  steel: finish(0x9da5af, 0.81, 0.29),
   chrome: metal(0xefefee, 0.95, 0.17),
-  satin: metal(0xd1d5d9, 0.72, 0.34),
-  gunmetal: metal(0x6c737c, 0.82, 0.29),
-  cast: metal(0x454d55, 0.57, 0.56),
+  satin: finish(0xd1d5d9, 0.72, 0.34),
+  gunmetal: finish(0x6c737c, 0.82, 0.29),
+  cast: finish(0x454d55, 0.57, 0.56, false),
   vise: metal(0x315472, 0.52, 0.32),
-  glass: new T.MeshStandardMaterial({
+  glass: new T.MeshPhysicalMaterial({
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.06,
+    ior: 1.51,
     color: 0x799ba7,
     transparent: true,
     opacity: 0.135,
     roughness: 0.11,
-    metalness: 0.43,
+    metalness: 0.02,
     depthWrite: false,
     side: T.DoubleSide,
   }),
