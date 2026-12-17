@@ -141,7 +141,7 @@ function Configuration({ s }: Props) {
     <>
       <p className="spec-note">
         Haas 05-0002 manufacturer CAD assembly · two M12 toe clamps in the center T-slot · 39 mm parallels.
-        Renishaw OTS on the right, secured to the front T-slot with an M12 screw and T-nut.
+        Renishaw OTS on the right, rotated 90°, secured to the back T-slot with an M12 screw and T-nut.
       </p>
       <button
         className="secondary"

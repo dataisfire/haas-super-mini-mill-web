@@ -54,8 +54,8 @@ export function createWorld(
   const auger = interior(inside)
   const work = table(inside, s.stock)
   const head = spindle(inside)
-  const path = previewLines(work.slide)
-  const updateChips = chips(work.slide)
+  const path = previewLines(work.trace)
+  const updateChips = chips(work.part)
   let drifting = false
   const indicator = ring(
     body,
@@ -225,7 +225,7 @@ export function createWorld(
   function projectPins() {
     if (!points?.length) return
     for (const [i, p] of points.entries()) {
-      const v = work.slide.localToWorld(new T.Vector3(p.x, s.stock.top + p.z, -p.y)).project(camera)
+      const v = work.part.localToWorld(new T.Vector3(p.x, s.stock.top + p.z, -p.y)).project(camera)
       const x = ((v.x + 1) * width) / 2,
         y = ((1 - v.y) * height) / 2
       pins[i].setAttribute('transform', 'translate(' + x + ' ' + y + ')')
@@ -247,7 +247,7 @@ export function createWorld(
     if (view === 'top' && points && !s.running && !s.jogDir) {
       const p = hit.intersectObject(work.surface)[0]?.point
       if (p) {
-        const local = work.slide.worldToLocal(p)
+        const local = work.part.worldToLocal(p)
         const value = s.stock.sample(local.x, -local.z)
         if (value) onProbe(value)
       }

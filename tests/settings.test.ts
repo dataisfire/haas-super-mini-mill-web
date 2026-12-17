@@ -21,7 +21,7 @@ test('Setting 9 converts the control, refuses mixed units and leaves stored NC u
   assert.ok(!Boolean(s.preview))
   assert.equal(s.source, file)
   assert.equal(s.readout(s.offsets.work[0].x), '-8.0000')
-  assert.equal(s.readout(s.offsets.work[0].y), '-7.0000')
+  assert.equal(s.readout(s.offsets.work[0].y), '-3.2008')
   assert.equal(JSON.stringify(s.offsets), original)
   assert.equal(s.start(s.source), false)
   assert.match(s.alarm, /384.*Setting 9/)

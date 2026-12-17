@@ -1,7 +1,7 @@
 import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
-import { VISE, PROBE, TABLE_CENTER, SMM, SLOT_CENTERS } from '../cnc/machine'
+import { VISE, PROBE, ORIGIN, TABLE_CENTER, SMM, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
 import { finishes } from './materials'
 import type { Controller } from '../cnc/controller'
@@ -157,7 +157,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
 }
 function clampVise(parent: T.Group) {
   const moving = group(parent)
-  const cover = group(parent, 0, 0, -50)
+  const cover = group(parent, 0, 0, -VISE.fixedY)
   const movingParts = new Set([1, 2, 3, 6, 7, 11])
   viseCad.forEach((part, i) => {
     const geometry = new T.BufferGeometry()
@@ -169,7 +169,7 @@ function clampVise(parent: T.Group) {
         z = positions[j + 2]
       positions[j] = z
       positions[j + 1] = y
-      positions[j + 2] = i === 8 ? -x - 123 : -x - 122.5
+      positions[j + 2] = i === 8 ? -x - 123 : -x - 219
     }
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setIndex(part.indices)
@@ -181,10 +181,11 @@ function clampVise(parent: T.Group) {
     )
   })
   const hardware = group(parent)
+  // Two toe clamps and two studs, aligned to the middle table slot.
   for (const sign of [-1, 1]) {
-    const x = sign * 133
+    const x = sign * 124
     box(hardware, m.steel, 50, 16, 32, x, 30, 0, 2)
-    box(hardware, m.steel, 17, 22, 32, sign * 150, 11, 0, 1)
+    box(hardware, m.steel, 17, 22, 32, sign * 141, 11, 0, 1)
     box(hardware, m.gunmetal, 26, 9, 15.8, x, -20, 0, 1)
     cylinder(hardware, m.steel, 6, 75, x, 12, 0)
     cylinder(hardware, m.chrome, 11, 10, x, 43, 0, 11, 6)
@@ -204,8 +205,9 @@ function clampVise(parent: T.Group) {
 }
 function toolSetter(parent: T.Group) {
   const g = group(parent, PROBE.baseX, 0, -PROBE.baseY)
+  g.rotation.y = PROBE.rotation
   cylinder(g, m.satin, 31.25, 12, 0, 6, 0, 31.25, 48)
-  box(g, m.gunmetal, 26, 9, 15.8, 0, -20, 0, 1)
+  box(g, m.gunmetal, 15.8, 9, 26, 0, -20, 0, 1)
   cylinder(g, m.steel, 6, 30, 0, -3, 0)
   bolt(g, 0, 13, 0, 6, 'top')
   cylinder(g, m.gunmetal, 24, 40, 0, 32, 0, 24, 48)
@@ -307,9 +309,12 @@ export function table(parent: T.Group, stock: Stock) {
   const vise = clampVise(slide)
   toolSetter(slide)
   const part = group(slide)
+  const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
   let sync = stockMesh(part, stock)
   return {
     slide,
+    trace,
+    part,
     get surface() {
       return sync.surface
     },

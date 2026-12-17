@@ -8,7 +8,7 @@ test('Fixed rear jaw retains the rear face when stock depth changes', () => {
     assert.ok(Math.abs(origin.y + depth / 2 - TABLE_CENTER.y - VISE.fixedY) < 1e-8)
   }
   assert.equal(VISE.bed + VISE.grip, 117.5)
-  assert.equal(PROBE.baseY, -110)
+  assert.equal(PROBE.baseY, 110)
   assert.ok(PROBE.x + 50.8 < 203.2)
 })
 test('OTS cycle measures at the mounted stylus and writes length only on completion', () => {
