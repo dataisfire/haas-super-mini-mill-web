@@ -30,7 +30,7 @@ The tool setter’s internally generated NC coordinates lost precision when conv
 
 ## CAD mounting correction
 
-The vise uses two M12 socket-head bolts through the original CAD bores, 195 mm apart. Base solid 13 provides 18 mm bores and 34 mm counterbores, with washer seats 22 mm above the table. The measured STEP hole coordinates are X=-145, Z=±97.5 mm. The mounting test checks bore vertices in the tessellated manufacturer model. The vise is positioned by these holes over the middle T-slot.
+The vise uses two M12 socket-head bolts through the original CAD bores, 195 mm apart. Base solid 13 provides 18 mm bores with raised seats 24 mm above the table. Open CASCADE solid intersections with the original STEP base returned zero volume on both sides for the Ø24 × 2 mm washer envelopes, heads and shafts. Lowering either washer by 0.01 mm produced positive interference. The measured STEP hole coordinates are X=-145, Z=±97.5 mm. The mounting test checks bore vertices in the tessellated manufacturer model. The vise is positioned by these holes over the middle T-slot.
 
 ## Scope and remaining limits
 

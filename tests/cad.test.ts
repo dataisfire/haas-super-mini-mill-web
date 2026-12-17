@@ -19,6 +19,7 @@ test('Probe mount clears the vise flange and retains Haas calibration travel', (
   assert.ok(PROBE.baseX - PROBE.baseRadius - 115 >= 5)
   assert.ok(PROBE.x + 50.8 < SMM.travel.x / 2)
   assert.ok(Math.abs(PROBE.y) + 50.8 < SMM.travel.y / 2)
+  assert.ok(Math.abs(PROBE.baseX - PROBE.x - 44.1) < 1e-6)
   assert.equal(PROBE.baseY, SMM.table.pitch)
 })
 test('Mounting bolts align with the actual CAD bore vertices and table slot', () => {
@@ -33,7 +34,13 @@ test('Mounting bolts align with the actual CAD bore vertices and table slot', ()
     assert.ok(boreVertices >= 12, 'Missing CAD bore at ' + x)
     assert.equal(-VISE.cadMountX + VISE.cadMountX, 0)
     assert.ok(6 < VISE.mountBoreRadius)
-    assert.ok(12 < VISE.mountCounterboreRadius)
+    assert.ok(VISE.washerHole > 6 && VISE.washerHole < VISE.mountBoreRadius)
+    const seat = []
+    for (let i = 0; i < p.length; i += 3) {
+      const radius = Math.hypot(p[i] - VISE.cadMountX, p[i + 2] - x)
+      if (radius <= VISE.washerRadius) seat.push(p[i + 1])
+    }
+    assert.equal(Math.max(...seat), VISE.washerSeat)
   }
   assert.deepEqual(VISE.mountCenters, [-97.5, 97.5])
 })

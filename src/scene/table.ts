@@ -185,11 +185,31 @@ function clampVise(parent: T.Group) {
   // translate those actual axes onto the middle T-slot.
   for (const x of VISE.mountCenters) {
     box(hardware, m.gunmetal, 26, 9, 15.8, x, -21.5, 0, 0.5)
-    cylinder(hardware, m.steel, 6, 50, x, -1, 0, 6, 32)
-    cylinder(hardware, m.satin, 12, 2, x, 23, 0, 12, 40)
-    // Socket head on the washer, with a visible hex recess.
-    cylinder(hardware, m.steel, 9, 12, x, 30, 0, 9, 40)
-    cylinder(hardware, m.black, 5, 0.3, x, 36.05, 0, 5, 6)
+    const top = VISE.washerSeat + VISE.washerThickness
+    cylinder(hardware, m.steel, 6, 50, x, top - 25, 0, 6, 32)
+    const ri = VISE.washerHole,
+      ro = VISE.washerRadius,
+      bottom = VISE.washerSeat
+    const section = [
+      [ri, bottom],
+      [ro - 0.2, bottom],
+      [ro, bottom + 0.2],
+      [ro, top - 0.2],
+      [ro - 0.2, top],
+      [ri, top],
+      [ri, bottom],
+    ]
+    mesh(
+      hardware,
+      m.satin,
+      new T.LatheGeometry(
+        section.map(([r, y]) => new T.Vector2(r, y)),
+        64,
+      ),
+      x,
+    )
+    cylinder(hardware, m.steel, 9, 12, x, top + 6, 0, 9, 40)
+    cylinder(hardware, m.black, 5, 0.25, x, top + 12.125, 0, 5, 6)
   }
   for (const x of [-66.5, 66.5]) {
     box(hardware, m.steel, 25, 9.9, 15.8, x, -4.95, 0, 0.3)
@@ -209,20 +229,57 @@ function clampVise(parent: T.Group) {
 function toolSetter(parent: T.Group) {
   const g = group(parent, PROBE.baseX, 0, -PROBE.baseY)
   g.rotation.y = PROBE.rotation
-  cylinder(g, m.satin, 31.25, 12, 0, 6, 0, 31.25, 48)
-  box(g, m.gunmetal, 15.8, 9, 26, 0, -20, 0, 1)
-  cylinder(g, m.steel, 6, 30, 0, -3, 0)
-  bolt(g, 0, 13, 0, 6, 'top')
-  cylinder(g, m.gunmetal, 24, 40, 0, 32, 0, 24, 48)
-  const head = cylinder(g, m.satin, 25.5, 68, 0, 59.25, 0, 25.5, 48)
-  head.rotation.x = Math.PI / 2
-  cylinder(g, m.black, 23, 3, 0, 59.25, 35, 23, 48).rotation.x = Math.PI / 2
-  cylinder(g, m.dark, 18, 23, 0, 59.25, -37, 18, 32).rotation.x = Math.PI / 2
-  box(g, m.black, 33, 14, 22, 0, 82, -9, 3)
-  const led = cylinder(g, metal(0x1ba557), 3, 2, 16, 75, 19)
-  led.rotation.x = Math.PI / 2
-  cylinder(g, m.steel, 3, 20, 0, 79, -44.4)
-  cylinder(g, m.satin, PROBE.radius, 8, 0, 89, -44.4, PROBE.radius, 32)
+  // Renishaw OTS installation guide 2.5, half-AA version.
+  const stem = PROBE.x - PROBE.baseX
+  box(g, m.gunmetal, 15.8, 9, 26, 0, -21.5, 0, 0.5)
+  cylinder(g, m.steel, 6, 24, 0, -12, 0)
+  cylinder(g, m.satin, PROBE.baseRadius, 7, 0, 3.5, 0, PROBE.baseRadius, 64)
+  cylinder(g, m.gunmetal, 28, 1, 0, 7.5, 0, 28, 64)
+  cylinder(g, m.satin, 29, 7, 0, 11.5, 0, 29, 64)
+  cylinder(g, m.steel, 21, 14, 0, 22, 0, 21, 48)
+  for (const sign of [-1, 1]) {
+    bolt(g, 0, 15, sign * 25, 3.4, 'top')
+    const side = group(g, sign * 21, 22, 0)
+    side.rotation.z = (-sign * Math.PI) / 2
+    bolt(side, 0, 0, 0, 3.5, 'top')
+  }
+  cylinder(g, m.rubber, 19, 2, 0, 30, 0, 19, 48)
+  box(g, m.satin, 51, 57, 31, 0, 59.5, 0, 5)
+  const axial = (mat: T.Material, r: number, start: number, end: number, rEnd = r, y = 59.25) => {
+    cylinder(g, mat, rEnd, end - start, 0, y, (start + end) / 2, r, 64).rotation.x = Math.PI / 2
+  }
+  axial(m.satin, 27, 15.5, 33, 21)
+  axial(m.dark, 19, 33, 34)
+  axial(m.steel, 19, 34, 49)
+  axial(m.rubber, 19, 49, 51)
+  axial(m.gunmetal, 20, 51, 66)
+  axial(m.satin, 20, 66, 67.8, 18)
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24
+    box(g, m.steel, 0.55, 0.45, 14, 20 * Math.sin(a), 59.25 + 20 * Math.cos(a), 58.5).rotation.z = -a
+  }
+  // Optical window and status indicators.
+  cylinder(g, m.steel, 15, 2, 0, 89, 0, 15, 48)
+  cylinder(g, m.black, 15, 10, 0, 95, 0, 15, 48)
+  cylinder(g, m.satin, 15, 2.5, 0, 101.25, 0, 14, 48)
+  const green = metal(0x20b86b)
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    cylinder(g, i === 0 ? green : m.carbon, 2.6, 0.6, 15 * Math.sin(a), 95, 15 * Math.cos(a)).rotation.set(
+      Math.PI / 2,
+      a,
+      0,
+      'YXZ',
+    )
+  }
+  axial(m.steel, 14, -22, -15.5)
+  axial(m.rubber, 12, -27, -22)
+  axial(m.satin, 6, -32, -27, 7)
+  axial(m.steel, 4, -38, -32)
+  box(g, m.satin, 12, 14, -38 - stem + 6, 0, 62, (stem - 6 - 38) / 2, 2)
+  bolt(g, 6, 62, stem, 3, 'right')
+  cylinder(g, m.steel, 2.5, 16, 0, 77, stem)
+  cylinder(g, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
   batch(g)
 }
 export function table(parent: T.Group, stock: Stock) {

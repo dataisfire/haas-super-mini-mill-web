@@ -96,13 +96,16 @@ export const VISE = {
   cadMountX: -145,
   mountCenters: [-97.5, 97.5] as const,
   mountBoreRadius: 9,
-  mountCounterboreRadius: 17,
+  washerSeat: 24,
+  washerRadius: 12,
+  washerHole: 6.5,
+  washerThickness: 2,
 }
 // Table coordinates in the CNC frame, relative to the initial stock center.
 export const PROBE = {
   x: 152,
   y: 110,
-  baseX: 196.4,
+  baseX: 196.1,
   baseY: 110,
   rotation: Math.PI / 2,
   radius: 6.35,
