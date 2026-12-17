@@ -632,7 +632,7 @@ export class Controller {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool) return false
     const tool = TOOLS[this.modal.tool - 1]
     const scale = this.unitScale
-    const value = (n: number) => (n / scale).toFixed(7)
+    const value = (n: number) => (n / scale).toFixed(12)
     const x = TABLE_CENTER.x + PROBE.x,
       y = TABLE_CENTER.y + PROBE.y
     const contact = -SMM.maxNose + PROBE.height + tool.length

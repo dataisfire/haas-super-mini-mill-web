@@ -5,11 +5,15 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 
 const offline = process.argv.includes('--standalone')
+const remoteUrl = process.argv.find((arg) => arg.startsWith('--url='))?.slice(6)
 const file = 'release/Super-Mini-Mill-Simulator.html'
 await stat(offline ? file : 'dist/index.html')
 await mkdir('test-results', { recursive: true })
-const server = offline ? null : await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } })
-const url = offline ? pathToFileURL(file).href : 'http://127.0.0.1:' + server.httpServer.address().port + '/'
+const server =
+  offline || remoteUrl ? null : await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } })
+const url =
+  remoteUrl ||
+  (offline ? pathToFileURL(file).href : 'http://127.0.0.1:' + server.httpServer.address().port + '/')
 const errors = []
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || undefined,
@@ -21,7 +25,9 @@ const screen = (page) => page.locator('.metal-face .lcd')
 const status = (page) => page.locator('.app-header .state')
 const waitStatus = (page, value) => status(page).filter({ hasText: value }).waitFor()
 const shot = async (page, name) => {
-  await page.screenshot({ path: 'test-results/' + (offline ? 'offline-' : '') + name + '.png' })
+  await page.screenshot({
+    path: 'test-results/' + (offline ? 'offline-' : remoteUrl ? 'live-' : '') + name + '.png',
+  })
 }
 async function checkScreens(page) {
   for (const key of [
@@ -173,8 +179,21 @@ async function machineChecks(page) {
   await click('Machine specs')
   await page.getByRole('status').filter({ hasText: 'T1 measured' }).waitFor()
   await click('Close')
+  await click('MDI')
+  await page.keyboard.type('T5')
+  await click('ATC FWD')
+  await waitStatus(page, 'Ready')
+  await click('Machine specs')
+  await units.selectOption('in')
+  await click('Measure tool length with OTS')
+  await waitStatus(page, 'Ready')
+  await click('Machine specs')
+  await page.getByRole('status').filter({ hasText: 'T5 measured' }).waitFor()
+  assert.match(await page.getByRole('status').filter({ hasText: 'T5 measured' }).innerText(), /3.7008 in/)
+  await units.selectOption('mm')
+  await click('Close')
   await restore()
-  console.log('Travel, units, spindle, magazine and OTS length measurement passed')
+  console.log('Travel, units, spindle, magazine and metric/inch OTS measurement passed')
 }
 async function desktop() {
   const page = await open({ viewport: { width: 1440, height: 900 } })
@@ -183,6 +202,19 @@ async function desktop() {
   const xyz = async () => page.locator('.dro div span').allTextContents()
   const speed = (n) => page.locator('.speed select').selectOption(String(n))
   assert.deepEqual(await xyz(), ['0.000', '0.000', '70.000'])
+  await click('Guide')
+  for (const name of ['First cut', 'Setup', 'Programs', 'Shortcuts']) {
+    await labeled(page.getByRole('dialog'), name).click()
+  }
+  await click('Close')
+  for (const name of ['Inside', 'SMTC', 'Cut', 'Top', 'Machine']) {
+    await click(name)
+    await page.waitForTimeout(650)
+    assert.equal(await page.locator('.view-error').count(), 0)
+  }
+  await click('Sound')
+  assert.equal(await labeled(page, 'Sound').getAttribute('aria-pressed'), 'true')
+  await click('Sound')
   await shot(page, 'desktop')
   console.log('Loaded ' + (offline ? 'offline HTML' : 'local production build') + ' with WebGL 2')
   if (!offline) {

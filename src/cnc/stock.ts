@@ -87,7 +87,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock) {
     z = VISE.grip - stock.blank.height
   function box(x: number, y0: number, y1: number, z: number, centerX = 0) {
     const lo = point(centerX - x - r, y0 - r, -Infinity),
-      hi = point(centerX + x + r, y1 + r, z)
+      hi = point(centerX + x + r, y1 + r, z - EPS)
     let enter = 0,
       leave = 1
     for (const k of AXES) {

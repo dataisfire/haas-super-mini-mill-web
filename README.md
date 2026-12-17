@@ -30,6 +30,7 @@ The fixture uses Haas’s original 05-0002 STEP assembly with flange clamps and 
 The [Haas redesign brochure](https://pub-aem.haascnc.com/content/dam/haascnc/assets/seriesflyers/mini-mill-reboot/23_12_MiniMill_4Pager.pdf) distinguishes this model from earlier Super Mini Mills. It has 16 × 14 × 15 in of travel, a 36 × 12 in T-slot table, a 40-taper spindle and 30 magazine pockets plus the spindle. Older carousel machines, the Super Mini Mill 2 and the Mini Mill have different specifications.
 
 - [Machine data and source notes](docs/machine.md) map the model to the Haas datasheet, dimensioned drawing and NGC operator’s manual. They explain the differing Z dimensions.
+- [Functional verification report](docs/verification.md) documents the checks, the inch-mode probe fix and remaining simulation limits.
 - [Simulator guide](docs/operation.md) covers setup, offsets, keyboard commands, supported NC blocks and limitations.
 - [日本語の概要](README.ja.md) gives a short Japanese introduction.
 

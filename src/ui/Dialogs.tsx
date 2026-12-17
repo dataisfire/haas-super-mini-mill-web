@@ -342,7 +342,7 @@ const instructions = [
       ],
       [
         'Simulation limits',
-        'The model supports a subset of three-axis G and M codes. No macros, probing, rotary axes, servo dynamics or full assembly collision checks. Consult the sources in Machine specs.',
+        'The model supports a subset of three-axis G and M codes. No macros, work probing, rotary axes, servo dynamics or full assembly collision checks. Consult the sources in Machine specs.',
       ],
     ],
   ],
