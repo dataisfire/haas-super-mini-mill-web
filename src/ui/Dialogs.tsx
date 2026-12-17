@@ -341,8 +341,12 @@ const instructions = [
         'Use GRAPHICS and then CYCLE START to draw the program without moving the virtual axes. F3 overlays the path in 3D. SINGLE BLOCK pauses after each block.',
       ],
       [
+        'Workshop',
+        'Open Machine specs → Workshop to review a file on a copy of your stock, replay motion, inspect a feature, try probing or record the 3D view.',
+      ],
+      [
         'Simulation limits',
-        'The model supports a subset of three-axis G and M codes. No macros, work probing, rotary axes, servo dynamics or full assembly collision checks. Consult the sources in Machine specs.',
+        'The model supports a subset of three-axis G and M codes. Macros and probing cover selected exercises. Rotary axes, servo dynamics and full assembly collisions are outside the model. Consult the sources in Machine specs.',
       ],
     ],
   ],

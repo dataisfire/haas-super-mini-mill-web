@@ -1,3 +1,4 @@
+import { macroLines } from './macros'
 import {
   AXES,
   HOME,
@@ -67,7 +68,7 @@ const groups = [
   [40, 41, 42],
   [43, 49],
   [54, 55, 56, 57, 58, 59],
-  [80, 81, 82, 83],
+  [73, 80, 81, 82, 83],
   [90, 91],
   [94],
   [98, 99],
@@ -196,12 +197,14 @@ export function planProgram(text: string, start: StartState): Plan {
   let count = 0,
     compStart = -1
   const lines = text.split(/\r\n?|\n/)
-  for (let line = 0; line < lines.length; line++) {
+  for (const { line, raw } of macroLines(lines, start.blockDelete, (n, m) => {
+    throw new ProgramError(n, m)
+  })) {
     const fail = (message: string): never => {
       throw new ProgramError(line, message)
     }
     if (lines[line].trimStart().startsWith('/')) lookAheadBarrier = line
-    const parsed = readLine(lines[line], start.blockDelete, fail, state.metric, settings)
+    const parsed = readLine(raw, start.blockDelete, fail, state.metric, settings)
     if (!parsed) continue
     const { words: w, g, dwell } = parsed
     const has = (code: number) => g.includes(code)
@@ -289,6 +292,7 @@ export function planProgram(text: string, start: StartState): Plan {
         state.cycle ||
         !axes.length ||
         has(28) ||
+        has(73) ||
         has(81) ||
         has(82) ||
         has(83))
@@ -309,6 +313,7 @@ export function planProgram(text: string, start: StartState): Plan {
         has(28) ||
         has(4) ||
         state.cycle ||
+        has(73) ||
         has(81) ||
         has(82) ||
         has(83) ||
@@ -369,7 +374,7 @@ export function planProgram(text: string, start: StartState): Plan {
       for (const a of axes) to[a] = target(a, w[a.toUpperCase()]!)
       return to
     }
-    const drill = has(81) ? 81 : has(82) ? 82 : has(83) ? 83 : null
+    const drill = has(73) ? 73 : has(81) ? 81 : has(82) ? 82 : has(83) ? 83 : null
     const inCycle = drill !== null || !!state.cycle
     const circular = !inCycle && (state.motion === 2 || state.motion === 3)
     const center = ['I', 'J', 'K'].some((k) => w[k] !== undefined)
@@ -394,14 +399,14 @@ export function planProgram(text: string, start: StartState): Plan {
         const r = target('z', w.R!)
         const z = state.absolute ? target('z', w.Z!) : r + w.Z! * scale
         const peck = (w.Q ?? 0) * scale
-        if (drill === 83 && peck < 0.001) fail('G83 requires a positive peck Q.')
+        if ((drill === 73 || drill === 83) && peck < 0.001) fail('Peck cycles require positive Q.')
         if (z >= r) fail('Hole bottom Z must be below the R plane.')
         state.cycle = { code: drill, initial: p.z, r, z, peck, dwell }
       } else if (w.Z !== undefined || w.R !== undefined || w.Q !== undefined || w.P !== undefined) {
-        fail('Repeat G81–G83 to change cycle parameters.')
+        fail('Repeat the drilling code to change cycle parameters.')
       }
       const c = state.cycle!
-      if ((w.Q !== undefined && c.code !== 83) || (w.P !== undefined && c.code === 81))
+      if ((w.Q !== undefined && c.code !== 73 && c.code !== 83) || (w.P !== undefined && c.code === 81))
         fail('Invalid drilling cycle parameter.')
       const n = w.L ?? 1
       if (n > 10000) fail('Repeat count L is too high.')
@@ -409,10 +414,10 @@ export function planProgram(text: string, start: StartState): Plan {
         if (p.z < c.r) move({ ...p, z: c.r })
         move({ ...next(), z: p.z })
         move({ ...p, z: c.r })
-        if (c.code === 83) {
+        if (c.code === 83 || c.code === 73) {
           for (let z = c.r - c.peck; z > c.z + 1e-6; z -= c.peck) {
             move({ ...p, z }, false)
-            move({ ...p, z: c.r })
+            if (c.code === 83) move({ ...p, z: c.r })
             move({ ...p, z: Math.min(c.r, z + 0.5) })
           }
         }

@@ -1,3 +1,4 @@
+import { viseLimit } from './viseBounds'
 import {
   AXES,
   DEFAULT_BLANK,
@@ -83,8 +84,7 @@ const EPS = 1e-8
 // The vise and table are conservative boxes in the virtual setup, not CAD collision bodies.
 function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
   const shift = stock.origin.y - TABLE_CENTER.y
-  const jaw = stock.halfY,
-    z = VISE.grip - stock.blank.height
+
   function box(x: number, y0: number, y1: number, z: number, centerX = 0) {
     const lo = point(centerX - x - r, y0 - r, -Infinity),
       hi = point(centerX + x + r, y1 + r, z - EPS)
@@ -106,10 +106,21 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
   }
   return Math.min(
     box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
+    // Retain the keep-out across both parallels and the jaw clearance margin.
     box(70, -stock.halfY, stock.halfY, -stock.blank.height),
-    box(115, -293 - shift, 145 - shift, VISE.bodyHeight - stock.top),
-    box(VISE.jawWidth / 2, -jaw - VISE.jawDepth, -jaw, z),
-    box(VISE.jawWidth / 2, jaw, jaw + VISE.jawDepth, z),
+    box(VISE.jawWidth / 2, stock.halfY, stock.halfY + VISE.jawDepth, VISE.jawTop - stock.top),
+    box(VISE.jawWidth / 2, -stock.halfY - VISE.jawDepth, -stock.halfY, VISE.jawTop - stock.top),
+    box(29.5, -stock.halfY, stock.halfY, 72.3 - stock.top),
+    ...VISE.mountCenters.map((x) => box(12, -12 - shift, 12 - shift, 38.25 - stock.top, x)),
+    Math.min(a.z, b.z) + stock.top > VISE.jawTop ? 1 : viseLimit(stock.blank.depth, shift, stock.top, box),
+    stock.secondVise && Math.min(a.z, b.z) + stock.top <= VISE.jawTop
+      ? viseLimit(100, shift, stock.top, (r, y0, y1, z, x) => box(r, y0, y1, z, x + VISE.secondX))
+      : 1,
+    stock.secondVise
+      ? box(70, VISE.fixedY - 100 - shift, VISE.fixedY - shift, VISE.bed - stock.top, VISE.secondX)
+      : 1,
+    stock.softJaws ? box(76, stock.halfY, stock.halfY + 18, 125 - stock.top) : 1,
+    stock.softJaws ? box(76, -stock.halfY - 18, -stock.halfY, 125 - stock.top) : 1,
     // OTS foot, body, optical cap, battery housing and stylus arm.
     ...[
       [0, 31.25, 31.25, 15],
@@ -142,6 +153,10 @@ export class Stock {
   readonly pitchX: number
   readonly pitchY: number
   readonly heights: Float32Array
+  readonly marks: Int8Array
+  feedPerTooth = 0
+  secondVise = false
+  softJaws = false
   removed = 0
   revision = 0
   cutting = false
@@ -162,6 +177,7 @@ export class Stock {
     this.rows = 2 * Math.ceil(this.halfY / PITCH) + 1
     this.pitchX = blank.width / (this.cols - 1)
     this.pitchY = blank.depth / (this.rows - 1)
+    this.marks = new Int8Array(this.cols * this.rows)
     this.heights = new Float32Array(this.cols * this.rows)
     this.dirty = { left: 0, right: this.cols - 1, bottom: 0, top: this.rows - 1 }
   }
@@ -279,6 +295,14 @@ export class Stock {
             contact = Math.min(contact, Math.max(low, dz < 0 ? (previous - from.z) / dz : 0))
           }
           continue
+        }
+        // Magnify the tooth spacing to keep it above the display grid's sampling limit.
+        if (this.feedPerTooth > 0) {
+          const along = len > EPS ? ((x + from.x) * dx + (y + from.y) * dy) / len : Math.sqrt(d2)
+          const phase =
+            ((along + Math.sqrt(Math.max(0, r * r - normal2))) * Math.PI * 2) /
+            Math.max(0.75, this.feedPerTooth * 16)
+          this.marks[i] = Math.round(100 * Math.cos(phase))
         }
         this.heights[i] = depth
         const area =

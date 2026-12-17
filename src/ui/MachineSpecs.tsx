@@ -1,3 +1,4 @@
+import { Workshop } from './Workshop'
 import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { AXES, fmt, SMM, pad, TOOLS } from '../cnc/machine'
@@ -299,7 +300,7 @@ export function MachineSpecs({ s }: Props) {
         Haas {SMM.name} <small>2024 redesign · 3 axes</small>
       </h3>
       <div className="guide-tabs">
-        {['Machine', 'Tool changer', 'Haas sources'].map((label, i) => (
+        {['Machine', 'Tool changer', 'Haas sources', 'Workshop'].map((label, i) => (
           <button key={label} aria-pressed={tab === i} onClick={() => select(i)}>
             {label}
           </button>
@@ -309,6 +310,8 @@ export function MachineSpecs({ s }: Props) {
         <Configuration s={s} />
       ) : tab === 1 ? (
         <Changer s={s} />
+      ) : tab === 3 ? (
+        <Workshop s={s} />
       ) : (
         <>
           <p className="spec-note">

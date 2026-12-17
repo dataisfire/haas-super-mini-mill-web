@@ -489,9 +489,29 @@ export function enclosure(parent: T.Group) {
   contact(g, 1490, 1100, 0, 5, -680, 0.38, 0.36)
   const door = makeDoor(g)
   const update = machinePanel(g)
+  const panels: { obj: T.Mesh; normal: T.Material; ghost: T.Material }[] = []
+  for (const root of [shell, door])
+    root.traverse((obj) => {
+      if (!(obj instanceof T.Mesh) || obj.material.transparent) return
+      const ghost = obj.material.clone()
+      ghost.opacity = 0.16
+      ghost.transparent = true
+      ghost.depthWrite = false
+      panels.push({ obj, normal: obj.material, ghost })
+    })
   return {
     group: g,
+    dispose() {
+      for (const p of panels) {
+        p.ghost.dispose()
+        p.normal.dispose()
+      }
+    },
     update(s: MachineState) {
+      for (const p of panels) {
+        p.obj.material = s.ghost ? p.ghost : p.normal
+        p.obj.castShadow = !s.ghost
+      }
       const t = s.door * s.door * (3 - 2 * s.door)
       door.position.x = -layout.doorOpening * t
       if (g.visible) update(s)

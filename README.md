@@ -12,6 +12,10 @@ Double-click **[Super-Mini-Mill-Simulator.html](release/Super-Mini-Mill-Simulato
 
 The supplied `release/references` folder holds local PDFs. Keep that folder beside the HTML for the offline links in **Machine specs → Haas sources**. The HTML alone contains the code, geometry, fonts, programs and notices. Online source links require a connection.
 
+## Workshop preview
+
+This development branch adds **Machine specs → Workshop**. [See the exercises and limits](docs/workshop.md). The public Pages link above follows the main branch.
+
 ## Try it
 
 1. Press **CYCLE START** to run O01001. The first tool mills a pocket. The second drills four holes. **FEED HOLD** pauses motion and **CYCLE START** resumes.

@@ -51,9 +51,11 @@ export function createWorld(
   const body = group(scene)
   const outer = enclosure(body)
   const inside = group(body)
-  const auger = interior(inside)
+  const { auger, lens } = interior(inside)
   const work = table(inside, s.stock)
   const head = spindle(inside)
+  let overlay: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | undefined
+  let reference: MachineState['reference']
   const path = previewLines(work.trace)
   const updateChips = chips(work.part)
   let drifting = false
@@ -103,6 +105,10 @@ export function createWorld(
       s.mode,
       s.display,
       s.light,
+      s.ghost,
+      s.section,
+      s.stock.softJaws,
+      s.stock.secondVise,
       s.line,
       s.fileName,
       s.input,
@@ -166,7 +172,7 @@ export function createWorld(
       target.set(-56, 1070, 0)
       v = 995
       h = 1490
-    } else if (view === 'tool' && s.probing) {
+    } else if (view === 'tool' && s.probing && !s.workProbing) {
       offset.set(0.25, 0.2, 1)
       target.set(38, SMM.tableHeight + PROBE.height, 0)
       v = 155
@@ -274,6 +280,36 @@ export function createWorld(
   function frame(dt: number) {
     if (wasProbing !== s.probing && view === 'tool' && automated) setView('tool')
     wasProbing = s.probing
+    if (reference !== s.reference) {
+      overlay?.removeFromParent()
+      overlay?.geometry.dispose()
+      overlay?.material.dispose()
+      reference = s.reference
+      overlay = undefined
+      if (reference) {
+        const geo = new T.BufferGeometry()
+        geo.setAttribute('position', new T.Float32BufferAttribute(reference.vertices, 3))
+        geo.rotateX(-Math.PI / 2)
+        geo.computeVertexNormals()
+        overlay = new T.Mesh(
+          geo,
+          new T.MeshStandardMaterial({
+            color: 0x10cbb7,
+            opacity: 0.42,
+            transparent: true,
+            depthWrite: false,
+            side: T.DoubleSide,
+          }),
+        )
+        const parent =
+          reference.kind === 'holder' ? head.moving : reference.kind === 'fixture' ? work.slide : work.part
+        if (reference.kind === 'part') overlay.position.y = s.stock.top
+        parent.add(overlay)
+      }
+      dirty = true
+    }
+    if (overlay && reference?.kind === 'holder')
+      overlay.visible = reference.tool === s.modal.tool && !s.toolChange && !s.workProbing
     if (!width || !height) return
     // Limit the GPU queue to a single outstanding frame. On a slow renderer this
     // leaves the event loop available for the stop button and controller clock.
@@ -291,7 +327,7 @@ export function createWorld(
       snapView(t)
       dirty = true
       if (t >= 1) transition = 0
-    } else if (view === 'top' || (view === 'tool' && !s.probing)) {
+    } else if (view === 'top' || (view === 'tool' && (!s.probing || s.workProbing))) {
       const p = s.physical,
         k = view === 'top' ? 1 : 0.57
       const move = new T.Vector3((lastWork.x - p.x) * k, 0, (p.y - lastWork.z) * k)
@@ -316,6 +352,7 @@ export function createWorld(
     camera.near = clamp(controls.getDistance() * 0.022, 0.5, 160)
     camera.updateProjectionMatrix()
     orientation()
+    lens.color.setHex(s.light && s.powered ? 0xf7fdff : 0x626971)
     for (const l of studioScene.lights) l.visible = s.light && s.powered
     indicator.visible = view === 'top' && !points && !!s.modal.tool
     indicator.position.y = SMM.tableHeight + s.stock.top + 1
@@ -332,6 +369,7 @@ export function createWorld(
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
       renderer.shadowMap.enabled = view === 'machine' || view === 'inside'
     }
+    renderer.clippingPlanes = s.section ? [new T.Plane(new T.Vector3(0, 0, -1), s.physical.y)] : []
     renderer.render(scene, camera)
     projectPins()
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
@@ -374,6 +412,7 @@ export function createWorld(
           obj.material.dispose()
         }
       })
+      outer.dispose()
       studioScene.dispose()
       renderer.dispose()
       canvas.remove()

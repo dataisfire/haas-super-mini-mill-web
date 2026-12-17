@@ -211,3 +211,37 @@
     gap: 12px;
   }
 }
+.practice-files {
+  border: 1px solid #cdd9e3;
+  border-radius: 8px;
+  background: #f6f9fc;
+  padding: 12px;
+}
+.practice-files summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.practice-files .spec-note {
+  margin: 12px 0;
+}
+.spec-sheet .spec-config input[type='number'] {
+  border: 1px solid #b4bfcd;
+  border-radius: 7px;
+  background: white;
+  font-variant-numeric: tabular-nums;
+}
+.spec-sheet .secondary[aria-pressed='true'] {
+  border-color: #176650;
+  background: #e3f6ef;
+  color: #12543f;
+}
+.workshop-notice {
+  position: sticky;
+  top: 0;
+  background: #eaf3ff;
+  padding: 10px;
+  border-radius: 6px;
+  z-index: 2;
+  font-size: 13px;
+}

@@ -1,0 +1,60 @@
+import cad from '../scene/cad/haas-05-0002.json'
+import { VISE } from './machine'
+
+// A bounding volume hierarchy in original STEP coordinates. Bound each
+// triangle conservatively, then translate moving solids for the current jaw.
+export const movingParts = new Set([1, 2, 3, 6, 7, 11])
+type Bounds = { left: number; right: number; rear: number; front: number; top: number; children?: Bounds[] }
+function build(items: Bounds[]): Bounds {
+  const b: Bounds = { left: Infinity, right: -Infinity, rear: -Infinity, front: Infinity, top: -Infinity }
+  for (const t of items) {
+    b.left = Math.min(t.left, b.left)
+    b.right = Math.max(t.right, b.right)
+    b.front = Math.min(t.front, b.front)
+    b.rear = Math.max(t.rear, b.rear)
+    b.top = Math.max(t.top, b.top)
+  }
+  if (items.length <= 8) b.children = items
+  else {
+    const mid = items.length >> 1
+    items.sort(b.right - b.left > b.rear - b.front ? (a, b) => a.left - b.left : (a, b) => a.front - b.front)
+    b.children = [build(items.slice(0, mid)), build(items.slice(mid))]
+  }
+  return b
+}
+let trees: Bounds[] | undefined
+export function viseLimit(
+  opening: number,
+  shift: number,
+  top: number,
+  box: (r: number, y0: number, y1: number, z: number, x: number) => number,
+) {
+  if (!trees)
+    trees = cad.map(({ positions: p, indices }) => {
+      const faces: Bounds[] = []
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i] * 3,
+          b = indices[i + 1] * 3,
+          c = indices[i + 2] * 3
+        faces.push({
+          left: Math.min(p[a + 2], p[b + 2], p[c + 2]),
+          right: Math.max(p[a + 2], p[b + 2], p[c + 2]),
+          front: Math.min(p[a], p[b], p[c]),
+          rear: Math.max(p[a], p[b], p[c]),
+          top: Math.max(p[a + 1], p[b + 1], p[c + 1]),
+        })
+      }
+      return build(faces)
+    })
+  let hit = 1
+  function visit(t: Bounds, dy: number) {
+    const at = box((t.right - t.left) / 2, t.front + dy, t.rear + dy, t.top - top, (t.right + t.left) / 2)
+    if (at >= hit) return
+    if (!t.children) hit = at
+    else for (const child of t.children) visit(child, dy)
+  }
+  trees.forEach((t, i) => {
+    if (i !== 8) visit(t, -VISE.cadMountX - shift + (movingParts.has(i) ? 225 - opening : 0))
+  })
+  return hit
+}

@@ -1,3 +1,4 @@
+import { movingParts } from '../cnc/viseBounds'
 import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, mesh, metal, tube, decal } from './parts'
@@ -88,6 +89,17 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   blankMaterial.vertexColors = false
   const blank = mesh(parent, blankMaterial, new T.PlaneGeometry(size.width, size.depth), 0, stock.top)
   blank.rotation.x = -Math.PI / 2
+  const sectionGeo = new T.PlaneGeometry(size.width, size.height, cols - 1, 1)
+  const section = mesh(
+    parent,
+    new T.MeshBasicMaterial({ color: 0xdb9745, side: T.DoubleSide }),
+    sectionGeo,
+    0,
+    stock.top - size.height / 2,
+    -0.02,
+  )
+  section.visible = false
+  const cut = sectionGeo.getAttribute('position')
   let revision = -1
   function update() {
     if (stock.revision === revision) return
@@ -129,7 +141,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
             if (row >= step) wall += T.MathUtils.clamp((h[i - step * cols] - z) * invY, 0, 1)
             if (row < rows - step) wall += T.MathUtils.clamp((h[i + step * cols] - z) * invY, 0, 1)
           }
-          const f = (0.56 + 0.018 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
+          const f =
+            (0.58 + stock.marks[i] * 0.00044 + 0.012 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
           color.setXYZ(i, f * 0.83, f * 0.95, f)
         }
       }
@@ -143,8 +156,19 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   return {
     stock,
     update,
+    showSection(on: boolean) {
+      section.visible = on
+      if (!on) return
+      const row = (rows - 1) / 2
+      for (let i = 0; i < cols; i++) {
+        const a = stock.heights[Math.floor(row) * cols + i],
+          b = stock.heights[Math.ceil(row) * cols + i]
+        cut.setY(i, size.height / 2 + (a + b) / 2)
+      }
+      cut.needsUpdate = true
+    },
     dispose() {
-      for (const part of [top, blank, sides]) {
+      for (const part of [top, blank, sides, section]) {
         part.removeFromParent()
         part.geometry.dispose()
         part.material.dispose()
@@ -155,10 +179,13 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     },
   }
 }
-function clampVise(parent: T.Group) {
+function clampVise(parent: T.Group, secondary = false) {
+  const plates: T.Mesh[] = []
+  const soft = group(parent)
+  for (const sign of [-1, 1]) box(soft, m.satin, 152, 52, 18, 0, 99, sign * 9, 0.5)
   const moving = group(parent)
   const cover = group(parent, 0, 0, -VISE.fixedY)
-  const movingParts = new Set([1, 2, 3, 6, 7, 11])
+
   viseCad.forEach((part, i) => {
     const geometry = new T.BufferGeometry()
     // STEP Y is vertical. Its X axis runs along the vise screw.
@@ -174,11 +201,12 @@ function clampVise(parent: T.Group) {
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setIndex(part.indices)
     geometry.computeVertexNormals()
-    mesh(
+    const solid = mesh(
       i === 8 ? cover : movingParts.has(i) ? moving : parent,
       i === 13 || i === 5 || i === 6 ? m.vise : i === 7 || i === 9 ? m.gunmetal : m.steel,
       geometry,
     )
+    if (i === 7 || i === 9 || [2, 10, 11, 12].includes(i)) plates.push(solid)
   })
   const hardware = group(parent)
   // STEP base hole axes are CAD X=-145, Z=±97.5. Rotate and
@@ -218,12 +246,17 @@ function clampVise(parent: T.Group) {
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
   batch(hardware)
   return (s: Controller) => {
-    const opening = s.stock.blank.depth + (s.viseOpen ? VISE.gap : 0)
+    const depth = secondary ? 100 : s.stock.blank.depth
+    const opening = depth + (!secondary && s.viseOpen ? VISE.gap : 0)
+    soft.visible = !secondary && s.stock.softJaws
+    for (const p of plates) p.visible = !soft.visible
+    soft.position.z = -VISE.fixedY
+    soft.children[1].position.z = opening + 9
     moving.position.z = opening - 225
     cover.scale.z = opening / 315
-    parallels.position.z = -(VISE.fixedY - s.stock.halfY)
-    parallels.children[0].position.z = 8 - s.stock.halfY
-    parallels.children[1].position.z = s.stock.halfY - 8
+    parallels.position.z = -(VISE.fixedY - depth / 2)
+    parallels.children[0].position.z = 8 - depth / 2
+    parallels.children[1].position.z = depth / 2 - 8
   }
 }
 function toolSetter(parent: T.Group) {
@@ -282,7 +315,7 @@ function toolSetter(parent: T.Group) {
     since = 0
   return (s: Controller) => {
     moving.position.y = -s.stylusTravel
-    const color = s.probing ? (s.stylusTravel > 1e-8 ? 0xff1604 : 0x00ff48) : 0
+    const color = s.probing && !s.workProbing ? (s.triggered ? 0xff1604 : 0x00ff48) : 0
     const now = performance.now()
     if (previous !== color) {
       previous = color
@@ -296,6 +329,22 @@ export function table(parent: T.Group, stock: Stock) {
   const cross = group(parent, 0, SMM.tableHeight, 0)
   const slide = group(cross)
   const body = group(slide)
+  const brushed = m.satin.clone()
+  const grain = new Uint8Array(256 * 128 * 4)
+  for (let i = 0; i < grain.length / 4; i++) {
+    const value =
+      226 +
+      Math.round(10 * Math.sin(Math.floor(i / 256) * 31.78) + 7 * Math.sin(i * 0.17) + 6 * Math.sin(i * 4.8))
+    grain.set([value, value, value, 255], i * 4)
+  }
+  const texture = new T.DataTexture(grain, 256, 128)
+  texture.wrapS = texture.wrapT = T.RepeatWrapping
+  texture.repeat.set(4, 1)
+  texture.minFilter = T.LinearMipmapLinearFilter
+  texture.magFilter = T.LinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  brushed.map = texture
   // MLD page 6, section B-B. The visible T-slots have a narrow throat
   // and a wider cavity underneath. The last 20 mm at either end are caps.
   const { width: w, depth: d, undercut, throat, slot, undercutDepth, railLength } = SMM.table
@@ -312,7 +361,7 @@ export function table(parent: T.Group, stock: Stock) {
       const end = center - opening / 2
       box(
         body,
-        y === 0 ? m.satin : m.steel,
+        y === 0 ? brushed : m.steel,
         railLength,
         depth,
         end - start,
@@ -376,7 +425,19 @@ export function table(parent: T.Group, stock: Stock) {
   ])
   batch(saddle)
   batch(body)
+  // Nested Y way covers bridge the moving saddle to the front and rear pans.
+  const leaves = Array.from({ length: 10 }, (_, index) => {
+    const sign = index < 5 ? -1 : 1,
+      i = index % 5
+    const node = group(parent, 0, SMM.tableHeight - 201 - 6 * i, 0)
+    box(node, m.steel, 508 - 6 * i, 4, 92, 0, 0, 0, 1)
+    box(node, m.satin, 508 - 6 * i, 6, 4, 0, -1, sign * 44, 0.6)
+    box(node, m.rubber, 506 - 6 * i, 2, 4, 0, -5, sign * 44)
+    return { node, sign, i }
+  })
   const vise = clampVise(slide)
+  const extra = group(slide, VISE.secondX)
+  let second: ReturnType<typeof clampVise> | undefined
   const updateSetter = toolSetter(slide)
   const part = group(slide)
   const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
@@ -391,14 +452,21 @@ export function table(parent: T.Group, stock: Stock) {
     update(s: Controller) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
       slide.position.x = TABLE_CENTER.x - s.machine.x
+      for (const { node, sign, i } of leaves) {
+        const start = cross.position.z + sign * 193
+        node.position.z = start + ((sign * 358 - start) * (i + 0.5)) / 5
+      }
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
+      extra.visible = s.stock.secondVise
+      if (extra.visible) (second ??= clampVise(extra, true))(s)
       updateSetter(s)
       if (s.stock !== sync.stock) {
         sync.dispose()
         sync = stockMesh(part, s.stock)
       }
       sync.update()
+      sync.showSection(s.section)
     },
   }
 }
@@ -436,11 +504,12 @@ export function interior(parent: T.Group) {
     box(base, m.satin, 600, 5, 18, 0, y + 31, -380 + i * 0.7, 1)
   }
   decal(base, specLabel(), 79, 132, 668, 1315, -407)
-  box(base, m.wall, 112, 150, 106, 689, 1540, -337, 6)
+  box(base, m.wall, 112, 150, 106, 689, 1605, -337, 6)
+  const lens = new T.MeshBasicMaterial({ color: 0xfcffff })
   for (const sign of [-1, 1]) {
     const y = sign > 0 ? 1504 : 1335
     box(base, m.gunmetal, 345, 44, 49, sign * 572, y, -403, 6)
-    box(base, new T.MeshBasicMaterial({ color: 0xfcffff }), 324, 35, 23, sign * 572, y - 4, -376, 7)
+    box(base, lens, 324, 35, 23, sign * 572, y - 4, -376, 7)
   }
   batch(base)
   const auger = group(parent, -135, 452, 455)
@@ -452,5 +521,5 @@ export function interior(parent: T.Group) {
     ),
   )
   mesh(auger, m.steel, new T.TubeGeometry(helix, 520, 8, 7))
-  return auger
+  return { auger, lens }
 }

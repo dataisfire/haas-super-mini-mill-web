@@ -207,7 +207,8 @@ export class Controller {
     return this.segment?.kind === 'feed'
       ? Math.min(SMM.maxFeed, (this.modal.feed * this.feedOverride) / 100)
       : this.segment?.kind === 'rapid'
-        ? (SMM.rapid * (this.segment.rapidFactor ?? 1) * this.rapidOverride) / 100
+        ? ((SMM.rapid * (this.segment.rapidFactor ?? 1) * this.rapidOverride) / 100) *
+          (this.smoothRapid ? 4 * this.fraction * (1 - this.fraction) : 1)
         : 0
   }
   get work() {
@@ -327,6 +328,8 @@ export class Controller {
       return 'Stop the spindle, coolant and chip auger.'
     const error = blankError(blank)
     if (error) return error
+    if (this.stock.softJaws && this.physical.z + this.stock.top <= 125)
+      return 'Raise the tool above the soft jaws.'
     const collision = setupCollision(this.machine, this.modal.tool, this.stock.blank, blank)
     if (!collision) return ''
     const close = this.viseOpen ? 'Close the vise first. ' : ''
@@ -348,7 +351,11 @@ export class Controller {
     const reason = this.setupBlock(blank)
     if (reason) return this.inform(reason)
     if (!this.viseOpen) return this.inform('Open the vise first.')
+    if (this.reference?.kind === 'part') this.reference = undefined
+    const previous = this.stock
     this.stock = new Stock(blank, this.stock.generation + 1)
+    this.stock.softJaws = previous.softJaws
+    this.stock.secondVise = previous.secondVise
     this.viseOpen = false
     this.clearRun()
     this.elapsed = 0
@@ -370,6 +377,9 @@ export class Controller {
     this.activePocket = 1
     this.machine = { ...DEFAULT_POS }
     this.operatorZero = { ...DEFAULT_POS }
+    this.frames = []
+    this.lastCrash = undefined
+    this.reference = undefined
     this.offsets = initialOffsets()
     this.stock = new Stock(DEFAULT_BLANK, this.stock.generation + 1)
     this.viseOpen = false
@@ -441,12 +451,14 @@ export class Controller {
   private begin(plan: Plan, kind: Controller['runKind']) {
     this.clearRun()
     this.runKind = kind
+    this.frames = []
     this.plan = plan
     this.jogDir = 0
     this.jogLock = false
     this.status = 'run'
     this.elapsed = 0
     this.graphicsPos = { ...this.machine }
+    this.logMove('start')
     this.coolantOverride = null
     this.changed()
     return true
@@ -591,23 +603,49 @@ export class Controller {
     else if (this.handle === 'axis' && this.mode === 'JOG') this.jog(steps * this.jogStep * this.unitScale)
     this.changed()
   }
+  private frames: import('./review').TracePoint[] = []
+  lastCrash?: { frames: import('./review').TracePoint[]; reason: string }
+  private logMove(kind: string) {
+    if (this.frames.length >= 2400) this.frames.splice(0, 400)
+    this.frames.push({
+      ...this.physical,
+      tool: this.modal.tool,
+      line: this.line + 1,
+      time: this.elapsed,
+      kind,
+    })
+  }
   private travel(to: Point, feed: boolean) {
+    this.stock.feedPerTooth =
+      feed && this.rpm && this.modal.tool ? this.feed / this.rpm / TOOLS[this.modal.tool - 1].flutes : 0
     const result = this.stock.sweep(
       this.physical,
       tip(to, this.modal.tool, this.stock.origin),
       this.modal.tool,
-      feed && !!this.rpm,
-      this.probing && feed,
+      feed && !!this.rpm && !this.probing,
+      this.probing && feed && !this.workProbing && this.probeMode !== 'diameter',
     )
     if (result) {
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
+      this.logMove('contact')
+      this.lastCrash = { frames: this.frames.slice(), reason: result.reason }
       return this.fault(
         result.reason + (feed ? ' · Check tool and spindle' : ' · Check rapid move'),
         this.block?.line ?? null,
       )
     }
     this.machine = { ...to }
-    if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
+    this.logMove(feed ? 'feed' : 'rapid')
+    if (
+      this.probing &&
+      feed &&
+      this.probeMode === 'diameter' &&
+      Math.abs(to.y - TABLE_CENTER.y - PROBE.y - PROBE.radius - TOOLS[this.modal.tool - 1].diameter / 2) <
+        1e-6
+    )
+      this.triggerZ = to.y
+    else if (this.workProbing && feed && Math.abs(to.z - this.surfaceZ) < 1e-6) this.triggerZ = to.z
+    else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
       this.triggerZ = to.z + this.stylusTravel
     return true
   }
@@ -630,6 +668,20 @@ export class Controller {
     }
     this.blockStarted = true
   }
+  reference?: import('./reference').Reference
+  ghost = false
+  section = false
+  smoothRapid = false
+  probeMode: 'length' | 'diameter' | 'surface' | 'check' | 'calibrate' = 'length'
+  probeDatum: number = PROBE.height
+  tolerance = 0.1
+  private surfaceZ = 0
+  get workProbing() {
+    return this.probing && this.probeMode === 'surface'
+  }
+  get triggered() {
+    return this.stylusTravel > 1e-8 || (this.probing && this.segment?.kind === 'dwell')
+  }
   get probing() {
     return this.active && this.runKind === 'probe'
   }
@@ -645,7 +697,7 @@ export class Controller {
   }
   private triggerZ: number | undefined
   probeResult = ''
-  measureTool() {
+  measureTool(mode: Controller['probeMode'] = 'length', sx = 0, sy = 0) {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool) return false
     const tool = TOOLS[this.modal.tool - 1]
     const scale = this.unitScale
@@ -653,16 +705,65 @@ export class Controller {
     const x = TABLE_CENTER.x + PROBE.x,
       y = TABLE_CENTER.y + PROBE.y
     const contact = -SMM.maxNose + PROBE.height + tool.length
-    const source = [
-      'G90 G80 G00 G53 Z0.',
-      'G53 X' + value(x) + ' Y' + value(y),
-      'G53 Z' + value(contact + 10),
-      'G53 G01 Z' + value(contact - PROBE.deflection) + ' F' + value(60),
-      'G04 P0.25',
-      'G53 G00 Z0.',
-    ].join('\n')
+    const sample = this.stock.sample(sx, sy)
+    if (
+      mode === 'surface' &&
+      (!sample ||
+        Math.abs(sx) > this.stock.halfX - 6 ||
+        Math.abs(sy) > this.stock.halfY - 6 ||
+        sample.z < -10)
+    )
+      return this.inform('Select a flat surface at least 6 mm inside the blank and within 10 mm of the top.')
+    if (mode === 'surface' && sample) {
+      for (let i = -12; i <= 12; i++)
+        for (let j = -12; j <= 12; j++) {
+          if (i * i + j * j > 144) continue
+          const p = this.stock.sample(sample.x + i * 0.25, sample.y + j * 0.25)
+          if (!p || Math.abs(p.z - sample.z) > 0.001)
+            return this.inform('Select a flat area under the 6 mm stylus.')
+        }
+    }
+    if (mode === 'diameter' && tool.kind !== 'End Mill')
+      return this.inform('Diameter measurement requires a flat end mill.')
+    const radius = tool.diameter / 2 + PROBE.radius
+    const gap = y + radius + 5
+    const safe = 'G90 G80 G00 G53 Z0.'
+    this.surfaceZ = this.stock.origin.z + (sample?.z ?? 0) + tool.length
+    const source = (
+      mode === 'surface' && sample
+        ? [
+            safe,
+            'G53 X' + value(this.stock.origin.x + sample.x) + ' Y' + value(this.stock.origin.y + sample.y),
+            'G53 Z' + value(this.surfaceZ + 12),
+            'G53 G01 Z' + value(this.surfaceZ) + ' F' + value(60),
+            'G04 P0.35',
+            'G53 G00 Z0.',
+          ]
+        : mode === 'diameter'
+          ? [
+              safe,
+              'G53 X' + value(x) + ' Y' + value(gap),
+              'G53 Z' + value(contact + 10),
+              'S500 M04',
+              'G53 G01 Z' + value(contact - 3) + ' F' + value(120),
+              'G53 G01 Y' + value(y + radius + 1e-7) + ' F' + value(60),
+              'G04 P0.35',
+              'G53 G01 Y' + value(gap) + ' F' + value(120),
+              'M05',
+              'G53 G00 Z0.',
+            ]
+          : [
+              safe,
+              'G53 X' + value(x) + ' Y' + value(y),
+              'G53 Z' + value(contact + 10),
+              'G53 G01 Z' + value(contact - PROBE.deflection) + ' F' + value(60),
+              'G04 P0.25',
+              'G53 G00 Z0.',
+            ]
+    ).join('\n')
     try {
-      const plan = planProgram(source, this)
+      const plan = planProgram(source, { ...this, modal: { ...this.modal, coolant: false, spindle: 0 } })
+      this.probeMode = mode
       this.stopOutputs()
       this.triggerZ = undefined
       this.probeResult = ''
@@ -681,12 +782,30 @@ export class Controller {
     if (stop === 'end' || this.blockIndex + 1 === this.plan!.blocks.length) {
       if (this.runKind === 'probe') {
         if (this.triggerZ === undefined) return this.fault('OTS did not trigger')
-        const length = Number((this.triggerZ - TABLE_CENTER.z - PROBE.height).toFixed(6))
         const offset = this.offsets.tools[this.modal.tool - 1]
-        offset.length = length
-        offset.wear = 0
-        this.probeResult =
-          'T' + this.modal.tool + ' measured · Length ' + this.readout(length) + ' ' + this.unit
+        const t = 'T' + this.modal.tool + ' · '
+        const length = Number((this.triggerZ - TABLE_CENTER.z - this.probeDatum).toFixed(6))
+        if (this.probeMode === 'surface') {
+          const z = Number((this.triggerZ - TOOLS[this.modal.tool - 1].length).toFixed(6))
+          this.offsets.work[0].z = Math.abs(z - this.stock.origin.z) < 1e-8 ? this.stock.origin.z : z
+          this.probeResult = 'G54 Z · ' + this.readout(z) + ' ' + this.unit
+        } else if (this.probeMode === 'diameter') {
+          offset.diameter = Number((2 * (this.triggerZ - TABLE_CENTER.y - PROBE.y - PROBE.radius)).toFixed(6))
+          offset.diaWear = 0
+          this.probeResult = t + 'Diameter ' + this.readout(offset.diameter) + ' ' + this.unit
+        } else if (this.probeMode === 'calibrate') {
+          this.probeDatum = this.triggerZ - TABLE_CENTER.z - TOOLS[this.modal.tool - 1].length
+          this.probeResult = 'OTS reference height · ' + this.readout(this.probeDatum) + ' ' + this.unit
+        } else if (this.probeMode === 'check') {
+          if (Math.abs(length - offset.length - offset.wear) > this.tolerance)
+            return this.fault(t + 'Length outside tolerance')
+          this.probeResult = t + 'Length within tolerance'
+        } else {
+          offset.length = length
+          offset.wear = 0
+          this.probeResult =
+            'T' + this.modal.tool + ' measured · Length ' + this.readout(length) + ' ' + this.unit
+        }
       }
       if (this.runKind === 'home') this.homed = this.returnHomed
       if (this.runKind === 'program' || (this.runKind === 'mdi' && stop === 'end')) {
@@ -718,16 +837,17 @@ export class Controller {
         : segment.kind === 'feed'
           ? Math.min(this.feedOverride / 100, SMM.maxFeed / this.block!.modal.feed)
           : 1
-    const duration = segment.seconds / rate
+    const duration = (segment.seconds / rate) * (this.smoothRapid && segment.kind === 'rapid' ? 1.5 : 1)
     const used = Math.min(dt, (1 - this.fraction) * duration)
-    this.nominalElapsed += used * rate
+    this.nominalElapsed += (used * rate) / (this.smoothRapid && segment.kind === 'rapid' ? 1.5 : 1)
     this.elapsed += used
     this.fraction = Math.min(1, this.fraction + used / duration)
     const done = this.fraction >= 1 - 1e-9
     if (segment.kind === 'feed' || segment.kind === 'rapid') {
       const pos = { ...segment.to }
-      if (!done)
-        for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * this.fraction
+      const u = this.fraction
+      const progress = this.smoothRapid && segment.kind === 'rapid' ? u * u * (3 - 2 * u) : u
+      if (!done) for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * progress
       if (this.isGraphics) this.graphicsPos = pos
       else if (!this.travel(pos, segment.kind === 'feed')) return 0
     }

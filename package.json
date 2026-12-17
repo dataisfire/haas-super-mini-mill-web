@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
+    "test:workshop": "node tests/workshop.mjs",
     "test:browser": "node tests/browser.mjs",
     "notices": "node scripts/notices.mjs",
     "standalone": "tsc --noEmit && node scripts/standalone.mjs",

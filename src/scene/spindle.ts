@@ -6,9 +6,13 @@ import { TOOLS, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
 function holder(g: T.Group) {
-  cylinder(g, m.steel, 13, 67, 0, 33.5, 0, 23, 32)
-  cylinder(g, m.gunmetal, 9, 18, 0, 76, 0)
-  cylinder(g, m.steel, 11, 7, 0, 84, 0)
+  const gauge = 44.45 / 2,
+    small = gauge - (67 * 7) / 48
+  cylinder(g, m.steel, small, 67, 0, 33.5, 0, gauge, 64)
+  cylinder(g, m.gunmetal, 10, 4, 0, 69, 0, 10, 32)
+  cylinder(g, m.steel, 6.5, 10, 0, 76, 0, 6.5, 32)
+  cylinder(g, m.chrome, 8.5, 2, 0, 82, 0, 6.5, 32)
+  cylinder(g, m.steel, 8.5, 4, 0, 85, 0, 8.5, 32)
   cylinder(g, m.steel, HOLDER.flange.radius, 10, 0, -5, 0, HOLDER.flange.radius, 48)
   cylinder(g, m.gunmetal, 26, 5, 0, -12.5, 0, 26, 48)
   cylinder(
@@ -289,7 +293,7 @@ function coolant(parent: T.Group) {
     if (!g.visible) return
     clock += dt
     const length = TOOLS[s.modal.tool - 1]?.length ?? 100
-    const height = Math.min(length - 48, length - 48 + s.physical.z)
+    const height = Math.max(2, Math.min(length - 48, length - 48 + s.physical.z))
     for (const jet of jets) jet.scale.y = height / 57
     for (let i = 0; i < pos.count; i++) {
       const sign = i % 2 ? 1 : -1
@@ -329,6 +333,22 @@ export function spindle(parent: T.Group) {
   holder(shaft)
   holder(incoming)
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
+  const drawbar = group(moving)
+  cylinder(drawbar, m.steel, 9, 280, 0, 237, 0)
+  cylinder(drawbar, m.gunmetal, 14, 10, 0, 92, 0)
+  const fingers = Array.from({ length: 6 }, (_, i) => {
+    const finger = group(drawbar)
+    finger.rotation.y = (i * Math.PI) / 3
+    return box(finger, m.chrome, 6, 15, 3, 0, 83, 10, 0.4)
+  })
+  const sensor = group(moving)
+  const light = metal(0x162326)
+  cylinder(sensor, m.satin, 18, 27, 0, -33.5, 0, 18, 48)
+  cylinder(sensor, light, 18, 9, 0, -51.5, 0, 18, 48)
+  cylinder(sensor, m.steel, 18, 9, 0, -60.5, 0, 9, 48)
+  const stem = group(sensor)
+  cylinder(stem, m.satin, 1.5, 1, 0, -0.5, 0)
+  const ruby = mesh(sensor, metal(0xbe1744, 0.3, 0.15), new T.SphereGeometry(3, 28, 16))
   const chain = energyChain(parent)
   const changer = sideMountChanger(parent)
   const updateWater = coolant(moving)
@@ -340,12 +360,24 @@ export function spindle(parent: T.Group) {
     },
     update(s: Controller, dt: number) {
       const pose = changer.update(s, dt)
+      const release =
+        T.MathUtils.smoothstep(s.toolChange, 0.35, 0.39) - T.MathUtils.smoothstep(s.toolChange, 0.75, 0.79)
+      drawbar.position.y = -release * 3
+      for (const finger of fingers) finger.position.z = 10 + release * 3
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       chain(s.machine.z, moving.visible && housing.visible)
       if (s.toolChange > 0) shaft.rotation.y = 0
       else shaft.rotation.y -= s.modal.spindle * dt * Math.min(38, (s.rpm * Math.PI) / 30)
       const target = s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
+      sensor.visible = s.workProbing
+      if (sensor.visible) {
+        const length = TOOLS[active - 1].length
+        stem.position.y = -65
+        stem.scale.y = length - 68
+        ruby.position.y = 3 - length
+        light.emissive.setHex(s.triggered ? 0xef1720 : 0x008843)
+      }
       shaft.visible = !!active
       incoming.visible = pose.carrying && !!target
       if (pose.carrying) {
@@ -354,7 +386,7 @@ export function spindle(parent: T.Group) {
       } else shaft.position.set(0, 0, 0)
       bits.forEach((bit, i) => {
         const carried = pose.carrying && target === i + 1
-        bit.visible = active === i + 1 || carried
+        bit.visible = !s.workProbing && (active === i + 1 || carried)
         const parent = carried ? incoming : shaft
         if (bit.parent !== parent) parent.add(bit)
       })

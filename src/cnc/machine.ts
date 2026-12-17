@@ -96,6 +96,7 @@ export const VISE = {
   cadMountX: -145,
   mountCenters: [-97.5, 97.5] as const,
   mountBoreRadius: 9,
+  secondX: -260,
   washerSeat: 24,
   washerRadius: 12,
   washerHole: 6.5,
@@ -171,7 +172,7 @@ export function initialOffsets(): Offsets {
   }
 }
 export interface Cycle {
-  code: 81 | 82 | 83
+  code: 73 | 81 | 82 | 83
   initial: number
   r: number
   z: number

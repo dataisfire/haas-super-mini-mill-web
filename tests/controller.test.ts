@@ -91,7 +91,7 @@ test('Unsupported instructions or impossible moves abort before machine changes'
     'G81 Z-2 F100',
     'G01 X1',
     'G00X5.2.6',
-    'G00Z[3]',
+    'G00Z[3+]',
     'T0 M06',
   ]) {
     const sim = new Controller()

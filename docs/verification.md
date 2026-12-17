@@ -4,7 +4,7 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 74 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 84 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -36,7 +36,7 @@ The vise uses two M12 socket-head bolts through the original CAD bores, 195 mm a
 
 This is a three-axis educational simulator. The following remain outside the implemented scope.
 
-- WIPS calibration, tool diameter probing, work probing and proprietary probe macros.
+- OEM WIPS calibration and proprietary probing macros. The Workshop has separate training cycles.
 - Rotary-axis controls, auxiliary coolant/TSC and programmable coolant nozzle keys. These give an unavailable message.
 - Physical tool changer recovery procedures. RECOVER opens the diagnostic display.
 - Cutting forces, deflection, servo acceleration, spindle power/torque response, tool wear and full machine/enclosure collision detection.

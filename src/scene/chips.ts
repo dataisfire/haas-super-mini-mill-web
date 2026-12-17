@@ -6,7 +6,7 @@ import { metal } from './parts'
 
 // Visual chips only. Geometry removal and volume measurements live in Stock.
 export function chips(parent: T.Group) {
-  const capacity = 120
+  const capacity = 360
   const strip = new T.TorusGeometry(0.84, 0.22, 4, 8, Math.PI * 1.44)
   const batch = new T.InstancedMesh(strip, metal(0xe1ebf5, 0.85, 0.26), capacity)
   batch.frustumCulled = false
@@ -58,9 +58,15 @@ export function chips(parent: T.Group) {
     }
     let count = 0
     for (const chip of particles) {
-      if (chip.age > 2) continue
+      if (chip.age > 12) continue
       if (s.powered && !s.emergency) {
         chip.age = chip.age <= 0 ? -chip.age + 0.002 : chip.age + dt
+        if (chip.age > 0.13 && (s.modal.coolant || s.auger)) {
+          chip.x += dt * (s.auger ? 150 : 20)
+          chip.z += dt * 50
+          chip.y = Math.min(chip.y, s.stock.top + (s.stock.sample(chip.x, -chip.z)?.z ?? -s.stock.top))
+          if (Math.abs(chip.x) > 400 || chip.z > 150) chip.age = Infinity
+        }
         const time = Math.min(chip.age, 0.125)
         const x = chip.x0 + chip.dx * time,
           z = chip.z0 + chip.dz * time
@@ -75,7 +81,7 @@ export function chips(parent: T.Group) {
       }
       obj.position.set(chip.x, chip.y + 0.4, chip.z)
       obj.rotation.set(Math.PI / 2 + 0.4 * Math.sin(chip.spin), chip.spin * 0.2, chip.spin)
-      obj.scale.setScalar(chip.size * clamp((2 - chip.age) * 2, 0, 1))
+      obj.scale.setScalar(chip.size * clamp((12 - chip.age) * 2, 0, 1))
       obj.updateMatrix()
       batch.setMatrixAt(count++, obj.matrix)
     }

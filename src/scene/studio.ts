@@ -59,11 +59,11 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   const rim = new T.DirectionalLight(0xe7f0ff, 1.15)
   rim.position.set(1, 3, -4)
   scene.add(fill, rim, new T.HemisphereLight(0xffffff, 0xbbcbdf, 0.42))
-  const lamp = new T.PointLight(0xf3faff, 230000, 1210, 2)
-  lamp.position.set(-218, 1426, 311)
+  const lamp = new T.PointLight(0xf3faff, 295000, 1550, 2)
+  lamp.position.set(-572, 1331, -354)
   scene.add(lamp)
-  const otherLamp = new T.PointLight(0xffffff, 104000, 941, 2)
-  otherLamp.position.set(386, 1460, -103)
+  const otherLamp = new T.PointLight(0xffffff, 320000, 1550, 2)
+  otherLamp.position.set(572, 1500, -354)
   scene.add(otherLamp)
   const ground = new T.Mesh(
     new T.PlaneGeometry(14000, 14000),
