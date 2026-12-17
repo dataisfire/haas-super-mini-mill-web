@@ -1,3 +1,4 @@
+import { subtractBand, intervals } from './volume'
 import { WORK_SENSOR } from './probing'
 import { viseLimit } from './viseBounds'
 import {
@@ -32,6 +33,16 @@ export function blankError(blank: Blank) {
     if (!Number.isFinite(n) || n < min || n > max || !Number.isInteger(n * 10))
       return axis + ' must be ' + min + '–' + max + ' mm, with up to one decimal place.'
   }
+  const { shift = 0, parallel = 39, liner = 0 } = blank
+  if (
+    !Number.isFinite(shift + parallel + liner) ||
+    Math.abs(shift) > Math.min(40, blank.width / 2 - 5) ||
+    parallel < 30 ||
+    parallel > 41 ||
+    liner < 0 ||
+    liner > 10
+  )
+    return 'Check stock offset, parallel height and jaw thickness.'
   if (!Object.hasOwn(MATERIALS, blank.material)) return 'Select a material.'
   return ''
 }
@@ -40,7 +51,17 @@ export function blankError(blank: Blank) {
 // length comes from the 3D tool, independently of any programmed H value.
 const noseOnly = [HOLDER.nose]
 const assembly = [HOLDER.collet, HOLDER.nut, HOLDER.taper, HOLDER.flange, HOLDER.nose]
-const sections = (tool: Tool | undefined) => (tool ? assembly : noseOnly)
+const sections = (tool: Tool | undefined) =>
+  !tool
+    ? noseOnly
+    : !tool.holder || tool.holder === 'ER32'
+      ? assembly
+      : [
+          { radius: 15, projection: tool.holder === 'ER25L' ? 101.6 : 63.5 },
+          { radius: 21, projection: tool.holder === 'ER25L' ? 98.15 : 60.05 },
+          HOLDER.flange,
+          HOLDER.nose,
+        ]
 
 const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
@@ -63,16 +84,16 @@ export function setupCollision(machine: Point, tool: number, current: Blank, nex
   const far = Math.max(current.depth, next.depth) / 2 + VISE.jawDepth + VISE.gap
   function test(z: number, r: number, name: string, x = p.x, y = p.y) {
     const overlaps = (b: Blank) =>
-      z <= b.height - current.height + EPS &&
+      z <= stockOrigin(b).z - stockOrigin(current).z + EPS &&
       Math.hypot(
-        Math.max(0, Math.abs(x) - b.width / 2),
+        Math.max(0, Math.abs(x + stockOrigin(current).x - stockOrigin(b).x) - b.width / 2),
         Math.max(0, Math.abs(y - (stockOrigin(b).y - stockOrigin(current).y)) - b.depth / 2),
       ) <= r
     if (overlaps(current)) return name + ' overlaps the current stock. '
     if (overlaps(next)) return name + ' overlaps the new stock. '
     if (
-      z <= VISE.grip - current.height + EPS &&
-      Math.abs(x) <= VISE.jawWidth / 2 + r &&
+      z <= VISE.jawTop - stockOrigin(current).z + TABLE_CENTER.z + EPS &&
+      Math.abs(x + (current.shift ?? 0)) <= VISE.jawWidth / 2 + r &&
       Math.abs(y) >= near - r &&
       Math.abs(y) <= far + r
     )
@@ -100,9 +121,12 @@ const EPS = 1e-8
 
 // Bound the table and accessories separately from the moving vise solids.
 function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
+  const dx = stock.blank.shift ?? 0,
+    liner = stock.blank.liner ?? 0
   const shift = stock.origin.y - TABLE_CENTER.y
 
   function box(x: number, y0: number, y1: number, z: number, centerX = 0) {
+    centerX -= dx
     const lo = point(centerX - x - r, y0 - r, -Infinity),
       hi = point(centerX + x + r, y1 + r, z - EPS)
     let enter = 0,
@@ -123,10 +147,17 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
   }
   return Math.min(
     box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
-    box(70, -stock.halfY, stock.halfY, -stock.blank.height),
+    ...[-1, 1].flatMap((sign) => {
+      const y = sign * (stock.halfY - 8),
+        jaw = sign * (stock.halfY + liner / 2)
+      return [
+        box(70, y - 5, y + 5, -stock.blank.height),
+        ...(liner ? [box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top)] : []),
+      ]
+    }),
     Math.min(a.z, b.z) + stock.top > VISE.jawTop
       ? 1
-      : viseLimit(a, b, r, stock.blank.depth, shift, stock.top, box),
+      : viseLimit(a, b, r, stock.blank.depth + 2 * liner, shift, stock.top, dx, box),
     box(29.5, -stock.halfY, stock.halfY, 72.3 - stock.top),
     ...VISE.mountCenters.map((x) => box(12, -12 - shift, 12 - shift, 38.25 - stock.top, x)),
     // OTS foot, body, optical cap, battery housing and stylus arm.
@@ -151,6 +182,11 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
 }
 
 export class Stock {
+  through = false
+  layers = new Map<number, number[]>()
+  get height() {
+    return this.blank.height
+  }
   readonly blank: Blank
   readonly origin: Point
   readonly top: number
@@ -177,7 +213,7 @@ export class Stock {
     if (error) throw new RangeError(error)
     this.blank = { ...blank }
     this.origin = stockOrigin(blank)
-    this.top = VISE.bed + blank.height
+    this.top = this.origin.z - TABLE_CENTER.z
     this.halfX = blank.width / 2
     this.halfY = blank.depth / 2
     this.cols = 2 * Math.ceil(this.halfX / PITCH) + 1
@@ -208,7 +244,12 @@ export class Stock {
     this.cutting = false
     const low = Math.min(from.z, to.z)
     if (low >= (tool ? 0 : 55)) return
-    if ((to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS && to.z > from.z) return
+    if (
+      (to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS &&
+      to.z > from.z &&
+      TOOLS[tool - 1]?.kind !== 'Slot Mill'
+    )
+      return
     const cutter: Tool | undefined = sensor
       ? { kind: 'Ball Mill', flutes: 0, length: WORK_SENSOR.length, diameter: WORK_SENSOR.diameter }
       : TOOLS[tool - 1]
@@ -251,6 +292,14 @@ export class Stock {
         reason =
           (projection ? 'Holder' : 'Spindle nose') +
           (stock < fixture ? ' contacts stock' : ' contacts vise or table')
+      }
+    }
+    if (cutter?.kind === 'Slot Mill') {
+      const neck = (p: Point) => point(p.x, p.y, p.z + 4)
+      const hit = this.sweepShape(neck(from), neck(to), cutter.diameter * 0.2, limit)
+      if (hit < limit) {
+        limit = hit
+        reason = 'Slot mill neck contacts stock'
       }
     }
     if (cutter) {
@@ -321,6 +370,15 @@ export class Stock {
         const i = row * cols + col
         const previous = this.heights[i]
         if (previous - depth < 1e-6) continue
+        const slot = cutter?.kind === 'Slot Mill'
+        const ceiling = slot ? from.z + dz * (dz > 0 ? high : low) + 4 : Infinity
+        if (
+          slot &&
+          !intervals(this, i).some(
+            (v, j, arr) => j % 2 === 0 && v < ceiling - 1e-6 && arr[j + 1] > depth + 1e-6,
+          )
+        )
+          continue
         if (!cuttingAllowed || !cutter) {
           if (previous - depth > 0.001) {
             // Stop at or before contact, including a downward rapid at fixed XY.
@@ -336,13 +394,17 @@ export class Stock {
             Math.max(0.75, this.feedPerTooth * 16)
           this.marks[i] = Math.round(100 * Math.cos(phase))
         }
-        this.heights[i] = depth
+        const layered = slot || this.layers.has(i)
+        const removed = layered ? subtractBand(this, i, depth, ceiling) : previous - depth
+        if (!layered) this.heights[i] = depth
+        if (this.heights[i] <= -this.height + 1e-5) this.through = true
+        if (removed < 1e-8) continue
         const area =
           pitchX *
           pitchY *
           (col === 0 || col === cols - 1 ? 0.5 : 1) *
           (row === 0 || row === rows - 1 ? 0.5 : 1)
-        this.removed += (previous - this.heights[i]) * area
+        this.removed += removed * area
         this.cutting = true
       }
     }

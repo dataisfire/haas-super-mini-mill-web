@@ -1,0 +1,89 @@
+{
+  "before": "12ff150",
+  "after": "PART VERIFICATION",
+  "rows": [
+    [
+      "Header",
+      880,
+      27,
+      "Workshop controls",
+      "Open Workshop to inspect a cut, review motion, configure the setup or save a job.",
+      53,
+      21
+    ],
+    [
+      "Crash",
+      640,
+      437,
+      "Contact highlight",
+      "The same rapid into stock now marks the stopped tool in red.",
+      36,
+      75
+    ],
+    [
+      "Crash",
+      798,
+      684,
+      "Collision replay",
+      "The alarm now links directly to the recorded move and its contact position.",
+      65,
+      24
+    ]
+  ],
+  "details": [
+    [
+      "Review",
+      891,
+      333,
+      82,
+      30,
+      "Inspect the part",
+      "Read depth and remaining material at the cursor."
+    ],
+    [
+      "Deviation",
+      521,
+      414,
+      63,
+      61,
+      "Compare a STEP target",
+      "Gold marks excess material and red marks missing material."
+    ],
+    [
+      "Replay",
+      365,
+      196,
+      58,
+      20,
+      "Scrub recorded cuts",
+      "Drag the timeline to reconstruct the stock at that instant."
+    ],
+    [
+      "Alarm",
+      521,
+      615,
+      37,
+      30,
+      "Locate contact",
+      "The red tool stops where it meets the stock in section."
+    ],
+    [
+      "Tooling",
+      644,
+      386,
+      137,
+      31,
+      "Configure the assembly",
+      "Pick a holder and edit the cutter and stickout."
+    ],
+    [
+      "VPS",
+      365,
+      246,
+      134,
+      33,
+      "Generate a program",
+      "Choose a practice template and preview the G-code."
+    ]
+  ]
+}

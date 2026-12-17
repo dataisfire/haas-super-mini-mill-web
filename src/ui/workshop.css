@@ -1,0 +1,149 @@
+.modal.modal-workshop {
+  width: min(850px, 96vw);
+}
+.workshop {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  line-height: 1.45;
+}
+.workshop p {
+  margin: 0;
+}
+.workshop nav,
+.review-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.workshop nav {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d9e2ed;
+}
+.workshop button,
+.workshop .upload {
+  background: #eaf0f7;
+  color: #183958;
+  border-radius: 7px;
+  padding: 9px 12px;
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
+}
+.workshop button[aria-pressed='true'],
+.workshop .upload,
+.workshop button:hover {
+  background: #095da5;
+  color: white;
+}
+.workshop button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.workshop .upload {
+  position: relative;
+  overflow: hidden;
+}
+.workshop .upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 218px;
+  gap: 18px;
+}
+.review-map {
+  border-radius: 10px;
+  background: #0e1725;
+  color: #afc9df;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  font: 12px monospace;
+}
+.review-map canvas {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.review-map canvas:first-child {
+  cursor: crosshair;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: 38vh;
+  justify-self: center;
+}
+.review-map canvas:last-child {
+  height: 100px;
+}
+.review-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.review-track input {
+  flex: 1;
+  min-width: 70px;
+}
+.review-track span,
+.review-info small {
+  font-size: 13px;
+  color: #526883;
+}
+.workshop .review-fault,
+.workshop [role='alert'] {
+  color: #ad1935;
+}
+.job-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.job-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.job-fields input,
+.job-fields select {
+  font: inherit;
+  background: white;
+  color: #112c47;
+  border: 1px solid #b5c7d8;
+  padding: 9px;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.workshop pre {
+  overflow: auto;
+  max-height: 24vh;
+  background: #122338;
+  color: #e3f2ff;
+  border-radius: 8px;
+  margin: 0;
+  padding: 16px;
+}
+@media (max-width: 640px) {
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workshop nav button {
+    padding: 6px 8px;
+  }
+  .workshop {
+    gap: 10px;
+  }
+  .review-info {
+    gap: 4px;
+  }
+}

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 // Each row holds the view, center X/Y, title, caption and optional X/Y radii.
 const [, , file, dir] = process.argv
 if (!file?.endsWith('.json') || !dir) throw Error('Provide a JSON manifest and paired screenshot folder')
-const { before, after, rows } = JSON.parse(fs.readFileSync(file, 'utf8'))
+const { before, after, rows, details } = JSON.parse(fs.readFileSync(file, 'utf8'))
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 1120, height: 800 } })
@@ -37,13 +37,14 @@ try {
             throw Error('Expected 1280 x 800 screenshots')
           const left = Math.max(-220, Math.min(0, 50 - x / 4))
           img.style.left = left + '%'
-          img.style.top = 50 - y * 0.55 + '%'
+          const top = Math.max(-340, Math.min(0, 50 - y * 0.55))
+          img.style.top = top + '%'
           panel.append(img)
           const circle = document.createElement('div')
           Object.assign(circle.style, {
             position: 'absolute',
             left: left + x / 4 + '%',
-            top: '50%',
+            top: top + y * 0.55 + '%',
             transform: 'translate(-50%,-50%)',
             width: rx / 2 + '%',
             height: ry * 1.1 + '%',
@@ -64,6 +65,38 @@ try {
     )
   }
   await page.screenshot({ path: file.slice(0, -5) + '.png', fullPage: true })
+  if (details) {
+    await page.setViewportSize({ width: 1500, height: 600 })
+    await page.setContent(
+      '<style>body{margin:32px;background:#101820;color:white;font:21px Segoe UI}section{display:grid;grid-template-columns:1fr 1fr;gap:26px}article{position:relative;overflow:hidden}img{display:block;width:150%;margin:-6% -25%;clip-path:inset(7% 17%)}i{position:absolute;transform:translate(-50%,-50%);border:4px solid #22e8cf;box-shadow:0 0 0 2px #153442,inset 0 0 0 2px #153442;border-radius:50%}h3{margin:12px 0 4px;color:#5df0dc}</style><h1>Super Mini Mill / Inside Workshop</h1><section></section>',
+    )
+    for (const [view, x, y, rx, ry, title, desc] of details) {
+      const url = 'data:image/png;base64,' + fs.readFileSync(dir + '/dev' + view + '.png', 'base64')
+      await page.evaluate(
+        async ({ url, x, y, rx, ry, title, desc }) => {
+          const tile = document.createElement('div'),
+            frame = document.createElement('article'),
+            img = new Image(),
+            ring = document.createElement('i'),
+            heading = document.createElement('h3')
+          img.src = url
+          await img.decode()
+          frame.append(img, ring)
+          heading.textContent = title
+          tile.append(frame, heading, desc)
+          document.querySelector('section').append(tile)
+          Object.assign(ring.style, {
+            left: img.offsetLeft + (x * img.width) / 1280 + 'px',
+            top: img.offsetTop + (y * img.height) / 800 + 'px',
+            width: (rx * img.width) / 640 + 'px',
+            height: (ry * img.height) / 400 + 'px',
+          })
+        },
+        { url, x, y, rx, ry, title, desc },
+      )
+    }
+    await page.screenshot({ path: file.slice(0, -5) + '-details.png', fullPage: true })
+  }
 } finally {
   await browser.close()
 }

@@ -1,7 +1,14 @@
 import { Stock } from './stock'
 export type StepMesh = { attributes: { position: { array: number[] } }; index: { array: number[] } }
-export type Profile = { width: number; depth: number; height: number; heights: Float32Array; name: string }
-// Orthographic Z-buffer in the stock sample frame. The bottom datum is the bounding box minimum.
+export type Profile = {
+  width: number
+  depth: number
+  height: number
+  heights: Float32Array
+  layers: Map<number, number[]>
+  name: string
+}
+// Sorted ray crossings in the stock sample frame. The bottom datum is the bounding box minimum.
 export function project(meshes: StepMesh[], name: string): Profile {
   const min = [Infinity, Infinity, Infinity],
     max = min.map(() => -Infinity)
@@ -20,6 +27,8 @@ export function project(meshes: StepMesh[], name: string): Profile {
   const stock = new Stock({ width, depth, height, material: 'aluminum' })
   const { cols, rows, heights } = stock
   heights.fill(-height)
+  const hits = new Map<number, number[]>()
+  const layers = new Map<number, number[]>()
   let budget = 80000000
   for (const m of meshes) {
     const v = m.attributes.position.array,
@@ -51,10 +60,19 @@ export function project(meshes: StepMesh[], name: string): Profile {
           const w = ((j - ay) * (bx - ax) - (i - ax) * (by - ay)) / det
           if (u < -1e-7 || w < -1e-7 || u + w > 1.0000001) continue
           const k = j * cols + i
-          heights[k] = Math.max(heights[k], Math.min(0, z(a) + u * (z(b) - z(a)) + w * (z(c) - z(a))))
+          const h = Math.max(-height, Math.min(0, z(a) + u * (z(b) - z(a)) + w * (z(c) - z(a))))
+          const row = hits.get(k)
+          if (!row) hits.set(k, [h])
+          else if (!row.some((v) => Math.abs(v - h) < 1e-5)) row.push(h)
+          heights[k] = Math.max(heights[k], h)
         }
     }
   }
   if (!heights.some((h) => h > -height)) throw Error('No usable top surface.')
-  return { width, depth, height, heights, name }
+  for (const [i, zs] of hits) {
+    if (zs.length % 2) continue // tangent or open face, preserve the visible top
+    zs.sort((a, b) => a - b)
+    if (zs.length > 2 || zs[0] > -height + 1e-5) layers.set(i, zs)
+  }
+  return { width, depth, height, heights, layers, name }
 }

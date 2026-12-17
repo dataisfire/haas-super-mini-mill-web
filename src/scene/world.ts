@@ -56,6 +56,18 @@ export function createWorld(
   const head = spindle(inside)
   const path = previewLines(work.trace)
   const updateChips = chips(work.part)
+  const warning = new T.Mesh(
+    new T.SphereGeometry(1, 32, 20),
+    new T.MeshBasicMaterial({
+      color: 0xff182f,
+      transparent: true,
+      opacity: 0.42,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  )
+  warning.renderOrder = 15
+  inside.add(warning)
   let drifting = false
   const indicator = ring(
     body,
@@ -87,6 +99,9 @@ export function createWorld(
       s.machine.x,
       s.machine.y,
       s.machine.z,
+      s.configuration,
+      s.cinematic,
+      s.collision,
       s.stock.generation,
       s.stock.revision,
       s.viseOpen,
@@ -141,6 +156,7 @@ export function createWorld(
   controls.addEventListener('change', setDirty)
   controls.addEventListener('start', () => {
     transition = 0
+    s.cinematic = false
     automated = false
   })
   let lastIdle = 0
@@ -194,7 +210,12 @@ export function createWorld(
     fromTarget.copy(controls.target)
     view = next
     automated = true
-    transition = animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.55 : 0
+    transition =
+      animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? s.cinematic
+          ? 1.5
+          : 0.55
+        : 0
     elapsed = 0
     dirty = true
     lastWork.set(s.physical.x, 0, s.physical.y)
@@ -303,7 +324,10 @@ export function createWorld(
       }
     }
     lastWork.set(s.physical.x, 0, s.physical.y)
-    controls.update()
+    controls.autoRotate = s.cinematic && view !== 'top' && !transition && !s.collision
+    controls.autoRotateSpeed = 0.42
+    if (controls.autoRotate) dirty = true
+    controls.update(dt)
     if (s.powered && (s.status === 'hold' || s.alarm || s.emergency) && performance.now() - lastIdle >= 100)
       dirty = true
     if (!dirty && !s.running && !s.jogDir) {
@@ -322,9 +346,25 @@ export function createWorld(
     indicator.visible = view === 'top' && !points && !!s.modal.tool
     indicator.position.y = SMM.tableHeight + s.stock.top + 1
     indicator.scale.setScalar(s.workProbeMounted ? 3 : (TOOLS[s.modal.tool - 1]?.diameter ?? 12) * 0.5)
+    warning.visible = !!s.collision
+    if (warning.visible) {
+      const t = TOOLS[s.modal.tool - 1],
+        gauge = SMM.tableHeight + SMM.maxNose + s.machine.z
+      const holder = s.collision?.includes('Holder'),
+        coolant = s.collision?.includes('Coolant')
+      const length = holder ? 63.5 : coolant ? 48 : (t?.length ?? 0)
+      warning.position.set(0, gauge - length / 2, coolant ? -48 : 0)
+      warning.scale.set(
+        coolant ? 106 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
+        Math.max(12, length * 0.56),
+        coolant ? 65 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
+      )
+    }
+    scene.environmentIntensity = s.cinematic ? 0.94 : 0.71
+    renderer.toneMappingExposure = s.cinematic ? 1.08 : 1.03
     outer.update(s)
-    work.update(s)
-    drifting = updateChips(s, interval)
+    const drying = work.update(s)
+    drifting = updateChips(s, interval) || drying
     head.update(s, dt)
     auger.rotation.x += s.auger * dt * 2.5
     path(s.plan ?? planned, trace)
@@ -332,7 +372,7 @@ export function createWorld(
       const moving = s.running || !!s.jogDir || transition > 0
       const ratio = moving ? Math.min(resolution, Math.max(0.51, 465 / Math.max(width, height))) : resolution
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
-      renderer.shadowMap.enabled = view === 'machine' || view === 'inside'
+      renderer.shadowMap.enabled = s.cinematic || view === 'machine' || view === 'inside'
     }
     renderer.render(scene, camera)
     projectPins()

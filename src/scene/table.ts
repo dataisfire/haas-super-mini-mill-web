@@ -1,3 +1,4 @@
+import { layerGeometry } from './solid'
 import { movingParts } from '../cnc/viseBounds'
 import viseCad from './cad/haas-05-0002.json'
 import * as T from 'three'
@@ -14,15 +15,47 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   const metalTop = metal(finish.top, finish.metalness, finish.roughness)
   // Machine marks modulate the reflected highlights independently of depth.
   const striae = new T.BufferAttribute(new Float32Array(cols * rows), 1)
+  const film = new T.BufferAttribute(new Float32Array(cols * rows), 1)
+  const wet = new Set<number>()
+  let last = 0
+  function coolant(s: Controller) {
+    const now = performance.now(),
+      dt = Math.min(0.25, (now - last) / 1000)
+    last = now
+    if (!wet.size && !s.modal.coolant) return false
+    for (const i of wet) {
+      const amount = film.getX(i) - dt * (stock.heights[i] < -0.1 ? 0.035 : 0.11)
+      film.setX(i, Math.max(0, amount))
+      if (amount <= 0) wet.delete(i)
+    }
+    if (s.modal.coolant) {
+      const p = s.physical
+      const cx = Math.round((p.x + halfX) / pitchX),
+        cy = Math.round((p.y + halfY) / pitchY)
+      for (let y = Math.max(0, cy - 54); y <= Math.min(rows - 1, cy + 54); y++)
+        for (let x = Math.max(0, cx - 75); x <= Math.min(cols - 1, cx + 75); x++) {
+          const i = y * cols + x
+          const reach = 1 - ((x - cx) / 75) ** 2 - ((y - cy) / 54) ** 2
+          if (reach <= 0 || stock.heights[i] <= -stock.height) continue
+          wet.add(i)
+          film.setX(i, Math.min(1, film.getX(i) + dt * reach * 5))
+        }
+    }
+    film.needsUpdate = true
+    return wet.size > 0
+  }
   metalTop.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'attribute float groove; varying float track;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrack=groove;')
+      'attribute float groove; attribute float film; varying float damp; varying float track;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntrack=groove;damp=film;',
+      )
     shader.fragmentShader =
-      'varying float track;\n' +
+      'varying float damp; varying float track;\n' +
       shader.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+track*.18,.12,.85);',
+        '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+track*.18-damp*.27,.085,.85); diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.84,.92),damp);',
       )
   }
   metalTop.vertexColors = true
@@ -55,7 +88,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     function quad(i: number, width: number, depth: number) {
       const x = i + width,
         y = i + depth * cols
-      if (stock.imported && [i, x, y, y + width].every((k) => stock.heights[k] <= -size.height + 1e-5)) return
+      if ([i, x, y, y + width].every((k) => stock.heights[k] <= -size.height + 1e-5)) return
       indices.array[j++] = i
       indices.array[j++] = x
       indices.array[j++] = y + width
@@ -104,10 +137,21 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   blankMaterial.vertexColors = false
   const blank = mesh(parent, blankMaterial, new T.PlaneGeometry(size.width, size.depth), 0, stock.top)
   blank.rotation.x = -Math.PI / 2
+  const volume = mesh(parent, side.clone(), new T.BufferGeometry(), 0, stock.top, 0)
+  volume.material.side = T.DoubleSide
+  volume.visible = false
   let revision = -1
   function update() {
     if (stock.revision === revision) return
     revision = stock.revision
+    volume.visible = stock.layers.size > 0
+    sides.visible = !volume.visible
+    if (volume.visible) {
+      top.visible = blank.visible = false
+      volume.geometry.dispose()
+      volume.geometry = layerGeometry(stock)
+      return
+    }
     top.visible = stock.removed > 0 || !!stock.imported
     blank.visible = !top.visible
     if (!top.visible) {
@@ -123,7 +167,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
           added = true
         }
       }
-    if (added || stock.imported) rebuild()
+    if (added || stock.imported || stock.through) rebuild()
     // Approximate local occlusion from nearby walls. Revisit the border too
     // when a neighboring pass uncovers a portion of the pocket floor.
     const lo = Math.max(0, bottom - 10),
@@ -161,15 +205,16 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   return {
     stock,
     update,
+    coolant,
     dispose() {
-      for (const part of [top, blank, sides]) {
+      for (const part of [top, blank, sides, volume]) {
         part.removeFromParent()
         part.geometry.dispose()
         part.material.dispose()
       }
     },
     get surface() {
-      return top.visible ? top : blank
+      return volume.visible ? volume : top.visible ? top : blank
     },
   }
 }
@@ -234,12 +279,24 @@ function clampVise(parent: T.Group) {
   }
   const parallels = group(parent)
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
+  const liners = [-1, 1].map(() => box(parent, m.satin, 152, 44.5, 1, 0, 95.25, 0))
   batch(hardware)
   return (s: Controller) => {
-    const opening = s.stock.blank.depth + (s.viseOpen ? VISE.gap : 0)
+    const liner = s.stock.blank.liner ?? 0,
+      h = s.stock.blank.parallel ?? 39
+    liners.forEach((item, i) => {
+      item.visible = liner > 0
+      item.scale.z = liner || 1
+      item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth)
+    })
+    parallels.children.forEach((p) => {
+      p.scale.y = h / 39
+      p.position.y = 73 + h / 2
+    })
+    const opening = s.stock.blank.depth + 2 * liner + (s.viseOpen ? VISE.gap : 0)
     moving.position.z = opening - 225
     cover.scale.z = opening / 315
-    parallels.position.z = -(VISE.fixedY - s.stock.halfY)
+    parallels.position.z = -(VISE.fixedY - s.stock.halfY - liner)
     parallels.children[0].position.z = 8 - s.stock.halfY
     parallels.children[1].position.z = s.stock.halfY - 8
   }
@@ -423,6 +480,7 @@ export function table(parent: T.Group, stock: Stock) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
       for (const update of leaves) update()
       slide.position.x = TABLE_CENTER.x - s.machine.x
+      part.position.x = s.stock.blank.shift ?? 0
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
       updateSetter(s)
@@ -431,6 +489,7 @@ export function table(parent: T.Group, stock: Stock) {
         sync = stockMesh(part, s.stock)
       }
       sync.update()
+      return sync.coolant(s)
     },
   }
 }

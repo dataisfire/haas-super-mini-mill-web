@@ -30,3 +30,6 @@ assembly={'nut':pack(nut,holder),'body':pack(body,holder),'stud':stud,'face':fac
 Path('src/scene/cad/ct40.json').write_text(json.dumps(assembly,separators=(',',':')))
 for k,v in assembly.items():
     print(k,sum(len(g['i'])//3 for g in (v if isinstance(v,list) else [v])))
+for code in ('04-0008','04-0009'):
+    parts=[pack(part,holder) for part in read(code)]
+    Path('src/scene/cad/'+code+'.json').write_text(json.dumps(parts,separators=(',',':')))

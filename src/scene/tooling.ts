@@ -1,3 +1,6 @@
+import short from './cad/04-0008.json'
+import long from './cad/04-0009.json'
+import type { Tool } from '../cnc/machine'
 import * as T from 'three'
 import cad from './cad/ct40.json'
 import { m, mesh } from './parts'
@@ -39,13 +42,20 @@ function face(radius: number) {
   }
   return faces.get(radius)!
 }
+const models = { ER32: [nut, body], ER25: short.map(geometry), ER25L: long.map(geometry) }
 export function holder(g: T.Group) {
-  mesh(g, m.steel, body)
-  mesh(g, m.gunmetal, nut)
+  const shell = mesh(g, m.steel, body)
+  const outer = mesh(g, m.gunmetal, nut)
   mesh(g, m.chrome, stud)
   const collet = mesh(g, m.satin, face(6))
-  return (diameter: number) => {
-    collet.geometry = face(diameter / 2)
+  return ({ diameter, holder = 'ER32', kind }: Tool) => {
+    const [n, b] = models[holder]
+    shell.geometry = b
+    outer.geometry = n
+    const scale = holder === 'ER32' ? 1 : 0.82
+    collet.scale.set(scale, 1, scale)
+    collet.position.y = holder === 'ER25L' ? -38.1 : 0
+    collet.geometry = face((kind === 'Slot Mill' ? diameter * 0.4 : diameter) / 2 / scale)
   }
 }
 // Haas supplies rotational clearance solids. Use the measured shank and

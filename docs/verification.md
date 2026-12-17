@@ -4,7 +4,7 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 90 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 99 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement and conversational programs in both units. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -46,7 +46,7 @@ This is a three-axis educational simulator. The following remain outside the imp
 - Arbitrary NC macros, subprograms and G/M codes beyond the supported parser subset.
 - Automated proof of audible sound output or compatibility with every browser/GPU.
 
-Collision tests use conservative fixture and holder envelopes and a 0.25 mm stock height field. The vise rendering uses the manufacturer STEP assembly, while the mounting hardware and OTS remain dimensioned geometry. Passing these checks does not establish that a real CNC program or setup is safe.
+Collision tests use conservative fixture and holder envelopes and a 0.25 mm layered stock grid. The vise rendering uses the manufacturer STEP assembly, while the mounting hardware and OTS remain dimensioned geometry. Passing these checks does not establish that a real CNC program or setup is safe.
 
 ## Reproduce
 

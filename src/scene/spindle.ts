@@ -3,7 +3,7 @@ import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
 import { towerBadge, warnings } from './labels'
 import { sideMountChanger } from './smtc'
-import { TOOLS, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
+import { TOOLS, projection, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
 import { holder, shank } from './tooling'
@@ -13,11 +13,22 @@ function cutter(parent: T.Group, index: number) {
   const tool = TOOLS[index - 1]
   if (!tool) return g
   const r = tool.diameter / 2
-  const start = HOLDER.collet.projection - 1.5
+  const start = projection(tool) - 1.5
   const length = tool.length - start
-  const fluteLength = index === 1 ? 26 : index === 2 ? 43 : Math.min(3.7 * tool.diameter, length * 0.84)
-  if (index <= 2) shank(g, index, tool.length)
-  else cylinder(g, m.steel, r, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, r, 40)
+  const original = !tool.holder && index <= 2
+  const fluteLength =
+    tool.kind === 'Slot Mill'
+      ? 4
+      : original
+        ? index === 1
+          ? 26
+          : 43
+        : Math.min(3.7 * tool.diameter, length * 0.84)
+  if (original) shank(g, index, tool.length)
+  else {
+    const neck = tool.kind === 'Slot Mill' ? r * 0.4 : r
+    cylinder(g, m.steel, neck, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, neck, 40)
+  }
   const body = new T.BufferGeometry()
   const pos: number[] = [],
     indices: number[] = [],
@@ -47,7 +58,7 @@ function cutter(parent: T.Group, index: number) {
       const [phase, f] = profile[k % profile.length]
       const a = ((Math.floor(k / profile.length) + phase) * Math.PI * 2) / tool.flutes + (h * 0.66) / r
       const radius =
-        (index === 1 ? Math.min(r, r - 0.35 + h) : r) *
+        (original && index === 1 ? Math.min(r, r - 0.35 + h) : r) *
         tip *
         (1 - (1 - f) * Math.min(1, (fluteLength - h) / r))
       pos.push(radius * Math.cos(a), y, radius * Math.sin(a))
@@ -66,6 +77,7 @@ function cutter(parent: T.Group, index: number) {
   const mat = metal(tool.kind === 'Drill' ? 0xe5b45a : 0xdde2e5, 0.78, 0.22)
   mat.vertexColors = true
   mesh(g, mat, body)
+  if (tool.kind === 'Slot Mill') cylinder(g, m.steel, r * 0.9, 4, 0, -tool.length + 2)
   if (tool.kind === 'End Mill') cylinder(g, m.gunmetal, r * 0.89, 0.4, 0, -tool.length + 0.2)
   return g
 }
@@ -198,6 +210,7 @@ function nose(parent: T.Group) {
     ])
   }
   batch(g)
+  return g
 }
 
 // One chain end travels with Z and the other stays on the column. Move
@@ -330,7 +343,7 @@ export function spindle(parent: T.Group) {
   const moving = group(parent)
   const housing = head(moving)
   const inner = cartridge(moving)
-  nose(moving)
+  const tipAssembly = nose(moving)
   // Reuse the same 31 cutter meshes during a transfer. Only the two
   // gripped holders move on the arm. The head stays at machine Z zero.
   const shaft = group(moving)
@@ -344,10 +357,13 @@ export function spindle(parent: T.Group) {
     return box(jaw, m.steel, 4, 6, 3, 0, 90, 6.6, 0.3)
   })
   const probe = workSensor(moving)
+  const fitted = TOOLS.slice()
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
   const chain = energyChain(parent)
   const changer = sideMountChanger(parent)
   let startYaw = 0
+  const red = new T.MeshBasicMaterial({ color: 0xff172e })
+  const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
   const updateWater = coolant(moving)
   return {
     moving,
@@ -373,8 +389,8 @@ export function spindle(parent: T.Group) {
         finger.position.z = 6.6 + unlock * 4
         finger.position.y = 90 - unlock * 2
       }
-      if (active) mounted(TOOLS[active - 1].diameter)
-      if (target) nextHolder(TOOLS[target - 1].diameter)
+      if (active) mounted(TOOLS[active - 1])
+      if (target) nextHolder(TOOLS[target - 1])
       const assigned = s.workProbeMounted || (s.probing && s.workCycle)
       const atSpindle = assigned && active === TOOLS.length
       const arriving = assigned && target === TOOLS.length && pose.carrying
@@ -394,11 +410,38 @@ export function spindle(parent: T.Group) {
       } else shaft.position.set(0, 0, 0)
       probe.g.position.copy(arriving ? incoming.position : shaft.position)
       bits.forEach((bit, i) => {
+        if (fitted[i] !== TOOLS[i]) {
+          bit.removeFromParent()
+          bit.traverse((child) => {
+            if (child instanceof T.Mesh) child.geometry.dispose()
+          })
+          fitted[i] = TOOLS[i]
+          bit = bits[i] = cutter(shaft, i + 1)
+        }
         const carried = pose.carrying && target === i + 1
         bit.visible = active === i + 1 || carried
         const parent = carried ? incoming : shaft
         if (bit.parent !== parent) parent.add(bit)
       })
+      if (!s.collision && tinted.size) {
+        for (const [part, mat] of tinted) part.material = mat
+        tinted.clear()
+      } else if (s.collision && !tinted.size) {
+        const assembly =
+          s.collision.startsWith('Coolant') || s.collision.startsWith('Spindle')
+            ? tipAssembly
+            : s.workProbeMounted
+              ? probe.g
+              : s.collision.startsWith('Holder')
+                ? shaft
+                : bits[active - 1]
+        assembly?.traverseVisible((child) => {
+          if (child instanceof T.Mesh) {
+            tinted.set(child, child.material)
+            child.material = red
+          }
+        })
+      }
       updateWater(s, dt)
     },
   }

@@ -1,3 +1,4 @@
+import { Workshop } from './Workshop'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import {
   Check,
@@ -453,6 +454,7 @@ function Confirm({ s }: Props) {
   )
 }
 const titles = {
+  workshop: 'Workshop',
   machine: 'Machine specs',
   keypad: 'Expanded keypad',
   screen: 'Control display',
@@ -498,6 +500,7 @@ function Modal({ s, children }: Props & { children: ReactNode }) {
   )
 }
 const dialogs = {
+  workshop: Workshop,
   machine: MachineSpecs,
   keypad: KeypadView,
   editor: Editor,

@@ -1,3 +1,4 @@
+import { Recording } from './review'
 import { rapidMotion } from './planner'
 import { WORK_SENSOR, usesSensor, type Touch, probePath, surfaceHit, type Routine } from './probing'
 import { initialSettings, SETTINGS, type SettingId } from './settings'
@@ -20,6 +21,7 @@ import {
   fmt,
   TOOL_COUNT,
   TOOLS,
+  factoryTools,
   PROBE,
   TABLE_CENTER,
   type SpindleRating,
@@ -117,6 +119,10 @@ export class Controller {
   private resetOverrides() {
     this.feedOverride = this.spindleOverride = this.rapidOverride = 100
   }
+  recording?: Recording
+  collision?: string
+  cinematic = false
+  configuration = 0
   stock = new Stock()
   viseOpen = false
   operatorZero = { ...DEFAULT_POS }
@@ -304,6 +310,7 @@ export class Controller {
     this.stopOutputs()
     this.clearRun()
     this.status = this.homed ? 'ready' : 'unhomed'
+    this.collision = undefined
     this.alarm = ''
     this.elapsed = 0
     this.modal = {
@@ -365,8 +372,10 @@ export class Controller {
       )
         return this.inform('STEP dimensions changed.')
       replacement.heights.set(profile.heights)
+      replacement.layers = structuredClone(profile.layers)
       replacement.imported = profile.name
     }
+    this.recording = undefined
     this.stock = replacement
     this.viseOpen = false
     this.clearRun()
@@ -392,7 +401,10 @@ export class Controller {
     this.activePocket = 1
     this.machine = { ...DEFAULT_POS }
     this.operatorZero = { ...DEFAULT_POS }
+    TOOLS.splice(0, TOOLS.length, ...factoryTools.map((t) => ({ ...t })))
+    this.configuration++
     this.offsets = initialOffsets()
+    this.recording = undefined
     this.stock = new Stock(DEFAULT_BLANK, this.stock.generation + 1)
     this.viseOpen = false
     this.singleBlock = this.blockDelete = this.optionalStop = false
@@ -462,6 +474,15 @@ export class Controller {
   }
   private begin(plan: Plan, kind: Controller['runKind']) {
     this.clearRun()
+    if (kind === 'program' || kind === 'mdi')
+      this.recording = new Recording(this.stock, {
+        pos: this.physical,
+        time: 0,
+        tool: this.modal.tool,
+        line: 0,
+        cut: false,
+        pitch: 0,
+      })
     this.runKind = kind
     this.plan = plan
     this.jogDir = 0
@@ -644,13 +665,16 @@ export class Controller {
       this.workProbeMounted,
     )
     if (result) {
+      this.collision = result.reason
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
+      this.capture(feed, result.reason)
       return this.fault(
         result.reason + (feed ? ' · Check tool and spindle' : ' · Check rapid move'),
         this.block?.line ?? null,
       )
     }
     this.machine = { ...to }
+    this.capture(feed)
     if (this.probing && feed && this.workProbeMounted && surfaceHit(to, this.expectedZ)) this.triggerZ = to.z
     else if (this.probing && feed && this.routine === 'diameter') {
       const dy = to.y - TABLE_CENTER.y - PROBE.y
@@ -659,6 +683,18 @@ export class Controller {
     } else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
       this.triggerZ = to.z + this.stylusTravel
     return true
+  }
+  private capture(feed: boolean, fault?: string) {
+    if (!this.running || !['mdi', 'program'].includes(this.runKind)) return
+    this.recording?.record(this.stock, {
+      pos: this.physical,
+      time: this.elapsed,
+      tool: this.modal.tool,
+      line: this.line,
+      cut: feed && !!this.rpm,
+      pitch: this.stock.feedPerTooth,
+      fault,
+    })
   }
   private enterBlock() {
     const b = this.block!
@@ -858,6 +894,7 @@ export class Controller {
         this.modal.tool = this.block!.modal.tool
         this.workProbeMounted = this.probing && this.workCycle && this.modal.tool === WORK_SENSOR.slot
         this.modal.h = this.block!.modal.h
+        this.capture(false)
       }
       this.segmentIndex++
       this.fraction = 0

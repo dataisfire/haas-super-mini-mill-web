@@ -1,0 +1,257 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { compare, inspect } from '../cnc/review'
+import { intervals } from '../cnc/volume'
+import { TOOLS, fmt, projection, clamp } from '../cnc/machine'
+import type { Profile } from '../cnc/project'
+import type { Pendant } from '../panel/pendant'
+
+export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
+  const tape = replay ? s.recording : undefined,
+    frames = tape?.frames ?? []
+  const [index, seek] = useState(Math.max(0, frames.length - 1))
+  const [playing, play] = useState(false)
+  const [target, setTarget] = useState<Profile>()
+  const [error, report] = useState('')
+  const [loading, busy] = useState(false)
+  const stock = useMemo(() => tape?.seek(index) ?? s.stock, [tape, index, s.stock])
+  const frame = frames[index],
+    end = frames.length - 1
+  const [pins, setPins] = useState<number[][]>([])
+  const w = stock.cols,
+    h = stock.rows
+  const top = useRef<HTMLCanvasElement>(null),
+    section = useRef<HTMLCanvasElement>(null)
+  const col = (x: number) => Math.round((x + stock.halfX) / stock.pitchX),
+    row = (y: number) => Math.round((y + stock.halfY) / stock.pitchY)
+  const [x, y] = pins.at(-1) ?? [
+    clamp(col(frame?.pos.x ?? 0), 0, w - 1),
+    clamp(row(frame?.pos.y ?? 0), 0, h - 1),
+  ]
+  const measured = inspect(stock, x, y)
+  const diff = useMemo(() => (target ? compare(stock, target) : null), [target, stock, index])
+  useEffect(() => {
+    if (!playing) return
+    if (index >= end) {
+      play(false)
+      return
+    }
+    const id = setTimeout(() => seek(index + 1), clamp((frames[index + 1].time - frame.time) * 500, 16, 250))
+    return () => clearTimeout(id)
+  }, [playing, index, end, frames, frame])
+  useEffect(() => {
+    const el = top.current!,
+      ctx = el.getContext('2d')!
+    el.width = w
+    el.height = h
+    const img = ctx.createImageData(w, h)
+    for (let i = 0; i < w * h; i++) {
+      const k = ((h - 1 - Math.floor(i / w)) * w + (i % w)) * 4
+      const z = stock.heights[i],
+        shade = 1 + z / stock.height
+      const d = diff?.delta[i] ?? 0
+      const edge =
+        Math.abs(z - stock.heights[i ? i - 1 : 0]) > 0.1 ||
+        Math.abs(z - stock.heights[i >= w ? i - w : i]) > 0.1
+      const c = diff
+        ? d > 0.001
+          ? [255, 170, 40]
+          : d < -0.001
+            ? [247, 70, 82]
+            : [39, 121, 127]
+        : shade < 0.00001
+          ? [14, 23, 37]
+          : edge
+            ? [54, 79, 111]
+            : [170 * shade, 200 * shade, 222 * shade]
+      img.data[k] = c[0]
+      img.data[k + 1] = c[1]
+      img.data[k + 2] = c[2]
+      img.data[k + 3] = 255
+    }
+    ctx.putImageData(img, 0, 0)
+    ctx.strokeStyle = '#1359d9'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(0, h - 1 - y)
+    ctx.lineTo(w, h - 1 - y)
+    ctx.stroke()
+    for (const [px, py] of pins) {
+      ctx.beginPath()
+      ctx.arc(px, h - 1 - py, 5, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    const tool = frame && TOOLS[frame.tool - 1]
+    if (frame && tool) {
+      ctx.lineWidth = 2
+      ctx.strokeStyle = frame.fault ? '#ff192d' : '#0052bd'
+      ctx.beginPath()
+      ctx.arc(col(frame.pos.x), h - 1 - row(frame.pos.y), tool.diameter / 2 / stock.pitchX, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    const side = section.current!,
+      g = side.getContext('2d')!
+    side.width = w
+    side.height = 140
+    const scale = 96 / stock.height
+    for (let i = 0; i < w; i++) {
+      const layers = intervals(stock, y * w + i)
+      g.fillStyle = '#8cb6d3'
+      for (let j = 0; j < layers.length; j += 2)
+        g.fillRect(i, 40 - layers[j + 1] * scale, 1, (layers[j + 1] - layers[j]) * scale)
+    }
+    g.fillStyle = '#ffb747'
+    g.fillRect(x, 0, 1, 140)
+    if (frame && tool) {
+      const tip = 40 - frame.pos.z * scale,
+        u = col(frame.pos.x),
+        r = tool.diameter / 2 / stock.pitchX
+      g.fillStyle = frame.fault ? '#ff3547' : '#f4cb6e'
+      g.fillRect(
+        u - r,
+        tip - (tool.length - projection(tool)) * scale,
+        2 * r,
+        (tool.length - projection(tool)) * scale,
+      )
+      g.fillRect(
+        u - 20 / stock.pitchX,
+        tip - tool.length * scale,
+        40 / stock.pitchX,
+        projection(tool) * scale,
+      )
+    }
+  }, [stock, index, frame, pins, diff])
+  async function targetFile(file: File) {
+    busy(true)
+    report('')
+    try {
+      const part = await (await import('./step')).importPart(file)
+      compare(stock, part)
+      setTarget(part)
+    } catch (e) {
+      report(String(e))
+    } finally {
+      busy(false)
+    }
+  }
+  if (replay && !frames.length)
+    return <p>Run a program or MDI move first. A feed hold lets you review motion up to the pause.</p>
+  return (
+    <>
+      {replay ? (
+        <div className="review-track">
+          <button
+            onClick={() => {
+              if (index === end) seek(0)
+              play(!playing)
+            }}
+          >
+            {playing ? 'Pause' : 'Play'}
+          </button>
+          <input
+            type="range"
+            aria-label="Replay timeline"
+            min={0}
+            max={end}
+            value={index}
+            onChange={(e) => {
+              play(false)
+              seek(+e.target.value)
+            }}
+          />
+          <b>
+            {frame.time.toFixed(2)} s · L{frame.line + 1} · T{frame.tool}
+          </b>
+        </div>
+      ) : (
+        <div className="review-track">
+          <label className="upload">
+            {loading ? 'Reading…' : 'Compare STEP'}
+            <input
+              type="file"
+              aria-label="Compare STEP"
+              accept=".step,.stp"
+              disabled={loading}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void targetFile(f)
+                e.target.value = ''
+              }}
+            />
+          </label>
+          {target ? (
+            <button onClick={() => setTarget(undefined)}>Clear {target.name}</button>
+          ) : (
+            <span>Same XYZ envelope and orientation · mm</span>
+          )}
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {frame?.fault && (
+        <strong className="review-fault">
+          {frame.fault} · stopped at X {fmt(frame.pos.x)} Y {fmt(frame.pos.y)} Z {fmt(frame.pos.z)}
+        </strong>
+      )}
+      <div className="review-grid">
+        <div className="review-map">
+          <canvas
+            ref={top}
+            aria-label="Inspect workpiece"
+            style={{ aspectRatio: w + '/' + h }}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect()
+              const pin = [
+                clamp(Math.round(((e.clientX - rect.left) * (w - 1)) / rect.width), 0, w - 1),
+                clamp(Math.round(((rect.bottom - e.clientY) * (h - 1)) / rect.height), 0, h - 1),
+              ]
+              setPins(pins.length === 1 ? [pins[0], pin] : [pin])
+            }}
+          />
+          <span>Section at Y {fmt(measured.y, 2)} mm</span>
+          <canvas ref={section} aria-label="Material cross section" />
+        </div>
+        <div className="review-info">
+          <b>{diff ? 'Volume comparison' : 'Stock coordinates'} · mm</b>
+          {diff && (
+            <>
+              <p>🟠 Excess {fmt(diff.extra, 1)} mm³</p>
+              <p>🔴 Missing {fmt(diff.missing, 1)} mm³</p>
+              <p>Peak column error {fmt(diff.peak)}</p>
+            </>
+          )}
+          <p>
+            X {fmt(measured.x, 2)} · Y {fmt(measured.y, 2)}
+          </p>
+          <p>Depth {fmt(measured.depth, 2)}</p>
+          <p>Material {fmt(measured.remaining, 2)}</p>
+          {measured.width > 0 && measured.length > 0 && (
+            <p>
+              X / Y spans {fmt(measured.width, 2)} × {fmt(measured.length, 2)}
+              {Math.abs(measured.width - measured.length) < 0.4 && (
+                <>
+                  <br />
+                  Bore Ø ≈ {fmt((measured.width + measured.length) / 2, 2)}
+                </>
+              )}
+            </p>
+          )}
+          {pins.length === 2 && (
+            <p>
+              Distance {fmt(Math.hypot((pins[0][0] - x) * stock.pitchX, (pins[0][1] - y) * stock.pitchY), 2)}{' '}
+              XY
+            </p>
+          )}
+          <small>
+            Pick two points to measure distance. Pick a bore center for diameter spans. Grid ≤ 0.25 mm.
+          </small>
+          {pins.length > 0 && <button onClick={() => setPins([])}>Clear points</button>}
+        </div>
+      </div>
+      {replay && (
+        <small>
+          Recorded motion · The tool outline follows the recorded tip. Red marks the stopped assembly. Review
+          leaves the machine unchanged.
+        </small>
+      )}
+    </>
+  )
+}

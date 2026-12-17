@@ -1,6 +1,6 @@
 import { workSensor } from './workSensor'
 import * as T from 'three'
-import { SMM, TOOLS } from '../cnc/machine'
+import { SMM, TOOLS, projection } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 import { batch, bolt, box, canvasMap, cylinder, decal, group, m, mesh, profile, ring } from './parts'
 
@@ -197,10 +197,14 @@ function drum(parent: T.Group) {
     cylinder(stored, m.chrome, 31.75, 5, 0, -5.675, 0, 31.75, 28)
     cylinder(stored, m.gunmetal, 28, 5.875, 0, -11.1125, 0, 28, 28)
     cylinder(stored, m.chrome, 31.75, 5, 0, -16.55, 0, 31.75, 28)
-    cylinder(stored, m.steel, 23, 20.45, 0, -29.275, 0, 20, 20)
-    cylinder(stored, m.gunmetal, 25, 21, 0, -50, 0, 25, 24)
-    cylinder(stored, m.gunmetal, 25, 3, 0, -62, 0, 18.46, 24)
+    const extension = group(stored, 0, -19.05, 0)
+    cylinder(extension, m.steel, 23, 20.45, 0, -10.225, 0, 20, 20)
+    cylinder(extension, m.gunmetal, 25, 21, 0, -30.95, 0, 25, 24)
+    cylinder(extension, m.gunmetal, 25, 3, 0, -42.95, 0, 18.46, 24)
+    stored.remove(extension)
     batch(stored)
+    batch(extension)
+    stored.add(extension)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
     const pos = group(disk, 4, -244 * Math.cos(a), -244 * Math.sin(a))
     pos.rotation.x = a
@@ -214,7 +218,7 @@ function drum(parent: T.Group) {
       c.fillText(String(i + 1), 32, 37)
     })
     decal(pos, map, 40, 30, 0, 0, 0).rotation.y = Math.PI / 2
-    return { pocket, stored, bit }
+    return { pocket, stored, bit, extension }
   })
   batch(disk)
   return { wheel, stations }
@@ -255,7 +259,7 @@ export function sideMountChanger(parent: T.Group) {
       arm.position.y = pose.height
       arm.rotation.y = pose.yaw
       probe.g.visible = false
-      stations.forEach(({ pocket, stored, bit }, i) => {
+      stations.forEach(({ pocket, stored, bit, extension }, i) => {
         pocket.rotation.z = i === active ? pose.tip : Math.PI / 2
         const number = i === active && pose.swapped ? s.modal.tool : s.pockets[i]
         const tool = TOOLS[number - 1]
@@ -268,9 +272,12 @@ export function sideMountChanger(parent: T.Group) {
           probe.g.visible = true
         }
         if (tool) {
-          const shaft = tool.length - 63.5
+          const gauge = projection(tool),
+            radius = tool.holder && tool.holder !== 'ER32' ? 0.84 : 1
+          extension.scale.set(radius, (gauge - 19.05) / 44.45, radius)
+          const shaft = tool.length - gauge
           bit.scale.set(tool.diameter / 2, shaft, tool.diameter / 2)
-          bit.position.y = -63.5 - shaft / 2
+          bit.position.y = -gauge - shaft / 2
         }
       })
       return pose

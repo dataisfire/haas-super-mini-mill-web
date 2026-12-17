@@ -39,6 +39,7 @@ export function viseLimit(
   opening: number,
   shift: number,
   top: number,
+  xOffset: number,
   box: (r: number, y0: number, y1: number, z: number, x: number) => number,
 ) {
   if (!trees)
@@ -70,7 +71,7 @@ export function viseLimit(
           a,
           b,
           radius,
-          t.face!.map((p) => ({ x: p.x, y: p.y + dy, z: p.z - top })),
+          t.face!.map((p) => ({ x: p.x - xOffset, y: p.y + dy, z: p.z - top })),
           hit,
         ),
       )

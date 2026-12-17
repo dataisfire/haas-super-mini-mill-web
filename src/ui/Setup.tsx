@@ -140,6 +140,9 @@ export function Setup({ s }: { s: Pendant }) {
   const [draft, setDraft] = useState(() => fields(mounted))
   const [material, setMaterial] = useState(mounted.material)
   const next = {
+    shift: mounted.shift,
+    parallel: mounted.parallel,
+    liner: mounted.liner,
     width: Number(draft.width),
     depth: Number(draft.depth),
     height: Number(draft.height),
@@ -215,8 +218,8 @@ export function Setup({ s }: { s: Pendant }) {
         {error && <p role="alert">{error}</p>}
         {profile && (
           <p>
-            {profile.name} · Top projection only. Undercuts fill to the base. Dimensions rounded to 0.1 mm.
-            Check jaw contact.
+            {profile.name} · Top view · internal layers retained. Dimensions rounded to 0.1 mm. Check jaw
+            contact.
           </p>
         )}
         <div className="blank-options">

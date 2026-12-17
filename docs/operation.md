@@ -21,3 +21,15 @@ The app is an educational visualization. The fixture, tool holders, timing, coll
 5. Only the selected G54 axes update after successful return. RESET cancels pending writes. If T31 remains mounted, select a cutter in MDI and use ATC FWD before resuming.
 
 Press **CURRENT COMMANDS** repeatedly or use the horizontal cursor keys to select active codes, tool table or timers. Remaining time uses nominal feed. **Sound** enables locally synthesized spindle, tooth, pump, auger and tool-change audio.
+
+## Workshop
+
+Open **Workshop** in the top toolbar.
+
+- **Workholding** adjusts stock X position, matched jaw liners and parallel height. Recheck work offsets after moving the stock. The simulator keeps a single vise.
+- **Tooling** sets the holder, cutter, diameter, stickout and flute count. Applying the assembly updates H and D and resets wear for that tool. The slot cutter models a 4 mm cutting head with a narrower neck.
+- **VPS** previews practice programs for a pocket, bolt circle or row of holes. Check the simulated G54 origin, tool and path in Graphics. These templates are intended only for the simulator.
+- **Inspect** shows a section through the selected point. Pick two points to measure distance. Diameter estimates use opposing spans and cannot establish roundness. **Compare STEP** needs a closed Z-up target with matching dimensions and orientation. Gold indicates extra material and red indicates missing material. The sample grid can miss small features.
+- **Replay** reconstructs program or MDI motion on a copy of the stock. Drag in either direction. Long runs can discard earlier frames. Use **Replay collision** on a recorded alarm to find the stopped position.
+- **Save / load** keeps one manual snapshot in this browser for the current site. It includes the cut stock, fixture, tools, offsets and programs. Clearing site data removes the snapshot.
+- **Camera** starts a slow orbit. Drag to take control again. Coolant sheen and contact shading are illustrative.

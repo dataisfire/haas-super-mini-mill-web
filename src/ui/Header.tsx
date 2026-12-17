@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
+  Boxes,
   ChevronDown,
   CircleHelp,
   Gauge,
@@ -56,6 +57,10 @@ export function Header({ s }: { s: Pendant }) {
         >
           <BookOpen />
           <span>Machine specs</span>
+        </button>
+        <button className="help" title="Workshop" aria-label="Workshop" onClick={() => s.open('workshop')}>
+          <Boxes />
+          <span>Workshop</span>
         </button>
         <label className="speed">
           <Gauge />

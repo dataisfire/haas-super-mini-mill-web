@@ -513,7 +513,7 @@ async function workshop() {
   await click('Hide pendant')
   await click('Setup')
   await page.getByLabel('Import STEP').setInputFiles('tests/bore-32.step')
-  await page.getByText(/Top projection only/).waitFor()
+  await page.getByText(/internal layers retained/).waitFor()
   await page.getByLabel('STEP top projection').waitFor()
   await shot(page, 'step-preview')
   await click('Open vise')

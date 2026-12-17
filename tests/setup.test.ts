@@ -280,7 +280,8 @@ test('Jaw contacts track depth and the fixed support, for both narrow and wide b
     const hit = stock.sweep(point(0, 0, z - 0.1), point(0, 100, z - 0.1), 1, true)
     assert.match(hit!.reason, /vise/)
     assert.ok(Math.abs(hit!.at * 100 - (blank.depth / 2 - 6)) < 0.0001)
-    const bed = stock.sweep(point(), point(0, 0, -100), 1, true)
+    const y = blank.depth / 2 - 8
+    const bed = stock.sweep(point(0, y, 0), point(0, y, -100), 1, true)
     assert.ok(Math.abs(bed!.at * 100 - blank.height) < 0.0001)
   }
 })

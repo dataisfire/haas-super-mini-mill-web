@@ -9,6 +9,7 @@ export type Dialog =
   | 'help'
   | 'programs'
   | 'editor'
+  | 'workshop'
   | 'setup'
   | 'restore'
   | 'screen'

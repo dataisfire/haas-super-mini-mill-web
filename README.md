@@ -1,5 +1,7 @@
 # Haas Super Mini Mill simulator
 
+[Part verification changes](docs/changes/verification.png) · [Annotated Workshop views](docs/changes/verification-details.png) · [Workshop guide](docs/operation.md#workshop)
+
 [Workshop comparison](docs/changes/workshop.png) · [STEP import and work probing](docs/operation.md#import-and-probe-a-step-workpiece) · [Example STEP plate](tests/bore-32.step)
 
 [Annotated before-and-after screenshots for the physical fidelity update](docs/changes/physical-fidelity.png)

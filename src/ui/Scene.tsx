@@ -346,6 +346,14 @@ export function Scene({ s }: Props) {
           <div role="status" className={'feedback ' + (s.emergency || s.alarm ? 'error' : '')}>
             <CircleAlert size={17} />
             {s.message}
+            {s.collision && s.recording && (
+              <button
+                style={{ marginLeft: 10, color: 'inherit', textDecoration: 'underline' }}
+                onClick={() => s.open('workshop')}
+              >
+                Replay collision
+              </button>
+            )}
           </div>
         )
       )}

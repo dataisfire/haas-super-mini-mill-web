@@ -119,6 +119,9 @@ export type Blank = Readonly<{
   width: number
   depth: number
   height: number
+  shift?: number
+  parallel?: number
+  liner?: number
   material: keyof typeof MATERIALS
 }>
 export const DEFAULT_BLANK: Blank = { width: 160, depth: 100, height: 32, material: 'aluminum' }
@@ -126,8 +129,9 @@ export const TABLE_CENTER = point(-SMM.travel.x / 2, -SMM.travel.y / 2, -SMM.max
 export function stockOrigin(blank: Blank) {
   return {
     ...TABLE_CENTER,
-    y: TABLE_CENTER.y + VISE.fixedY - blank.depth / 2,
-    z: TABLE_CENTER.z + VISE.bed + blank.height,
+    x: TABLE_CENTER.x + (blank.shift ?? 0),
+    y: TABLE_CENTER.y + VISE.fixedY - blank.depth / 2 - (blank.liner ?? 0),
+    z: TABLE_CENTER.z + VISE.bodyHeight + (blank.parallel ?? 39) + blank.height,
   }
 }
 export const ORIGIN = stockOrigin(DEFAULT_BLANK)
@@ -146,7 +150,8 @@ export const HOLDER = {
 } as const
 export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
-  kind: 'End Mill' | 'Drill' | 'Ball Mill'
+  kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill'
+  holder?: 'ER32' | 'ER25' | 'ER25L'
   length: number
   diameter: number
   flutes: number
@@ -161,6 +166,8 @@ export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
     flutes: kind === 'End Mill' ? 4 : 2,
   }
 })
+export const factoryTools = TOOLS.map((t) => ({ ...t }))
+export const projection = (t: Tool) => (t.holder === 'ER25L' ? 101.6 : 63.5)
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }
 export type Offsets = { work: Point[]; tools: ToolOffset[] }
 export function initialOffsets(): Offsets {
