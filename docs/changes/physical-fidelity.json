@@ -1,0 +1,41 @@
+{
+  "before": "7524edf",
+  "after": "1e8f47d",
+  "rows": [
+    [
+      "Inside",
+      673,
+      398,
+      "Spindle holder",
+      "The smooth holder gains a stepped CT40 flange and a wider ER32 nut."
+    ],
+    [
+      "SMTC",
+      534,
+      245,
+      "Magazine pockets",
+      "The parked tools now have distinct flange grooves and stepped nuts around the drum.",
+      60,
+      64
+    ],
+    ["Inside", 1061, 192, "Work lights", "The right wall picks up a brighter pool of light below the lamp."],
+    [
+      "Finish",
+      640,
+      211,
+      "Drill geometry",
+      "The gold flutes extend farther up the shank. The new drill point is flatter.",
+      32,
+      82
+    ],
+    [
+      "Pendant",
+      936,
+      150,
+      "Pendant status",
+      "The header now shows G54, the active work offset, where the connection icons used to be.",
+      29,
+      17
+    ]
+  ]
+}

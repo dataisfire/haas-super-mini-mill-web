@@ -1,5 +1,7 @@
 # Haas Super Mini Mill simulator
 
+[Annotated before-and-after screenshots for the physical fidelity update](docs/changes/physical-fidelity.png)
+
 An independent Windows-local fork of [neka-nat/haasvf2-web](https://github.com/neka-nat/haasvf2-web/tree/422b43a) for the **redesigned 2024 Super Mini Mill (SMINIMILL)**. The simulator pairs a three-axis machine with a working control pendant, stock removal, a side-mount tool changer and an English guide.
 
 **[Open the public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Source on GitHub](https://github.com/dataisfire/haas-super-mini-mill-web)
