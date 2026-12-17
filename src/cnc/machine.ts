@@ -96,7 +96,6 @@ export const VISE = {
   cadMountX: -145,
   mountCenters: [-97.5, 97.5] as const,
   mountBoreRadius: 9,
-  secondX: -260,
   washerSeat: 24,
   washerRadius: 12,
   washerHole: 6.5,

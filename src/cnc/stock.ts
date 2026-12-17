@@ -113,12 +113,6 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
     box(29.5, -stock.halfY, stock.halfY, 72.3 - stock.top),
     ...VISE.mountCenters.map((x) => box(12, -12 - shift, 12 - shift, 38.25 - stock.top, x)),
     Math.min(a.z, b.z) + stock.top > VISE.jawTop ? 1 : viseLimit(stock.blank.depth, shift, stock.top, box),
-    stock.secondVise && Math.min(a.z, b.z) + stock.top <= VISE.jawTop
-      ? viseLimit(100, shift, stock.top, (r, y0, y1, z, x) => box(r, y0, y1, z, x + VISE.secondX))
-      : 1,
-    stock.secondVise
-      ? box(70, VISE.fixedY - 100 - shift, VISE.fixedY - shift, VISE.bed - stock.top, VISE.secondX)
-      : 1,
     stock.softJaws ? box(76, stock.halfY, stock.halfY + 18, 125 - stock.top) : 1,
     stock.softJaws ? box(76, -stock.halfY - 18, -stock.halfY, 125 - stock.top) : 1,
     // OTS foot, body, optical cap, battery housing and stylus arm.
@@ -155,7 +149,6 @@ export class Stock {
   readonly heights: Float32Array
   readonly marks: Int8Array
   feedPerTooth = 0
-  secondVise = false
   softJaws = false
   removed = 0
   revision = 0

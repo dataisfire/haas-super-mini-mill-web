@@ -58,17 +58,14 @@ test('Upper envelope inspection uses highest overlapping triangle', () => {
   assert.equal(r.excess, 1)
   assert.equal(r.gouge, 0)
 })
-test('Additional vise and soft jaws obstruct previously clear motions', () => {
+test('Soft jaws raise the contact limit while the left side stays clear', () => {
   const { stock } = new Controller()
-  for (const [k, p] of [
-    ['softJaws', point(0, 59, -22)],
-    ['secondVise', point(-200, 56, -29)],
-  ] as const) {
-    const start = { ...p, z: 1 }
-    assert.equal(stock.sweep(start, p, 1, false), undefined)
-    stock[k] = true
-    assert.match(stock.sweep(start, p, 1, false)!.reason, /vise/)
-  }
+  const p = point(0, 59, -22),
+    start = { ...p, z: 1 }
+  assert.equal(stock.sweep(start, p, 1, false), undefined)
+  stock.softJaws = true
+  assert.match(stock.sweep(start, p, 1, false)!.reason, /vise/)
+  assert.equal(stock.sweep(point(-200, 56, 1), point(-200, 56, -29), 1, false), undefined)
 })
 test('Diameter, calibrated height, reference tool check and surface probe in both units', () => {
   for (const inch of [false, true]) {

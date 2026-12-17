@@ -44,7 +44,6 @@ export function review(source: string, start: StartState, actual: Stock) {
   const stock = new Stock(actual.blank)
   stock.heights.set(actual.heights)
   stock.softJaws = actual.softJaws
-  stock.secondVise = actual.secondVise
   const trace: TracePoint[] = []
   let time = 0,
     cutSeconds = 0,

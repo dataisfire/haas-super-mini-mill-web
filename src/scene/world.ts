@@ -108,7 +108,6 @@ export function createWorld(
       s.ghost,
       s.section,
       s.stock.softJaws,
-      s.stock.secondVise,
       s.line,
       s.fileName,
       s.input,

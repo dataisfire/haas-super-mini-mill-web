@@ -355,7 +355,6 @@ export class Controller {
     const previous = this.stock
     this.stock = new Stock(blank, this.stock.generation + 1)
     this.stock.softJaws = previous.softJaws
-    this.stock.secondVise = previous.secondVise
     this.viseOpen = false
     this.clearRun()
     this.elapsed = 0

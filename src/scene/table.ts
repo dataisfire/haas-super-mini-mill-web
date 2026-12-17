@@ -179,7 +179,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     },
   }
 }
-function clampVise(parent: T.Group, secondary = false) {
+function clampVise(parent: T.Group) {
   const plates: T.Mesh[] = []
   const soft = group(parent)
   for (const sign of [-1, 1]) box(soft, m.satin, 152, 52, 18, 0, 99, sign * 9, 0.5)
@@ -246,9 +246,9 @@ function clampVise(parent: T.Group, secondary = false) {
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
   batch(hardware)
   return (s: Controller) => {
-    const depth = secondary ? 100 : s.stock.blank.depth
-    const opening = depth + (!secondary && s.viseOpen ? VISE.gap : 0)
-    soft.visible = !secondary && s.stock.softJaws
+    const depth = s.stock.blank.depth
+    const opening = depth + (s.viseOpen ? VISE.gap : 0)
+    soft.visible = s.stock.softJaws
     for (const p of plates) p.visible = !soft.visible
     soft.position.z = -VISE.fixedY
     soft.children[1].position.z = opening + 9
@@ -436,8 +436,6 @@ export function table(parent: T.Group, stock: Stock) {
     return { node, sign, i }
   })
   const vise = clampVise(slide)
-  const extra = group(slide, VISE.secondX)
-  let second: ReturnType<typeof clampVise> | undefined
   const updateSetter = toolSetter(slide)
   const part = group(slide)
   const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
@@ -458,8 +456,6 @@ export function table(parent: T.Group, stock: Stock) {
       }
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
-      extra.visible = s.stock.secondVise
-      if (extra.visible) (second ??= clampVise(extra, true))(s)
       updateSetter(s)
       if (s.stock !== sync.stock) {
         sync.dispose()

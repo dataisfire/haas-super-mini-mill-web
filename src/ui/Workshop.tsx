@@ -458,24 +458,21 @@ export function Workshop({ s }: Props) {
       </p>
       <h3>Workholding</h3>
       <p className="spec-note">
-        The empty secondary vise is fixed at X −260 mm. Soft jaws replace both primary plates with 52 mm high
-        blanks. Raise the cutter above the jaws before changing fixtures.
+        Soft jaws replace both vise plates with 52 mm high blanks. Raise the cutter above the jaws before
+        changing fixtures.
       </p>
       <div className="spec-config">
-        {(['secondVise', 'softJaws'] as const).map((k, i) => (
-          <button
-            className="secondary"
-            key={k}
-            disabled={locked || s.physical.z + s.stock.top <= 125}
-            onClick={() => {
-              s.stock[k] = !s.stock[k]
-              s.changed()
-              show(undefined)
-            }}
-          >
-            {['Second vise', 'Soft jaws'][i]} · {s.stock[k] ? 'On' : 'Off'}
-          </button>
-        ))}
+        <button
+          className="secondary"
+          disabled={locked || s.physical.z + s.stock.top <= 125}
+          onClick={() => {
+            s.stock.softJaws = !s.stock.softJaws
+            s.changed()
+            show(undefined)
+          }}
+        >
+          Soft jaws · {s.stock.softJaws ? 'On' : 'Off'}
+        </button>
       </div>
       <Models s={s} />
       <h3>

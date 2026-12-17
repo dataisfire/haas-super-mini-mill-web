@@ -59,7 +59,7 @@ try {
   await click('Restore profile')
   await p.getByText('Profile restored.').waitFor({ state: 'attached' })
   await click('Soft jaws · Off')
-  await click('Second vise · Off')
+  assert.equal(await p.getByRole('button', { name: /second vise/i }).count(), 0)
   await click('Close')
   await click('Inside')
   await shot('vise')
