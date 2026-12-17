@@ -4,7 +4,7 @@ Audit date is December 17, 2026 UTC. This report covers the implemented simulato
 
 ## Automated coverage
 
-The unit suite contains 72 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 73 passing tests. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -14,7 +14,7 @@ The unit suite contains 72 passing tests. The production browser suite exercises
 | Stops | Feed hold/resume, RESET, latched E-stop, power cycle, homing, door interlock and vise interlock |
 | Tool changer | T01–T31, physical pocket assignment, P30, empty spindle/pocket exchanges, pre-calls, feed hold and interrupted exchanges |
 | Tool setter | All 31 tools in both unit modes, pending-offset protection, successful length writes, hold/resume, door hold, RESET, E-stop and power interruption |
-| Fixtures | Manufacturer CAD jaw faces, fixed rear datum, stock dimension extremes, two-stud mounting arrangement and right-hand rear-row probe clearance |
+| Fixtures | Manufacturer CAD jaw faces, fixed rear datum, stock dimension extremes, two-bolt mounting through the measured CAD bores and right-hand rear-row probe clearance |
 | Measurement | 5.00 mm pocket depth and sample snapping, independent stock and work offsets |
 | Settings | Units, decimal input, radius/diameter offset entry, overrides and override locks/reset settings |
 | Interface | Five camera views, guide tabs, sound toggle, enlarged control display/keypad, phone and tablet layouts |
@@ -27,6 +27,10 @@ The browser suite covers viewports of 1440 × 900, 1280 × 720, 390 × 844, 375 
 ## Defect corrected during this audit
 
 The tool setter’s internally generated NC coordinates lost precision when converted to inches. For some tools, the resulting endpoint was slightly below the nominal stylus plane, causing a collision alarm. The generated coordinates now retain twelve decimal places. The fixture intersection test uses the existing 0.00000001 mm geometric epsilon at its vertical boundary. Regression coverage includes every loaded tool in both unit modes and a browser measurement of T05 in inches.
+
+## CAD mounting correction
+
+The vise uses two M12 socket-head bolts through the original CAD bores, 195 mm apart. Base solid 13 provides 18 mm bores and 34 mm counterbores, with washer seats 22 mm above the table. The measured STEP hole coordinates are X=-145, Z=±97.5 mm. The mounting test checks bore vertices in the tessellated manufacturer model. The vise is positioned by these holes over the middle T-slot.
 
 ## Scope and remaining limits
 

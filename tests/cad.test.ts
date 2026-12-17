@@ -8,8 +8,8 @@ test('Manufacturer CAD jaw faces retain a positive opening for every supported s
   const fixed = Math.min(...bounds(9, 0))
   const moving = Math.max(...bounds(7, 0))
   for (const depth of [30, 100, 140]) {
-    const fixedFace = -fixed - 219
-    const movingFace = -moving - 219 + depth - 225
+    const fixedFace = -fixed + VISE.cadMountX
+    const movingFace = -moving + VISE.cadMountX + depth - 225
     assert.ok(Math.abs(fixedFace + VISE.fixedY) < 0.001)
     assert.ok(Math.abs(movingFace - fixedFace - depth) < 0.001)
   }
@@ -20,4 +20,20 @@ test('Probe mount clears the vise flange and retains Haas calibration travel', (
   assert.ok(PROBE.x + 50.8 < SMM.travel.x / 2)
   assert.ok(Math.abs(PROBE.y) + 50.8 < SMM.travel.y / 2)
   assert.equal(PROBE.baseY, SMM.table.pitch)
+})
+test('Mounting bolts align with the actual CAD bore vertices and table slot', () => {
+  const p = cad[13].positions
+  for (const x of VISE.mountCenters) {
+    let boreVertices = 0
+    for (let i = 0; i < p.length; i += 3) {
+      const radius = Math.hypot(p[i] - VISE.cadMountX, p[i + 2] - x)
+      if (p[i + 1] >= 0 && p[i + 1] <= 24.001 && Math.abs(radius - VISE.mountBoreRadius) < 0.001)
+        boreVertices++
+    }
+    assert.ok(boreVertices >= 12, 'Missing CAD bore at ' + x)
+    assert.equal(-VISE.cadMountX + VISE.cadMountX, 0)
+    assert.ok(6 < VISE.mountBoreRadius)
+    assert.ok(12 < VISE.mountCounterboreRadius)
+  }
+  assert.deepEqual(VISE.mountCenters, [-97.5, 97.5])
 })

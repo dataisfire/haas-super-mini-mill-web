@@ -37,7 +37,7 @@ test('Super Mini Mill dimensions agree with the nominal inch sheet and the layou
   assert.equal(SMM.layout.drumDiameter, 641)
   assert.equal(SMM.layout.armReach * 2, 530)
   assert.deepEqual(TABLE_CENTER, point(-203.2, -177.8, -482.6))
-  assert.deepEqual(ORIGIN, point(-203.2, -81.30000000000001, -338.6))
+  assert.deepEqual(ORIGIN, point(-203.2, -155.3, -338.6))
   const s = new Controller()
   assert.deepEqual(s.physical, point(0, 0, 70))
   assert.deepEqual(s.machine, DEFAULT_POS)

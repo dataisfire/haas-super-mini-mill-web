@@ -90,9 +90,13 @@ export const VISE = {
   width: 230,
   length: 438,
   overallLength: 494,
-  fixedY: 146.5,
+  fixedY: 72.5,
   base: 22,
   maxOpening: 215,
+  cadMountX: -145,
+  mountCenters: [-97.5, 97.5] as const,
+  mountBoreRadius: 9,
+  mountCounterboreRadius: 17,
 }
 // Table coordinates in the CNC frame, relative to the initial stock center.
 export const PROBE = {

@@ -169,7 +169,7 @@ function clampVise(parent: T.Group) {
         z = positions[j + 2]
       positions[j] = z
       positions[j + 1] = y
-      positions[j + 2] = i === 8 ? -x - 123 : -x - 219
+      positions[j + 2] = i === 8 ? -x - 123 : -x + VISE.cadMountX
     }
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setIndex(part.indices)
@@ -181,15 +181,18 @@ function clampVise(parent: T.Group) {
     )
   })
   const hardware = group(parent)
-  // Two toe clamps and two studs, aligned to the middle table slot.
-  for (const sign of [-1, 1]) {
-    const x = sign * 124
-    box(hardware, m.steel, 50, 16, 32, x, 30, 0, 2)
-    box(hardware, m.steel, 17, 22, 32, sign * 141, 11, 0, 1)
-    box(hardware, m.gunmetal, 26, 9, 15.8, x, -20, 0, 1)
-    cylinder(hardware, m.steel, 6, 75, x, 12, 0)
-    cylinder(hardware, m.chrome, 11, 10, x, 43, 0, 11, 6)
-    box(hardware, m.steel, 25, 9.9, 15.8, sign * 49.215, -4.95, 0, 0.3)
+  // STEP base hole axes are CAD X=-145, Z=±97.5. Rotate and
+  // translate those actual axes onto the middle T-slot.
+  for (const x of VISE.mountCenters) {
+    box(hardware, m.gunmetal, 26, 9, 15.8, x, -21.5, 0, 0.5)
+    cylinder(hardware, m.steel, 6, 50, x, -1, 0, 6, 32)
+    cylinder(hardware, m.satin, 12, 2, x, 23, 0, 12, 40)
+    // Socket head on the washer, with a visible hex recess.
+    cylinder(hardware, m.steel, 9, 12, x, 30, 0, 9, 40)
+    cylinder(hardware, m.black, 5, 0.3, x, 36.05, 0, 5, 6)
+  }
+  for (const x of [-66.5, 66.5]) {
+    box(hardware, m.steel, 25, 9.9, 15.8, x, -4.95, 0, 0.3)
   }
   const parallels = group(parent)
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
