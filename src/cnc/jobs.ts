@@ -11,6 +11,12 @@ export function toolError(t: Tool) {
   )
     return 'Unknown tool type.'
   const limit = t.holder && t.holder !== 'ER32' ? 16 : 20
+  if (t.shankDiameter !== undefined && !(t.shankDiameter >= 1 && t.shankDiameter <= limit))
+    return 'Shank is outside the collet range.'
+  if (t.pointAngle !== undefined && !(t.pointAngle >= 60 && t.pointAngle <= 180))
+    return 'Unsupported drill point angle.'
+  if (t.cutLength !== undefined && !(t.cutLength > 0 && t.cutLength <= t.length - projection(t) + 0.001))
+    return 'Check flute length against exposed stickout.'
   if (t.kind === 'Tap' && !(t.pitch && t.pitch >= 0.2 && t.pitch <= t.diameter / 3))
     return 'Set a tap pitch from 0.2 mm to one third of the diameter.'
   if (!(t.diameter >= 2 && t.diameter <= limit) || (t.kind === 'Slot Mill' && t.diameter < 8))

@@ -5,7 +5,7 @@ import { viseLimit } from './viseBounds'
 import {
   AXES,
   DEFAULT_BLANK,
-  DRILL_SLOPE,
+  drillSlope,
   HOLDER,
   MATERIALS,
   SMM,
@@ -54,7 +54,7 @@ export function blankError(blank: Blank) {
 // length comes from the 3D tool, independently of any programmed H value.
 const noseOnly = [HOLDER.nose]
 const assembly = [HOLDER.collet, HOLDER.nut, HOLDER.taper, HOLDER.flange, HOLDER.nose]
-const sections = (tool: Tool | undefined) =>
+const holderSections = (tool: Tool | undefined) =>
   !tool
     ? noseOnly
     : !tool.holder || tool.holder === 'ER32'
@@ -66,6 +66,11 @@ const sections = (tool: Tool | undefined) =>
           HOLDER.nose,
         ]
 
+function sections(tool: Tool | undefined) {
+  const holder = holderSections(tool)
+  if (!tool?.cutLength || !tool.shankDiameter || tool.shankDiameter <= tool.diameter) return holder
+  return [...holder, { radius: tool.shankDiameter / 2, projection: tool.length - tool.cutLength }]
+}
 const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
   [0, 0, -28, 85, 'Spindle housing'],
@@ -361,6 +366,7 @@ export class Stock {
     const len2 = dx * dx + dy * dy,
       len = Math.sqrt(len2)
     const slope = len > 0 ? dz / len : 0
+    const DRILL_SLOPE = cutter?.kind === 'Drill' ? drillSlope(cutter) : 0
     const { halfX, halfY, cols, rows, pitchX, pitchY } = this
     const endX = from.x + dx * limit,
       endY = from.y + dy * limit

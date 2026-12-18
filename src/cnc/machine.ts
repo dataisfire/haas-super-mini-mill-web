@@ -153,6 +153,9 @@ export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
   kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill' | 'Tap'
   pitch?: number
+  cutLength?: number
+  shankDiameter?: number
+  pointAngle?: number
   holder?: 'ER32' | 'ER25' | 'ER25L'
   length: number
   diameter: number
@@ -170,6 +173,8 @@ export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
 })
 export const factoryTools = TOOLS.map((t) => ({ ...t }))
 export const projection = (t: Tool) => (t.holder === 'ER25L' ? 101.6 : 63.5)
+export const drillSlope = (t: Tool) =>
+  t.pointAngle ? Math.tan(((90 - t.pointAngle / 2) * Math.PI) / 180) : DRILL_SLOPE
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }
 export type Offsets = { work: Point[]; tools: ToolOffset[]; angles?: number[] }
 export function rotateXY(p: Point, degrees: number) {

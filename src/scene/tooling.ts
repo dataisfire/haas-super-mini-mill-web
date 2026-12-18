@@ -48,14 +48,14 @@ export function holder(g: T.Group) {
   const outer = mesh(g, m.gunmetal, nut)
   mesh(g, m.chrome, stud)
   const collet = mesh(g, m.satin, face(6))
-  return ({ diameter, holder = 'ER32', kind }: Tool) => {
+  return ({ diameter, shankDiameter, holder = 'ER32', kind }: Tool) => {
     const [n, b] = models[holder]
     shell.geometry = b
     outer.geometry = n
     const scale = holder === 'ER32' ? 1 : 0.82
     collet.scale.set(scale, 1, scale)
     collet.position.y = holder === 'ER25L' ? -38.1 : 0
-    collet.geometry = face((kind === 'Slot Mill' ? diameter * 0.4 : diameter) / 2 / scale)
+    collet.geometry = face((kind === 'Slot Mill' ? diameter * 0.4 : (shankDiameter ?? diameter)) / 2 / scale)
   }
 }
 // Haas supplies rotational clearance solids. Use the measured shank and

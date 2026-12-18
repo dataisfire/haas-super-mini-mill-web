@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "data": [
+    {
+      "description": "6 mm drill · practice",
+      "type": "drill",
+      "unit": "mm",
+      "geometry": {
+        "DC": 6,
+        "LB": 42,
+        "LCF": 32,
+        "NOF": 2,
+        "OAL": 88,
+        "SFDM": 6,
+        "SIG": 118,
+        "assemblyGaugeLength": 105.5
+      },
+      "holder": {
+        "product-id": "04-0008"
+      },
+      "post-process": {
+        "number": 7,
+        "length-offset": 7,
+        "diameter-offset": 7
+      }
+    }
+  ]
+}

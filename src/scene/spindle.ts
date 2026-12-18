@@ -3,7 +3,7 @@ import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
 import { towerBadge, warnings } from './labels'
 import { sideMountChanger } from './smtc'
-import { TOOLS, projection, SMM, HOLDER, DRILL_SLOPE } from '../cnc/machine'
+import { TOOLS, projection, SMM, HOLDER, drillSlope } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
 import { holder, shank } from './tooling'
@@ -16,17 +16,19 @@ function cutter(parent: T.Group, index: number) {
   const start = projection(tool) - 1.5
   const length = tool.length - start
   const original = !tool.holder && index <= 2
+  const DRILL_SLOPE = drillSlope(tool)
   const fluteLength =
-    tool.kind === 'Slot Mill'
+    tool.cutLength ??
+    (tool.kind === 'Slot Mill'
       ? 4
       : original
         ? index === 1
           ? 26
           : 43
-        : Math.min(3.7 * tool.diameter, length * 0.84)
+        : Math.min(3.7 * tool.diameter, length * 0.84))
   if (original) shank(g, index, tool.length)
   else {
-    const neck = tool.kind === 'Slot Mill' ? r * 0.4 : r
+    const neck = tool.kind === 'Slot Mill' ? r * 0.4 : (tool.shankDiameter ?? tool.diameter) / 2
     cylinder(g, m.steel, neck, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, neck, 40)
   }
   const body = new T.BufferGeometry()
@@ -49,7 +51,7 @@ function cutter(parent: T.Group, index: number) {
     const h = (j / divisions) * fluteLength
     const y = h - tool.length
     const tip =
-      tool.kind === 'Drill'
+      tool.kind === 'Drill' && DRILL_SLOPE > 0
         ? Math.min(1, h / (r * DRILL_SLOPE))
         : tool.kind === 'Ball Mill' && h < r
           ? Math.sqrt(1 - ((r - h) / r) ** 2)
