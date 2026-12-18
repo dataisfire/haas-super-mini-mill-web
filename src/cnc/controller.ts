@@ -167,7 +167,19 @@ export class Controller {
   alarm = ''
   alarmLine: number | null = null
   alarmFile?: string
-  history: { message: string; time: string }[] = []
+  history: {
+    message: string
+    time: string
+    date: string
+    file: string
+    line: number | null
+    mode: Mode
+    machine: Point
+    tool: number
+    wcs: number
+    rpm: number
+  }[] = []
+  private runName = ''
   holdReason = ''
   notice = ''
   noticeUntil = 0
@@ -318,8 +330,22 @@ export class Controller {
     this.alarmLine = null
     this.alarmFile = undefined
   }
-  fault(message: string, line: number | null = null) {
-    const file = this.block?.file
+  fault(message: string, line: number | null = null, source?: string) {
+    const file = source ?? (this.active ? this.block?.file : undefined)
+    const now = new Date()
+    this.history.unshift({
+      message,
+      line,
+      file: file ?? (this.active ? this.runName : this.mode),
+      date: now.toLocaleDateString('en-CA'),
+      time: now.toLocaleTimeString('en-GB'),
+      machine: { ...this.machine },
+      tool: this.modal.tool,
+      wcs: this.modal.wcs,
+      mode: this.mode,
+      rpm: Math.round(this.actualRpm),
+    })
+    this.history.length = Math.min(100, this.history.length)
     this.dynamics.finish('Alarm', message)
     this.stopOutputs()
     this.clearRun()
@@ -327,8 +353,6 @@ export class Controller {
     this.alarm = message
     this.alarmLine = line
     this.alarmFile = file
-    this.history.unshift({ message, time: new Date().toLocaleTimeString('en-US', { hour12: false }) })
-    this.history.length = Math.min(30, this.history.length)
     this.display = 'alarms'
     this.changed()
     return false
@@ -528,6 +552,7 @@ export class Controller {
   }
   private begin(plan: Plan, kind: Controller['runKind'], name = 'Program') {
     this.clearRun()
+    this.runName = kind === 'program' || kind === 'mdi' || kind === 'graphics' ? name : kind.toUpperCase()
     if (kind === 'program' || kind === 'mdi') this.dynamics.begin(name, this.stock.blank)
     if (this.recordRuns && (kind === 'program' || kind === 'mdi'))
       this.recording = new Recording(this.stock, {
@@ -578,7 +603,8 @@ export class Controller {
         name,
       )
     } catch (e) {
-      if (e instanceof ProgramError) return this.fault('L' + (e.line + 1) + ' · ' + e.message, e.line)
+      if (e instanceof ProgramError)
+        return this.fault('L' + (e.line + 1) + ' · ' + e.message, e.line, e.file ?? name)
       throw e
     }
   }
@@ -796,7 +822,7 @@ export class Controller {
   private enterBlock() {
     const b = this.block!
     if (!this.isGraphics) {
-      if (b.write && b.write.id >= 10000) {
+      if (b.write && (!b.frame || b.write.id >= 10000)) {
         if (b.write.value === undefined) delete this.variables[b.write.id]
         else this.variables[b.write.id] = b.write.value
       }

@@ -70,7 +70,8 @@ export async function verify(
   if (contact.sides.some((v) => v.base < v.possible * 0.75))
     warn('Less than three quarters of a parallel footprint is supported. Review the contact map.')
   const sim = shadow(s)
-  if (!sim.start(text, false, name)) return stop(sim.alarm || sim.message, sim.alarmLine ?? undefined)
+  if (!sim.start(text, false, name))
+    return stop(sim.alarm || sim.message, sim.alarmLine ?? undefined, undefined, sim.alarmFile)
   const plan = sim.plan!
   result.report = sim.dynamics.report
   result.blocks = plan.blocks.length

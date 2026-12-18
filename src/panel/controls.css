@@ -336,6 +336,38 @@
 .mpg:active {
   cursor: grabbing;
 }
+.mpg::after {
+  content: '';
+  position: absolute;
+  left: 48%;
+  top: -5%;
+  width: 4%;
+  height: 6%;
+  background: #b30f23;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.wheel-readout {
+  font: 700 1.45cqw/1 var(--condensed);
+  margin-top: 1.22cqw;
+  color: #424d58;
+  text-shadow: 0 1px #fff9;
+  letter-spacing: 0.06em;
+}
+.wheel-readout.engaged {
+  color: #063c73;
+}
+.wheel-readout.engaged:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 0.97cqw;
+  height: 0.97cqw;
+  margin-right: 0.6cqw;
+  border-radius: 50%;
+  background: #0ad58c;
+  box-shadow:
+    0 0 0 0.18cqw #235d4c,
+    0 0 0.58cqw #13d596;
+}
 .mpg-face {
   position: absolute;
   inset: 0;
@@ -722,6 +754,15 @@
 .key-group .key.shift.selected {
   background: #f8da3f;
   color: #423e18;
+}
+.key-group .key.alternate {
+  color: #342912;
+  --key-1: #fff6bd;
+  --key-2: #f9dd72;
+  --key-3: #e9b633;
+}
+.key.alternate .shift-symbol {
+  display: none;
 }
 .key-group .key.arrow {
   font-size: 1.98cqw;

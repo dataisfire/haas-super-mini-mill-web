@@ -1,3 +1,4 @@
+import { Alarms, Macros, Tabs } from './Registers'
 import { SETTINGS } from '../cnc/settings'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -11,19 +12,7 @@ import {
 } from 'lucide-react'
 import { type Pendant, offsetFields } from './pendant'
 import { activeCodes, type Plan } from '../cnc/planner'
-import {
-  AXES,
-  fmt,
-  clock,
-  pad,
-  point,
-  SMM,
-  TABLE_CENTER,
-  subtract,
-  tip,
-  TOOLS,
-  type Point,
-} from '../cnc/machine'
+import { AXES, fmt, clock, pad, point, SMM, subtract, tip, TOOLS, type Point } from '../cnc/machine'
 import './screen.css'
 
 type Props = { s: Pendant }
@@ -59,7 +48,12 @@ const desc: Record<string, string> = {
   G90: 'Absolute',
   G91: 'Incremental',
   G49: 'Length Cancel',
+  G73: 'Fast Peck',
+  G74: 'Left Tap',
   G81: 'Drill',
+  G84: 'Right Tap',
+  G85: 'Bore',
+  G89: 'Dwell Bore',
   G82: 'Spot Drill',
   G83: 'Peck Drill',
 }
@@ -87,7 +81,10 @@ function Bar({
   )
 }
 function Program({ s }: Props) {
-  const lines = useMemo(() => s.lines, [s.source])
+  const file = s.alarmFile ?? (s.active ? s.block?.file : undefined)
+  const sub = file && file !== s.fileName ? s.library.find((p) => p.name === file) : undefined
+  const source = sub?.text ?? s.source
+  const lines = useMemo(() => source.split('\n'), [source])
   const edit = s.mode === 'EDIT' || s.mode === 'MDI'
   const index = s.active || s.alarmLine !== null ? s.line : s.cursor
   const start = Math.max(0, Math.min(lines.length - 13, index - 4))
@@ -95,7 +92,7 @@ function Program({ s }: Props) {
     <div className="lcd-program pane">
       <Bar blue={s.display === 'program'} onClick={() => s.show('program')}>
         <b>{s.mode === 'MDI' ? 'MDI' : 'MEM'}</b>
-        <span>{s.mode === 'MDI' ? 'Manual Input' : s.fileName}</span>
+        <span>{sub?.name ?? (s.mode === 'MDI' ? 'Manual Input' : s.fileName)}</span>
         <b>L{index + 1}</b>
       </Bar>
       <div className="source">
@@ -115,7 +112,7 @@ function Program({ s }: Props) {
             <button
               key={idx}
               title={line}
-              disabled={s.active}
+              disabled={s.active || !!sub}
               className={'block-line' + (active ? ' selected' : '') + (line.includes('(') ? ' comment' : '')}
               onClick={() => {
                 s.cursor = idx
@@ -185,8 +182,8 @@ function ProgramInfo({ s }: Props) {
           <div>
             <b>{codes[6]}</b>
             <b>{codes[7]}</b>
-            <b>{m.spindle === 1 ? 'M03' : m.spindle === -1 ? 'M04' : 'M05'}</b>
-            <b>{m.coolant ? 'M08' : 'M09'}</b>
+            <b>T{pad(m.tool)}</b>
+            <b>{codes[10]}</b>
           </div>
         </div>
       </div>
@@ -207,11 +204,21 @@ function ProgramInfo({ s }: Props) {
       <div className="pane coolant">
         <Bar onClick={() => s.press('COOLANT')}>Coolant</Bar>
         <b>{m.coolant ? 'ON' : 'OFF'}</b>
-        <small title="Tank capacity · level is not simulated">
-          {s.inch ? '45 gal' : SMM.coolantL + ' L'}
+        <small title="Estimated coolant remaining">
+          {s.inch ? Math.round(s.utilities.tank / 3.78541) + ' gal' : Math.round(s.utilities.tank) + ' L'}
         </small>
-        <div className="gauge" title="Nominal tank capacity">
-          <div />
+        <div
+          className="gauge"
+          role="meter"
+          aria-label="Coolant level"
+          aria-valuenow={s.utilities.tank}
+          aria-valuemax={SMM.coolantL}
+          aria-valuemin={0}
+        >
+          <div
+            className={s.utilities.tank < 2 ? 'empty' : s.utilities.tank < 34 ? 'low' : ''}
+            style={{ height: (100 * s.utilities.tank) / SMM.coolantL + '%' }}
+          />
         </div>
       </div>
       <div className="info-spacer">
@@ -307,7 +314,14 @@ function Monitor({ s }: Props) {
         </div>
       </div>
       <div className="pane timers">
-        <Bar onClick={() => s.show('current')}>Timers</Bar>
+        <Bar
+          onClick={() => {
+            s.show('current')
+            s.chooseTab(2)
+          }}
+        >
+          Timers
+        </Bar>
         <Data
           rows={[
             ['Cycle', clock(s.elapsed)],
@@ -330,7 +344,7 @@ function Positions({ s }: Props) {
   return (
     <>
       <div className="lcd-tabs">
-        {sets.map(([name], i) => (
+        {[...sets.map(([name]) => name), 'All'].map((name, i) => (
           <button
             key={name}
             className={s.posTab === i ? 'here' : ''}
@@ -347,19 +361,42 @@ function Positions({ s }: Props) {
         {s.unit}{' '}
         <span>{s.mode === 'JOG' ? 'JOG ' + s.jogStep + ' ' + s.unit + ' / div' : 'Actual Position'}</span>
       </div>
-      {AXES.map((a) => (
-        <button
-          className={'axis-read' + (s.axis === a ? ' here' : '')}
-          key={a}
-          onClick={() => {
-            s.axis = a
-            s.changed()
-          }}
-        >
-          <b>{a.toUpperCase()}</b>
-          <span>{s.readout(sets[s.posTab][1][a])}</span>
-        </button>
-      ))}
+      {s.posTab === 4 ? (
+        <table className="offsets all-coordinates">
+          <thead>
+            <tr>
+              <th>{s.unit}</th>
+              <th>X</th>
+              <th>Y</th>
+              <th>Z</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sets.map(([name, coords]) => (
+              <tr key={name}>
+                <th>{name}</th>
+                {AXES.map((a) => (
+                  <td key={a}>{s.readout(coords[a])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        AXES.map((a) => (
+          <button
+            className={'axis-read' + (s.axis === a ? ' here' : '')}
+            key={a}
+            onClick={() => {
+              s.axis = a
+              s.changed()
+            }}
+          >
+            <b>{a.toUpperCase()}</b>
+            <span>{s.readout(sets[s.posTab][1][a])}</span>
+          </button>
+        ))
+      )}
     </>
   )
 }
@@ -423,14 +460,14 @@ function Offsets({ s }: Props) {
     </>
   )
 }
-function Traces({ plan }: { plan: Plan }) {
+function Traces({ plan, origin }: { plan: Plan; origin: Point }) {
   const paths = useMemo(() => {
     const output = ['', '']
     for (const b of plan.blocks)
       for (const seg of b.segments) {
         if (seg.kind !== 'feed' && seg.kind !== 'rapid') continue
-        const from = tip(seg.from, seg.tool),
-          to = tip(seg.to, seg.tool)
+        const from = tip(seg.from, seg.tool, origin),
+          to = tip(seg.to, seg.tool, origin)
         output[Number(seg.kind === 'feed')] +=
           'M' +
           from.x.toFixed(2) +
@@ -442,7 +479,7 @@ function Traces({ plan }: { plan: Plan }) {
           (-to.y).toFixed(2)
       }
     return output
-  }, [plan])
+  }, [plan, origin.x, origin.y])
   return (
     <>
       {paths.map((d, i) => (
@@ -459,7 +496,8 @@ function Traces({ plan }: { plan: Plan }) {
   )
 }
 function Graphics({ s }: Props) {
-  const p = s.isGraphics ? tip(s.graphicsPos, s.block?.modal.tool ?? s.modal.tool) : point()
+  const origin = s.stock.origin
+  const p = s.isGraphics ? tip(s.graphicsPos, s.block?.modal.tool ?? s.modal.tool, origin) : point()
   const preview = s.preview
   const { halfX, halfY, blank } = s.stock
   const [w, h] = useMemo(() => {
@@ -469,12 +507,12 @@ function Graphics({ s }: Props) {
       for (const block of preview.blocks)
         for (const seg of block.segments) {
           for (const end of [seg.from, seg.to]) {
-            x = Math.max(x, Math.abs(end.x - TABLE_CENTER.x) + 10)
-            y = Math.max(y, Math.abs(end.y - TABLE_CENTER.y) + 10)
+            x = Math.max(x, Math.abs(end.x - origin.x) + 10)
+            y = Math.max(y, Math.abs(end.y - origin.y) + 10)
           }
         }
     return [x, y]
-  }, [preview, halfX, halfY])
+  }, [preview, halfX, halfY, origin.x, origin.y])
   return (
     <div className="graphics-view">
       <svg viewBox={[-w, -h, 2 * w, 2 * h].join(' ')}>
@@ -488,7 +526,7 @@ function Graphics({ s }: Props) {
           strokeWidth=".7"
         />
         <path d={`M${-w} 0H${w} M0 ${-h}V${h}`} stroke="#a2afbc" strokeDasharray="1 1" strokeWidth=".6" />
-        {preview && <Traces plan={preview} />}
+        {preview && <Traces plan={preview} origin={origin} />}
         {s.isGraphics && <circle cx={p.x} cy={-p.y} r="3" fill="#db3040" />}
       </svg>
       <b>{preview ? 'CYCLE START to draw · XY' : 'Check the program.'}</b>
@@ -503,21 +541,10 @@ function PaneContent({ s }: Props) {
   if (s.display === 'current')
     return (
       <>
-        <div className="lcd-tabs">
-          {['Active G & M Codes', 'Tool Table', 'Timers'].map((name, i) => (
-            <button
-              key={name}
-              className={s.currentTab === i ? 'here' : ''}
-              onClick={() => {
-                s.currentTab = i
-                s.changed()
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        {s.currentTab === 2 ? (
+        <Tabs s={s} />
+        {s.currentTab === 3 ? (
+          <Macros s={s} />
+        ) : s.currentTab === 2 ? (
           <>
             <Bar>Timers and Counters</Bar>
             <Data
@@ -557,7 +584,12 @@ function PaneContent({ s }: Props) {
             <Data
               rows={[
                 ['S command', s.modal.rpm + ' RPM'],
-                ['F command', s.feedReadout(s.modal.feed)],
+                [
+                  'F command',
+                  s.modal.feedPerRev === undefined
+                    ? s.feedReadout(s.modal.feed)
+                    : s.readout(s.modal.feedPerRev) + ' ' + s.unit + '/rev',
+                ],
                 ['Tool', s.modal.tool],
                 ['Removed', fmt(s.stock.removed / 1000, 2) + ' cm³'],
               ]}
@@ -633,28 +665,7 @@ function PaneContent({ s }: Props) {
       </>
     )
   }
-  return (
-    <div className="alarm-page">
-      <strong>{s.alarm || 'No Active Alarms'}</strong>
-      {s.workProbeMounted ? (
-        <div>Retract Z and select a cutter with ATC before resuming.</div>
-      ) : (
-        s.alarm && (
-          <div>
-            {s.alarmLine !== null ? 'Block ' + (s.alarmLine + 1) + ' · ' : ''}Check setup and program before
-            RESET.
-          </div>
-        )
-      )}
-      <Bar>Alarm History</Bar>
-      {s.history.slice(s.alarmIndex, s.alarmIndex + 5).map(({ message, time }, i) => (
-        <div key={i}>
-          {i === 0 ? '▶ ' : ''}
-          {time} &nbsp; {message}
-        </div>
-      ))}
-    </div>
-  )
+  return <Alarms s={s} />
 }
 export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) {
   if (!s.powered) return <div className="lcd off" />
@@ -721,7 +732,7 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
             title={s.input}
             onClick={() => {
               if (s.mode === 'MDI' || s.mode === 'EDIT') s.open('editor')
-              else s.show('program')
+              else if (!s.macroPage && s.display !== 'alarms') s.show('program')
             }}
           >
             Input: <b>{s.input.length > 19 ? '…' + s.input.slice(-18) : s.input}</b>

@@ -39,6 +39,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
     return () => clearTimeout(id)
   }, [playing, index, end, frames, frame])
   useEffect(() => {
+    if (!top.current || !section.current) return
     const el = top.current!,
       ctx = el.getContext('2d')!
     el.width = w

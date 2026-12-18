@@ -69,7 +69,7 @@ export function setupInput(s: Pendant) {
         return
       if (e.key === ' ') {
         e.preventDefault()
-        if (s.mode === 'EDIT' || s.mode === 'MDI') s.press('SPACE')
+        if (s.mode === 'EDIT' || s.mode === 'MDI' || s.display === 'alarms') s.press('SPACE')
       } else if (s.mode === 'JOG' && s.display === 'position' && jogKeys[e.key]) {
         e.preventDefault()
         if (!e.repeat && !axisKey) {
@@ -80,10 +80,9 @@ export function setupInput(s: Pendant) {
         e.preventDefault()
         if (!e.repeat || ['UP', 'DOWN', 'LEFT', 'RIGHT', 'CANCEL'].includes(normal[e.key]))
           s.press(normal[e.key])
-      } else if (/^[a-z0-9.,+*/()%;=#-]$/i.test(e.key)) {
+      } else if (/^[a-z0-9.,+*/()%;=#\[\]-]$/i.test(e.key)) {
         e.preventDefault()
-        if (e.key === ';') s.confirm()
-        else s.type(e.key.toUpperCase())
+        s.press(e.key.toUpperCase())
       }
     }
   }

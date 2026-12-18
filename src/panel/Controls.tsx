@@ -1,3 +1,4 @@
+import { Handwheel } from './handwheel'
 import { memo, useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   arrow,
@@ -30,20 +31,35 @@ export function HMark({ className }: { className?: string }) {
 }
 const scales = Array.from({ length: 100 }, (_, i) => i)
 function Wheel({ s }: Props) {
-  const last = useRef<{ angle: number; fraction: number } | null>(null)
+  const last = useRef<{ pointer: number; encoder: Handwheel } | null>(null)
+  const handle =
+    !s.powered || s.emergency
+      ? ''
+      : s.handle === 'feed'
+        ? 'FEED ' + s.feedOverride + '%'
+        : s.handle === 'spindle'
+          ? 'SPINDLE ' + s.spindleOverride + '%'
+          : s.handle === 'scroll' || s.mode !== 'JOG'
+            ? 'SCROLL'
+            : s.axis.toUpperCase() + ' · ' + s.jogStep + ' ' + s.unit + ' / DIV'
   const jog = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = jog.current!
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      s.rotate(-Math.sign(e.deltaY))
+      if (e.deltaY) s.rotate(-Math.sign(e.deltaY))
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [s])
-  const angle = (e: PointerEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    return Math.atan2(e.clientY - rect.y - rect.height / 2, e.clientX - rect.x - rect.width / 2)
+  const pulse = (e: PointerEvent) => {
+    if (!last.current || e.pointerId !== last.current.pointer) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const n = last.current.encoder.move(
+      (2 * (e.clientX - r.left)) / r.width - 1,
+      (2 * (e.clientY - r.top)) / r.height - 1,
+    )
+    if (n) s.rotate(n)
   }
   return (
     <div className="wheel-area">
@@ -67,29 +83,24 @@ function Wheel({ s }: Props) {
         aria-valuemin={0}
         aria-valuemax={99}
         aria-valuenow={((s.wheel % 100) + 100) % 100}
-        title="Drag or use the mouse wheel"
+        aria-valuetext={handle + ' · ' + (((s.wheel % 100) + 100) % 100) + ' / 100'}
+        title={handle + ' · Drag the rim, scroll or use the arrow keys'}
         onKeyDown={(e) => {
-          if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
             e.preventDefault()
             e.stopPropagation()
-            s.rotate(e.key === 'ArrowLeft' ? -1 : 1)
+            s.rotate(e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 1)
           }
         }}
         onPointerDown={(e) => {
+          if (e.button !== 0 || last.current) return
           e.currentTarget.setPointerCapture(e.pointerId)
-          last.current = { angle: angle(e), fraction: 0 }
+          last.current = { pointer: e.pointerId, encoder: new Handwheel() }
+          pulse(e)
         }}
-        onPointerMove={(e) => {
-          if (!last.current) return
-          const a = angle(e),
-            diff = a - last.current.angle
-          const steps = last.current.fraction + (Math.atan2(Math.sin(diff), Math.cos(diff)) * 50) / Math.PI
-          const n = Math.trunc(steps)
-          if (n) s.rotate(n)
-          last.current = { angle: a, fraction: steps - n }
-        }}
-        onLostPointerCapture={() => {
-          last.current = null
+        onPointerMove={pulse}
+        onLostPointerCapture={(e) => {
+          if (e.pointerId === last.current?.pointer) last.current = null
         }}
       >
         <div className="mpg-face" style={{ transform: 'rotate(' + s.wheel * 3.6 + 'deg)' }}>
@@ -116,6 +127,9 @@ function Wheel({ s }: Props) {
           </div>
           <span className="crank" />
         </div>
+      </div>
+      <div className={'wheel-readout' + (s.mode === 'JOG' || s.handle !== 'axis' ? ' engaged' : '')}>
+        {handle}
       </div>
     </div>
   )
@@ -188,11 +202,15 @@ const Key = memo(function Key({
   name,
   active,
   kind,
+  inch,
+  shift,
 }: {
   s: Pendant
   name: string
   active: boolean
   kind: string
+  inch: boolean
+  shift: boolean
 }) {
   if (!name) return <span className="key-label">{kind === 'cursor' ? 'CURSOR' : 'SPINDLE'}</span>
   const axis = /^[+-][XYZ]$/.test(name)
@@ -206,7 +224,7 @@ const Key = memo(function Key({
   const label = arrow[name] ?? name
   const color = blue ? 'blue' : white ? 'ivory' : name === 'RESET' ? 'amber' : mode ? 'modekey' : ''
   const big = /^F\d$|^RESET$|^FWD$|^STOP$|^REV$|^SHIFT$/.test(name)
-  const title = explanation(name, s.inch)
+  const title = explanation(name, inch)
   return (
     <button
       className={[
@@ -217,6 +235,7 @@ const Key = memo(function Key({
         arrow[name] ? 'arrow' : '',
         axis ? 'axis' : '',
         name === 'SHIFT' ? 'shift' : '',
+        shift && shifted[name] ? 'alternate' : '',
       ].join(' ')}
       data-name={name}
       aria-label={name}
@@ -238,7 +257,7 @@ const Key = memo(function Key({
     >
       {shifted[name] && <span className="shift-symbol">{shifted[name]}</span>}
       {axis && <span className={'axis-mark dir-' + name[1] + '-' + (name[0] === '+' ? 'p' : 'n')} />}
-      {label.split(' ').map((word, i) => (
+      {(shift && shifted[name] ? shifted[name] : label).split(' ').map((word, i) => (
         <span key={i}>{word}</span>
       ))}
     </button>
@@ -248,7 +267,15 @@ function Keys({ s, kind, keys }: { s: Pendant; kind: string; keys: string[] }) {
   return (
     <div className={'key-group ' + kind}>
       {keys.map((name) => (
-        <Key key={name} name={name} s={s} active={s.keyActive(name)} kind={kind} />
+        <Key
+          key={name}
+          name={name}
+          s={s}
+          active={s.keyActive(name)}
+          kind={kind}
+          inch={s.inch}
+          shift={s.shift}
+        />
       ))}
     </div>
   )

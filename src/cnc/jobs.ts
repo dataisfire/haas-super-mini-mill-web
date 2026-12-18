@@ -151,6 +151,8 @@ function snapshot(s: Pendant) {
     pockets: s.pockets,
     tool: s.modal.tool,
     variables: s.variables,
+    alarms: s.history,
+    memo: s.memo,
     rack: s.dynamics.rack,
     wear: s.dynamics.wear,
     library: s.library,
@@ -189,6 +191,8 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.pockets = v.pockets
   s.offsets = v.offsets
   s.variables = v.variables ?? {}
+  s.history = v.alarms ?? []
+  s.memo = v.memo ?? ''
   s.dynamics.rack = v.rack ?? freshRack()
   s.dynamics.wear = v.wear ?? true
   s.dynamics.report = undefined

@@ -65,6 +65,7 @@ export type Block = {
   line: number
   file?: string
   write?: MacroWrite
+  frame?: Registers
   modal: Modal
   segments: Segment[]
   stop: 'pause' | 'optional' | 'end' | null
@@ -227,14 +228,14 @@ export function planProgram(text: string, start: StartState): Plan {
   let lookAheadBarrier = -1
   let count = 0,
     compStart = -1
-  for (const { code, line, file, write, barrier } of expand(text, start)) {
+  for (const { code, line, file, write, barrier, frame } of expand(text, start)) {
     const fail = (message: string): never => {
       throw new ProgramError(line, message, file)
     }
     if (blocks.length >= 50000) fail('Expanded program is too long.')
     if (barrier) lookAheadBarrier = line
     if (write) {
-      blocks.push({ line, file, write, modal: { ...state }, segments: [], stop: null })
+      blocks.push({ line, file, frame, write, modal: { ...state }, segments: [], stop: null })
       continue
     }
     const parsed = readLine(code, start.blockDelete, fail, state.metric, settings)
@@ -564,6 +565,7 @@ export function planProgram(text: string, start: StartState): Plan {
     blocks.push({
       line,
       file,
+      frame,
       modal: { ...state },
       segments,
       stop,

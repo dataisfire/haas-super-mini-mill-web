@@ -19,7 +19,14 @@ type Context = {
   modal: { metric: boolean }
   settings?: { 9: string }
 }
-type Instruction = { code: string; line: number; file?: string; barrier: boolean; write?: MacroWrite }
+type Instruction = {
+  code: string
+  line: number
+  file?: string
+  barrier: boolean
+  write?: MacroWrite
+  frame?: Registers
+}
 type Fail = (msg: string) => never
 
 // Only user variables belong to this interpreter. Never map system parameters
@@ -273,9 +280,17 @@ function callWords(code: string, macro: boolean, metric: boolean, fail: Fail) {
 export function* expand(text: string, ctx: Context): Generator<Instruction> {
   const programs = new Map<number, { text: string; name: string } | null>(),
     cache = new Map<number, ReturnType<typeof unit>>()
+  const root: Registers = {}
+  for (let n = 1; n <= 33; n++) if (ctx.variables?.[n] !== undefined) root[n] = ctx.variables[n]
   let current = unit(text, ctx.blockDelete),
-    locals: Registers = {},
+    locals = root,
     barrier = false
+  // G65 gets its own local bank. Share one immutable display snapshot across
+  // adjacent blocks until the bank changes or the call returns.
+  let frame: Registers | undefined
+  const capture = () => {
+    frame = locals === root ? undefined : { ...locals }
+  }
   const globals = { ...ctx.variables }
   const calls: { caller: typeof current; at: number; entry: number; left: number; locals: Registers }[] = []
   const metric = ctx.settings ? ctx.settings[9] === 'MM' : ctx.modal.metric
@@ -328,8 +343,10 @@ export function* expand(text: string, ctx: Context): Generator<Instruction> {
       const bank = id < 100 ? locals : globals
       if (Number.isNaN(v)) delete bank[id]
       else bank[id] = v
+      if (bank === locals) capture()
       yield {
         code: '',
+        frame,
         line,
         file: current.file,
         barrier,
@@ -365,7 +382,10 @@ export function* expand(text: string, ctx: Context): Generator<Instruction> {
         next = cache.get(target)!
       }
       calls.push({ caller: current, at: line, entry, left: count, locals })
-      if (macro) locals = args
+      if (macro) {
+        locals = args
+        capture()
+      }
       current = next
       line = entry - 1
       barrier = true
@@ -379,13 +399,14 @@ export function* expand(text: string, ctx: Context): Generator<Instruction> {
         line = call.at
         current = call.caller
         locals = call.locals
+        capture()
         calls.pop()
       }
       barrier = true
       continue
     }
     if (calls.length && /M0*(?:30|2)(?![\d.])/.test(code)) fail('Use M99 to return from a subprogram.')
-    yield { code, line, file: current.file, barrier }
+    yield { code, line, file: current.file, barrier, frame }
     barrier = false
   }
   if (calls.length) throw new ProgramError(calls[0].at, 'Subprogram needs M99.')

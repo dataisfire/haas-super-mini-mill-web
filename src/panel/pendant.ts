@@ -1,5 +1,6 @@
 import { SETTINGS, type SettingId } from '../cnc/settings'
 import { Controller } from '../cnc/controller'
+import { register } from '../cnc/macros'
 import { AXES, TOOL_COUNT, clamp, toolLength, type Axis, type ToolOffset } from '../cnc/machine'
 import { MAX_CHARS, planProgram, type Plan } from '../cnc/planner'
 import type { NCProgram } from '../cnc/programs'
@@ -7,6 +8,10 @@ import type { Dialog, Display, Mode, View } from '../cnc/types'
 import { modes, shifted } from './keys'
 
 const storageKey = 'sminimill-programs-v1'
+export const macroNumber = (i: number) => (i < 33 ? i + 1 : i + 9967)
+export const macroCount = 1033
+export const alarmTabs = ['Active Alarm', 'Messages', 'Alarm History', 'Key History']
+export const currentTabs = ['Active Codes', 'Tool Table', 'Timers', 'Macro Vars']
 export const offsetFields = ['length', 'wear', 'diameter', 'diaWear'] as const
 const displayMap: Record<string, Display> = {
   PROGRAM: 'program',
@@ -40,6 +45,12 @@ export class Pendant extends Controller {
   input = ''
   shift = false
   alarmIndex = 0
+  alarmTab = 0
+  keyIndex = 0
+  keyHistory: string[] = []
+  memo = ''
+  macroIndex = 0
+  clearMacro = false
   cursor = 0
   offsetTab: 'tool' | 'work' = 'tool'
   row = 0
@@ -209,20 +220,84 @@ export class Pendant extends Controller {
   }
   show(display: Display) {
     this.cancelJog()
+    this.clearMacro = false
     this.input = ''
     if (display === 'graphics' && this.active && !this.isGraphics)
       return this.inform('Stop the cycle before selecting Graphics.')
     if (this.display === display) {
       if (display === 'offset') this.switchOffset(this.offsetTab === 'work' ? 'tool' : 'work')
-      if (display === 'position') this.posTab = (this.posTab + 1) % 4
-      if (display === 'current') this.currentTab = (this.currentTab + 1) % 3
+      if (display === 'position') this.posTab = (this.posTab + 1) % 5
+      if (display === 'current') this.currentTab = (this.currentTab + 1) % currentTabs.length
+      if (display === 'alarms') this.alarmTab = (this.alarmTab + 1) % alarmTabs.length
     } else {
       this.back = this.display
       this.display = display
       if (display === 'current') this.currentTab = 0
+      if (display === 'alarms') this.alarmTab = this.alarm || !this.history.length ? 0 : 2
       if (display === 'offset') this.switchOffset(this.offsetTab)
     }
     this.changed()
+  }
+  override fault(message: string, line: number | null = null, source?: string) {
+    this.alarmIndex = this.alarmTab = 0
+    this.clearMacro = false
+    this.input = ''
+    return super.fault(message, line, source)
+  }
+  chooseTab(index: number) {
+    if (this.display === 'alarms') this.alarmTab = index
+    if (this.display === 'current') this.currentTab = index
+    this.input = ''
+    this.clearMacro = false
+    this.changed()
+  }
+  get macroPage() {
+    return this.display === 'current' && this.currentTab === 3
+  }
+  macroValue(i: number) {
+    const n = macroNumber(i)
+    const bank =
+      this.active && !this.isGraphics && n <= 33 && this.block?.frame ? this.block.frame : this.variables
+    return bank[n]
+  }
+  private macroSearch() {
+    const id = register(Number(this.input.trim().replace(/^#/, '')))
+    this.input = ''
+    if (id <= 0) return this.inform('Select #1–33 or #10000–10999.')
+    this.macroIndex = id < 100 ? id - 1 : id - 9967
+    this.changed()
+  }
+  private setMacro(clear = 0) {
+    if (this.locked) return
+    const v = clear ? 0 : Number(this.input)
+    if (!clear && (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(this.input.trim()) || Math.abs(v) > 999999))
+      return this.inform('Enter a value from −999999 to 999999.')
+    if (this.status === 'complete') this.reset()
+    const count = clear === 3 ? macroCount : clear === 2 ? 8 : 1
+    const start = clear === 3 ? 0 : clear === 2 ? 8 * Math.floor(this.macroIndex / 8) : this.macroIndex
+    for (let i = start; i < Math.min(macroCount, start + count); i++) this.variables[macroNumber(i)] = v
+    this.input = ''
+    this.clearMacro = false
+    this.changed()
+  }
+  private findAlarm() {
+    const query = this.input.trim().toLowerCase()
+    this.input = ''
+    this.alarmTab = 2
+    for (let i = 1; i <= this.history.length; i++) {
+      const at = (this.alarmIndex + i) % this.history.length
+      const a = this.history[at]
+      if (
+        (a.message + ' ' + a.file + (a.line === null ? '' : ' L' + (a.line + 1)))
+          .toLowerCase()
+          .includes(query)
+      ) {
+        this.alarmIndex = at
+        this.changed()
+        return
+      }
+    }
+    this.inform('No matching alarms.')
   }
   switchOffset(tab: 'work' | 'tool') {
     this.offsetTab = tab
@@ -277,10 +352,16 @@ export class Pendant extends Controller {
   }
   moveCursor(amount: number, horizontal = false) {
     const next = (v: number, max: number) => clamp(v + amount, 0, max)
-    if (this.display === 'alarms')
-      this.alarmIndex = next(this.alarmIndex, Math.max(0, this.history.length - 1))
-    else if (this.display === 'current' && horizontal) this.currentTab = next(this.currentTab, 2)
-    else if (this.display === 'list') this.listIndex = next(this.listIndex, this.library.length - 1)
+    if (this.display === 'alarms') {
+      if (horizontal) return this.chooseTab(next(this.alarmTab, alarmTabs.length - 1))
+      if (this.alarmTab === 3) this.keyIndex = next(this.keyIndex, Math.max(0, this.keyHistory.length - 1))
+      if (this.alarmTab === 2) this.alarmIndex = next(this.alarmIndex, Math.max(0, this.history.length - 1))
+    } else if (this.display === 'current' && horizontal)
+      return this.chooseTab(next(this.currentTab, currentTabs.length - 1))
+    else if (this.macroPage) {
+      if (this.input && Math.abs(amount) === 1) return this.macroSearch()
+      this.macroIndex = next(this.macroIndex, macroCount - 1)
+    } else if (this.display === 'list') this.listIndex = next(this.listIndex, this.library.length - 1)
     else if (this.display === 'offset') {
       const work = this.offsetTab === 'work'
       if (horizontal) this.column = next(this.column, work ? 2 : 3)
@@ -289,7 +370,7 @@ export class Pendant extends Controller {
       if (horizontal) return this.cycleSetting(this.settingIndex, Math.sign(amount))
       this.settingIndex = next(this.settingIndex, SETTINGS.length - 1)
     } else if (this.display === 'position') {
-      if (horizontal) this.posTab = next(this.posTab, 3)
+      if (horizontal) this.posTab = next(this.posTab, 4)
       else this.axis = AXES[next(AXES.indexOf(this.axis), 2)]
     } else this.cursor = next(this.cursor, this.lines.length - 1)
     this.changed()
@@ -303,6 +384,16 @@ export class Pendant extends Controller {
   }
   type(text: string) {
     if (!this.powered || this.emergency || this.active) return
+    if (this.macroPage && this.clearMacro) {
+      if (/^[123]$/.test(text)) return this.setMacro(Number(text))
+      return this.inform('Choose 1–3 or CANCEL.')
+    }
+    if (this.display === 'alarms' && this.alarmTab === 1) {
+      this.memo = (this.memo + text).slice(0, 512)
+      this.shift = false
+      this.changed()
+      return
+    }
     if (this.display === 'position' && /^[XYZ]$/i.test(text)) this.axis = text.toLowerCase() as Axis
     this.input = (this.input + text).slice(0, 512)
     this.shift = false
@@ -334,6 +425,11 @@ export class Pendant extends Controller {
     this.changed()
   }
   confirm() {
+    if (this.macroPage) return this.setMacro()
+    if (this.display === 'alarms') {
+      if (this.alarmTab === 1) return this.type('\n')
+      return this.findAlarm()
+    }
     if (this.display === 'offset') {
       if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(this.input.trim())) return this.inform('Enter a number.')
       return this.putOffset(Number(this.input) * this.unitScale)
@@ -364,7 +460,8 @@ export class Pendant extends Controller {
     this.changed()
   }
   cycle() {
-    if (this.mode === 'MDI' && this.input && !this.active && this.display !== 'offset') this.edit('INSERT')
+    if (this.macroPage && this.clearMacro) return this.inform('Complete or cancel the macro edit.')
+    if (this.mode === 'MDI' && this.input && !this.active && this.display === 'program') this.edit('INSERT')
     const isNew = !this.active
     const graphic = this.display === 'graphics'
     if (!this.start(this.source, graphic, this.fileName)) return
@@ -390,6 +487,18 @@ export class Pendant extends Controller {
   }
   press(key: string) {
     this.notice = ''
+    if (
+      this.powered &&
+      !(
+        this.display === 'alarms' &&
+        this.alarmTab === 3 &&
+        ['UP', 'DOWN', 'PAGE UP', 'PAGE DOWN', 'HOME', 'END'].includes(key)
+      )
+    ) {
+      this.keyHistory.unshift(key)
+      this.keyHistory.length = Math.min(2000, this.keyHistory.length)
+      this.keyIndex = 0
+    }
     if (key === 'POWER ON' || key === 'POWER OFF') {
       this.power(key === 'POWER ON')
       this.input = ''
@@ -403,6 +512,7 @@ export class Pendant extends Controller {
     if (key === 'HELP') return this.open('help')
     if (!this.powered || this.emergency) return this.inform('')
     if (key === 'RESET') {
+      this.clearMacro = false
       this.input = ''
       this.shift = false
       this.cursor = 0
@@ -414,7 +524,28 @@ export class Pendant extends Controller {
     if (key === 'POWER UP') return this.home(undefined, true)
     if (key === 'RECOVER' || key === 'ALARMS') {
       this.alarmIndex = 0
+      if (key === 'RECOVER' && this.display === 'alarms') return this.chooseTab(0)
       return this.show(key === 'ALARMS' || this.alarm || this.workProbeMounted ? 'alarms' : 'diagnostic')
+    }
+    if (this.display === 'alarms') {
+      if (key === 'F1') return this.findAlarm()
+      if (this.alarmTab === 1 && ['CANCEL', 'DELETE', 'ERASE PROGRAM'].includes(key)) {
+        this.memo =
+          key === 'CANCEL'
+            ? this.memo.slice(0, -1)
+            : key === 'DELETE'
+              ? this.memo.slice(0, Math.max(0, this.memo.lastIndexOf('\n')))
+              : ''
+        this.changed()
+        return
+      }
+    }
+    if (this.macroPage && (key === 'ORIGIN' || (key === 'CANCEL' && this.clearMacro))) {
+      if (this.locked) return
+      this.clearMacro = key === 'ORIGIN'
+      this.input = ''
+      this.changed()
+      return
     }
     if (key === 'F1' && this.display === 'offset') return this.confirm()
     if (key === 'F1') return this.open('programs')

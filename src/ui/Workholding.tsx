@@ -69,7 +69,7 @@ export function Workholding({ s }: { s: Pendant }) {
     g.textAlign = 'center'
     const y0 = -depth / 2 - gap / 2,
       y1 = depth / 2 + gap / 2
-    for (const y of [y0 - 18, y1]) {
+    for (const y of [y0 - liner - 18, y1 + liner]) {
       g.fillStyle = '#3d648a'
       g.fillRect(-76, y, 152, 18)
       g.fillStyle = '#f1f7fa'
@@ -137,36 +137,35 @@ export function Workholding({ s }: { s: Pendant }) {
       </div>
       <div className="review-grid">
         <div>
-          <canvas
-            width="990"
-            height="600"
-            ref={board}
-            aria-label="Drag stock along the jaws"
-            style={{
-              width: '100%',
-              display: 'block',
-              borderRadius: 8,
-              cursor: 'ew-resize',
-              touchAction: 'none',
-            }}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              drag.current = shift - (e.clientX * 330) / e.currentTarget.getBoundingClientRect().width
-            }}
-            onPointerMove={(e) => {
-              if (drag.current !== null)
-                x(
-                  clamp(
-                    Math.round(
-                      (drag.current + (330 * e.clientX) / e.currentTarget.getBoundingClientRect().width) * 10,
-                    ) / 10,
-                    -max,
-                    max,
-                  ),
-                )
-            }}
-            onLostPointerCapture={() => (drag.current = null)}
-          />
+          <div className="setup-plot">
+            <canvas
+              width="990"
+              height="600"
+              ref={board}
+              aria-label="Drag stock along the jaws"
+              className="setup-map"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                drag.current =
+                  (Number.isFinite(shift) ? shift : 0) -
+                  (e.clientX * 330) / e.currentTarget.getBoundingClientRect().width
+              }}
+              onPointerMove={(e) => {
+                if (drag.current !== null)
+                  x(
+                    clamp(
+                      Math.round(
+                        (drag.current + (330 * e.clientX) / e.currentTarget.getBoundingClientRect().width) *
+                          10,
+                      ) / 10,
+                      -max,
+                      max,
+                    ),
+                  )
+              }}
+              onLostPointerCapture={() => (drag.current = null)}
+            />
+          </div>
           <small>
             Drag left or right. Teal shows the supports. Amber marks recessed areas underneath. Preview
             dimensions in mm.
@@ -223,7 +222,7 @@ export function Workholding({ s }: { s: Pendant }) {
         </label>
         {(
           [
-            ['X offset (±40 mm)', shift, x],
+            ['X offset (±' + max + ' mm)', shift, x],
             ['Parallels (30–41 mm)', parallel, h],
             ['Jaw liners (0–10 mm)', liner, d],
             ['Parallel inset (mm)', inset, move],

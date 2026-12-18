@@ -1,3 +1,21 @@
+import {
+  Box,
+  Drill,
+  ScanLine,
+  SquareStack,
+  Crosshair,
+  FileCode2,
+  FolderInput,
+  ClipboardCheck,
+  History,
+  ChartNoAxesColumn,
+  Gauge,
+  Save,
+  Aperture,
+  Wrench,
+  GraduationCap,
+  Boxes,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { Pendant } from '../panel/pendant'
 import { factoryTools, TOOLS, projection, fmt, type Tool } from '../cnc/machine'
@@ -276,6 +294,43 @@ function Store({ s }: Props) {
     </>
   )
 }
+const groups = [
+  {
+    name: 'Setup',
+    items: [
+      ['Workholding', SquareStack],
+      ['Tooling', Drill],
+      ['Fixture CAD', Box],
+      ['Probe', Crosshair],
+    ],
+  },
+  {
+    name: 'Program',
+    items: [
+      ['Fusion', FolderInput],
+      ['VPS', FileCode2],
+      ['Verify', ClipboardCheck],
+    ],
+  },
+  {
+    name: 'Results',
+    items: [
+      ['Inspect', ScanLine],
+      ['Replay', History],
+      ['Report', ChartNoAxesColumn],
+    ],
+  },
+  {
+    name: 'Machine',
+    items: [
+      ['Calibrate', Gauge],
+      ['Service', Wrench],
+      ['Practice', GraduationCap],
+      ['Camera', Aperture],
+      ['Save / load', Save],
+    ],
+  },
+] as const
 export function Workshop({ s }: Props) {
   const [tab, select] = useState(
     s.practice !== undefined
@@ -288,72 +343,84 @@ export function Workshop({ s }: Props) {
   )
   return (
     <div className="workshop">
-      <nav>
-        {[
-          'Inspect',
-          'Replay',
-          'Verify',
-          'Report',
-          'Tooling',
-          'Workholding',
-          'Fixture CAD',
-          'Probe',
-          'Calibrate',
-          'Service',
-          'Practice',
-          'VPS',
-          'Fusion',
-          'Save / load',
-          'Camera',
-        ].map((t) => (
-          <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
-            {t}
-          </button>
+      <nav aria-label="Workshop pages">
+        {groups.map(({ name, items }) => (
+          <div key={name}>
+            <strong>{name}</strong>
+            {items.map(([t, Icon]) => (
+              <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
+                <Icon aria-hidden size={16} />
+                {t}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
-      {tab === 'Service' ? (
-        <Service s={s} />
-      ) : tab === 'Practice' ? (
-        <Practice s={s} />
-      ) : tab === 'Fixture CAD' ? (
-        <FixtureImport s={s} />
-      ) : tab === 'Fusion' ? (
-        <Cam s={s} />
-      ) : tab === 'Probe' ? (
-        <Probe s={s} />
-      ) : tab === 'Calibrate' ? (
-        <Calibration s={s} />
-      ) : tab === 'Verify' ? (
-        <Verify s={s} />
-      ) : tab === 'Report' ? (
-        <ReportView report={s.dynamics.report} />
-      ) : tab === 'Inspect' || tab === 'Replay' ? (
-        <Inspection key={tab} s={s} replay={tab === 'Replay'} />
-      ) : tab === 'Tooling' ? (
-        <Tooling s={s} />
-      ) : tab === 'Workholding' ? (
-        <Workholding s={s} />
-      ) : tab === 'VPS' ? (
-        <Templates s={s} />
-      ) : tab === 'Save / load' ? (
-        <Store s={s} />
-      ) : (
-        <>
-          <p>
-            Use a slow orbit, brighter reflections and longer camera transitions in the 3D views. Drag to stop
-            the orbit. Top view stays fixed for inspection.
-          </p>
-          <button
-            onClick={() => {
-              s.cinematic = !s.cinematic
-              s.setView('inside')
-              s.close()
-            }}
-          >
-            {s.cinematic ? 'Disable' : 'Enable'} cinematic camera
-          </button>
-        </>
-      )}
+      <label className="workshop-switch">
+        <Boxes size={18} />
+        Workshop page
+        <select value={tab} onChange={(e) => select(e.target.value)}>
+          {groups.map(({ name, items }) => (
+            <optgroup label={name} key={name}>
+              {items.map(([t]) => (
+                <option key={t}>{t}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <div className="workshop-pane" key={tab}>
+        <div className="workshop-heading">
+          <h3>{tab}</h3>
+          <span title={s.fileName}>{s.fileName}</span>
+          <strong>
+            Op {s.stock.operations.length + 1} · G{s.modal.wcs}
+          </strong>
+        </div>
+        {tab === 'Service' ? (
+          <Service s={s} />
+        ) : tab === 'Practice' ? (
+          <Practice s={s} />
+        ) : tab === 'Fixture CAD' ? (
+          <FixtureImport s={s} />
+        ) : tab === 'Fusion' ? (
+          <Cam s={s} />
+        ) : tab === 'Probe' ? (
+          <Probe s={s} />
+        ) : tab === 'Calibrate' ? (
+          <Calibration s={s} />
+        ) : tab === 'Verify' ? (
+          <Verify s={s} />
+        ) : tab === 'Report' ? (
+          <ReportView report={s.dynamics.report} />
+        ) : tab === 'Inspect' || tab === 'Replay' ? (
+          <Inspection key={tab} s={s} replay={tab === 'Replay'} />
+        ) : tab === 'Tooling' ? (
+          <Tooling s={s} />
+        ) : tab === 'Workholding' ? (
+          <Workholding s={s} />
+        ) : tab === 'VPS' ? (
+          <Templates s={s} />
+        ) : tab === 'Save / load' ? (
+          <Store s={s} />
+        ) : (
+          <>
+            <p>
+              Use a slow orbit, brighter reflections and longer camera transitions in the 3D views. Drag to
+              stop the orbit. Top view stays fixed for inspection.
+            </p>
+            <button
+              onClick={() => {
+                s.cinematic = !s.cinematic
+                s.setView('inside')
+                s.close()
+              }}
+            >
+              {s.cinematic ? 'Disable' : 'Enable'} cinematic camera
+            </button>
+          </>
+        )}
+      </div>
     </div>
   )
 }

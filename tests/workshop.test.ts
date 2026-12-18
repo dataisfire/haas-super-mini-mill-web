@@ -67,9 +67,9 @@ test('Rear coolant hose stops an otherwise clear plunge before contact', () => {
   assert.match(h!.reason, /Coolant hose/)
   assert.ok(h!.at > 0 && h!.at < 1)
 })
-test('Current Commands cycles through codes, pockets and timers', () => {
+test('Current Commands cycles through codes, pockets, timers and macro variables', () => {
   const s = new Pendant([{ name: 'test.nc', text: 'M30' }])
-  for (const i of [0, 1, 2, 0]) {
+  for (const i of [0, 1, 2, 3, 0]) {
     s.press('CURRENT COMMANDS')
     assert.equal(s.currentTab, i)
   }
