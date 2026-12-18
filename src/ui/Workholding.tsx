@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Pendant } from '../panel/pendant'
+import { contactAreas, remount, reorient, turns, type Turn } from '../cnc/operations'
+import { blankError } from '../cnc/stock'
+import { clamp, fmt, VISE } from '../cnc/machine'
+
+export function Workholding({ s }: { s: Pendant }) {
+  const stock = s.stock,
+    b = stock.blank
+  const [op, turn] = useState<Turn>(turns[0])
+  const [shift, x] = useState(b.shift ?? 0),
+    [parallel, h] = useState(b.parallel ?? 39),
+    [liner, d] = useState(b.liner ?? 0)
+  const [inset, move] = useState(b.inset ?? 8),
+    [datum, wcs] = useState(0),
+    [error, report] = useState('')
+  const [installed, install] = useState(true)
+  const board = useRef<HTMLCanvasElement>(null)
+  const preview = useMemo(() => {
+    try {
+      return { part: reorient(stock, op), issue: '' }
+    } catch (e) {
+      return { part: stock, issue: e instanceof Error ? e.message : String(e) }
+    }
+  }, [stock, op, stock.revision])
+  const { part } = preview
+  const { width, depth } = part.blank
+  const setup = { ...part.blank, parallel, shift, liner, inset }
+  const reason = preview.issue || blankError(setup)
+  const area = useMemo(
+    () => (reason ? undefined : contactAreas(part, setup)),
+    [part, parallel, shift, liner, inset, reason],
+  )
+  const gap = s.viseOpen ? s.jawGap : 0
+  const max = Math.min(40, width / 2 - 5)
+  const drag = useRef<number | null>(null)
+  const stop = reason || s.setupBlock(setup) || (!installed ? 'Install both parallels.' : area?.error)
+  const plate = useMemo(() => {
+    const surface = document.createElement('canvas')
+    const { cols, rows, heights } = part
+    surface.width = cols
+    surface.height = rows
+    const g = surface.getContext('2d')!
+    const img = g.createImageData(cols, rows)
+    for (let i = 0; i < heights.length; i++) {
+      const k = 4 * ((rows - 1 - Math.floor(i / cols)) * cols + (i % cols))
+      const low = part.layers.get(i)?.[0] ?? -part.height
+      const dim = 0.95 + (heights[i] / part.height) * 0.75
+      const hollow = low > -part.height + 0.001
+      img.data[k] = hollow ? 207 : 185 * dim
+      img.data[k + 1] = hollow ? 147 : 214 * dim
+      img.data[k + 2] = hollow ? 70 : 235 * dim
+      img.data[k + 3] = heights[i] <= -part.height + 1e-5 ? 0 : 235
+    }
+    g.putImageData(img, 0, 0)
+    return surface
+  }, [part, stock.revision])
+  useEffect(() => {
+    const c = board.current!,
+      g = c.getContext('2d')!
+    g.setTransform(3, 0, 0, 3, 495, 300)
+    g.fillStyle = '#102337'
+    g.fillRect(-165, -100, 330, 200)
+    if (reason) return
+    g.fillStyle = '#233d55'
+    for (let i = -160; i <= 160; i += 10) g.fillRect(i, -100, 0.25, 200)
+    for (let i = -100; i <= 100; i += 10) g.fillRect(-165, i, 330, 0.25)
+    g.font = 'bold 8px Segoe UI'
+    g.textAlign = 'center'
+    const y0 = -depth / 2 - gap / 2,
+      y1 = depth / 2 + gap / 2
+    for (const y of [y0 - 18, y1]) {
+      g.fillStyle = '#3d648a'
+      g.fillRect(-76, y, 152, 18)
+      g.fillStyle = '#f1f7fa'
+      g.fillText(y < 0 ? 'FIXED JAW' : 'MOVING JAW', 0, y + 12)
+    }
+    if (liner) {
+      g.fillStyle = '#7894ab'
+      g.fillRect(-76, y0 - liner, 152, liner)
+      g.fillRect(-76, y1, 152, liner)
+    }
+    g.drawImage(plate, shift - width / 2, y0, width, depth)
+    g.strokeStyle = '#eaf6ff'
+    g.lineWidth = 0.8
+    g.strokeRect(shift - width / 2, y0, width, depth)
+    if (installed) {
+      for (const y of [y0 + inset, y0 + depth - inset]) {
+        g.fillStyle = '#2cb49a59'
+        g.fillRect(-70, y - 5, 140, 10)
+        g.strokeStyle = '#026b62'
+        g.strokeRect(-70, y - 5, 140, 10)
+      }
+    }
+    g.setLineDash([3, 2])
+    g.strokeStyle = '#678099'
+    g.beginPath()
+    g.moveTo(0, -95)
+    g.lineTo(0, 95)
+    g.stroke()
+    g.setLineDash([])
+    g.fillStyle = '#103755'
+    g.fillRect(shift - 24, -gap / 2 - 7, 48, 14)
+    g.fillStyle = '#fff'
+    g.fillText('X ' + fmt(shift, 1), shift, 3 - gap / 2)
+  }, [reason, plate, shift, width, depth, gap, liner, inset, installed])
+  function apply() {
+    try {
+      remount(s, op, setup, datum)
+      s.setView('inside')
+      s.close()
+      s.inform(
+        'Op ' +
+          (s.stock.operations.length + 1) +
+          ' clamped · ' +
+          (datum ? 'G' + datum + ' at stock top' : 'Offsets unchanged'),
+      )
+    } catch (e) {
+      report(String(e))
+    }
+  }
+  return (
+    <>
+      <div className="report-title">
+        <b>
+          05-0002 · Op {stock.operations.length + 1} · {s.viseOpen ? 'Vise open' : 'Clamped'}
+        </b>
+        <button
+          disabled={!!s.setupBlock()}
+          onClick={() => {
+            s.toggleVise()
+            report('')
+          }}
+        >
+          {s.viseOpen ? 'Close vise' : 'Open vise'}
+        </button>
+      </div>
+      <div className="review-grid">
+        <div>
+          <canvas
+            width="990"
+            height="600"
+            ref={board}
+            aria-label="Drag stock along the jaws"
+            style={{
+              width: '100%',
+              display: 'block',
+              borderRadius: 8,
+              cursor: 'ew-resize',
+              touchAction: 'none',
+            }}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              drag.current = shift - (e.clientX * 330) / e.currentTarget.getBoundingClientRect().width
+            }}
+            onPointerMove={(e) => {
+              if (drag.current !== null)
+                x(
+                  clamp(
+                    Math.round(
+                      (drag.current + (330 * e.clientX) / e.currentTarget.getBoundingClientRect().width) * 10,
+                    ) / 10,
+                    -max,
+                    max,
+                  ),
+                )
+            }}
+            onLostPointerCapture={() => (drag.current = null)}
+          />
+          <small>
+            Drag left or right. Teal shows the supports. Amber marks recessed areas underneath. Preview
+            dimensions in mm.
+          </small>
+        </div>
+        <div className="review-info">
+          <strong>Contact preview</strong>
+          {area?.sides.map((v, i) => (
+            <div key={i}>
+              <b>
+                {i ? 'Fixed' : 'Moving'} jaw · {fmt(v.jaw, 0)} mm²
+              </b>
+              <p>Support {installed ? fmt(v.base, 0) : 0} mm²</p>
+              <progress
+                aria-label={(i ? 'Rear' : 'Front') + ' support coverage'}
+                value={installed ? v.base : 0}
+                max={v.possible || 1}
+              />
+            </div>
+          ))}
+          <small>
+            Grip {fmt(area?.grip ?? 0, 1)} mm · geometric contact only. Check stability separately.
+          </small>
+          <button disabled={!s.viseOpen} onClick={() => install(!installed)}>
+            {installed ? 'Remove parallels' : 'Install parallels'}
+          </button>
+        </div>
+      </div>
+      <div className="job-fields">
+        <label>
+          Orientation
+          <select
+            value={op}
+            onChange={(e) => {
+              turn(e.target.value as Turn)
+              report('')
+            }}
+          >
+            {turns.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Datum after clamping
+          <select value={datum} onChange={(e) => wcs(+e.target.value)}>
+            <option value={0}>Keep offsets</option>
+            {[54, 55, 56, 57, 58, 59].map((v) => (
+              <option key={v} value={v}>
+                G{v} · top center
+              </option>
+            ))}
+          </select>
+        </label>
+        {(
+          [
+            ['X offset (±40 mm)', shift, x],
+            ['Parallels (30–41 mm)', parallel, h],
+            ['Jaw liners (0–10 mm)', liner, d],
+            ['Parallel inset (mm)', inset, move],
+          ] as const
+        ).map(([label, v, set]) => (
+          <label key={label}>
+            {label}
+            <input
+              type="number"
+              step="0.1"
+              value={Number.isFinite(v) ? v : ''}
+              onChange={(e) => set(e.target.valueAsNumber)}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="review-track">
+        <span>Jaw gap {fmt(gap, 1)} mm</span>
+        <input
+          aria-label="Adjust jaw gap"
+          type="range"
+          min="0"
+          max={VISE.gap}
+          step=".1"
+          disabled={!s.viseOpen}
+          value={gap}
+          onChange={(e) => {
+            s.jawGap = +e.target.value
+            s.changed()
+          }}
+        />
+        <button className="primary-action" disabled={!s.viseOpen || !!stop} onClick={apply}>
+          Clamp setup
+        </button>
+      </div>
+      <small role={stop || error ? 'alert' : 'status'}>
+        {stop ||
+          error ||
+          'Clamp setup closes the remaining gap and applies the preview. Closing the vise alone discards the preview.'}
+      </small>
+    </>
+  )
+}

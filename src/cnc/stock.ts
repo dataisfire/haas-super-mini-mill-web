@@ -34,6 +34,9 @@ export function blankError(blank: Blank) {
       return axis + ' must be ' + min + '–' + max + ' mm, with up to one decimal place.'
   }
   const { shift = 0, parallel = 39, liner = 0 } = blank
+  const inset = blank.inset ?? 8
+  if (!(inset >= 5 && inset <= blank.depth / 2 - 5))
+    return 'Keep parallel centers at least 5 mm from the jaw and the midline.'
   if (
     !Number.isFinite(shift + parallel + liner) ||
     Math.abs(shift) > Math.min(40, blank.width / 2 - 5) ||
@@ -148,7 +151,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
   return Math.min(
     box(SMM.table.width / 2, -SMM.table.depth / 2 - shift, SMM.table.depth / 2 - shift, -stock.top),
     ...[-1, 1].flatMap((sign) => {
-      const y = sign * (stock.halfY - 8),
+      const y = sign * (stock.halfY - (stock.blank.inset ?? 8)),
         jaw = sign * (stock.halfY + liner / 2)
       return [
         box(70, y - 5, y + 5, -stock.blank.height),
@@ -182,6 +185,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
 }
 
 export class Stock {
+  operations: string[] = []
   through = false
   layers = new Map<number, number[]>()
   get height() {

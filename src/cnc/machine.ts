@@ -122,6 +122,7 @@ export type Blank = Readonly<{
   shift?: number
   parallel?: number
   liner?: number
+  inset?: number
   material: keyof typeof MATERIALS
 }>
 export const DEFAULT_BLANK: Blank = { width: 160, depth: 100, height: 32, material: 'aluminum' }

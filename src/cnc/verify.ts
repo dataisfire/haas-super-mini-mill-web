@@ -1,5 +1,6 @@
 import { Controller } from './controller'
 import { copy } from './review'
+import { contactAreas } from './operations'
 import type { Report } from './dynamics'
 import type { NCProgram } from './programs'
 import type { Point } from './machine'
@@ -61,6 +62,10 @@ export async function verify(
     return stop('Home the machine, clear alarms, clamp the part and return to idle with a cutter.')
   if (s.doorOpen) warn('Door open. Close it before a live cycle.')
   if (!text.trim()) return stop('Select a program or enter an MDI block.')
+  const contact = contactAreas(s.stock)
+  if (contact.error) return stop(contact.error)
+  if (contact.sides.some((v) => v.base < v.possible * 0.75))
+    warn('Less than three quarters of a parallel footprint is supported. Review the contact map.')
   const sim = shadow(s)
   if (!sim.start(text, false, name)) return stop(sim.alarm || sim.message, sim.alarmLine ?? undefined)
   const plan = sim.plan!

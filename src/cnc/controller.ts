@@ -18,6 +18,7 @@ import {
   subtract,
   tip,
   SMM,
+  VISE,
   initialPockets,
   INCH,
   INCH_STEPS,
@@ -134,6 +135,7 @@ export class Controller {
   configuration = 0
   stock = new Stock()
   viseOpen = false
+  jawGap: number = VISE.gap
   operatorZero = { ...DEFAULT_POS }
   axis: Axis = 'x'
   step = 2
@@ -374,6 +376,7 @@ export class Controller {
     const reason = this.setupBlock()
     if (reason) return this.inform(reason)
     this.viseOpen = !this.viseOpen
+    this.jawGap = VISE.gap
     this.notice = ''
     this.changed()
     return true
@@ -393,6 +396,7 @@ export class Controller {
         return this.inform('STEP dimensions changed.')
       replacement.heights.set(profile.heights)
       replacement.layers = structuredClone(profile.layers)
+      replacement.through = replacement.heights.some((z) => z <= -replacement.height + 1e-5)
       replacement.imported = profile.name
     }
     this.recording = undefined

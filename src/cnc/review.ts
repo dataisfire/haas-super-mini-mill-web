@@ -21,6 +21,7 @@ export function copy(stock: Stock) {
   s.removed = stock.removed
   s.through = stock.through
   s.imported = stock.imported
+  s.operations = stock.operations.slice()
   return s
 }
 // Review never rewinds the live machine or writes registers.

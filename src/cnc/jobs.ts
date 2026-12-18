@@ -128,6 +128,7 @@ function snapshot(s: Pendant) {
   const { blank, heights, marks, removed, imported, layers } = s.stock
   return {
     blank,
+    operations: s.stock.operations,
     heights,
     marks,
     layers,
@@ -164,6 +165,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.heights.set(v.heights)
   stock.marks.set(v.marks)
   stock.layers = v.layers
+  stock.operations = v.operations ?? []
   stock.removed = v.removed
   stock.imported = v.imported
   stock.through = stock.heights.some((h) => h <= -stock.height + 1e-5)

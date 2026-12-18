@@ -143,6 +143,7 @@ export function Setup({ s }: { s: Pendant }) {
     shift: mounted.shift,
     parallel: mounted.parallel,
     liner: mounted.liner,
+    inset: mounted.inset === undefined ? undefined : Math.min(mounted.inset, Number(draft.depth) / 2 - 5),
     width: Number(draft.width),
     depth: Number(draft.depth),
     height: Number(draft.height),

@@ -4,7 +4,7 @@ import type { Stock } from '../cnc/stock'
 
 // Build the boundary of occupied columns. Coalesce equal runs across X so a
 // flat face takes two triangles per row even with multiple layers below it.
-export function layerGeometry(s: Stock) {
+export function layerGeometry(s: Stock, x0 = 0, y0 = 0, x1 = s.cols, y1 = s.rows) {
   const { cols, rows, pitchX, pitchY, halfX, halfY } = s
   const p: number[] = [],
     indices: number[] = []
@@ -28,19 +28,21 @@ export function layerGeometry(s: Stock) {
     }
   }
   let prev: number[][] = []
-  for (let row = 0; row < rows; row++) {
+  if (y0 > 0) for (let col = x0; col < x1; col++) prev[col] = intervals(s, (y0 - 1) * cols + col)
+  for (let row = y0; row < y1; row++) {
     const line: number[][] = []
     const front = z(row),
       back = z(row + 1)
-    let start = 0
-    for (let col = 0; col < cols; col++) {
+    let start = x0
+    if (x0 > 0) line[x0 - 1] = intervals(s, row * cols + x0 - 1)
+    for (let col = x0; col < x1; col++) {
       const a = intervals(s, row * cols + col),
         b = line[col - 1] ?? [],
         c = prev[col] ?? []
-      line.push(a)
+      line[col] = a
       const same = a.length === b.length && a.every((v, i) => v === b[i])
       if (!same) {
-        for (const y of b) quad(x(start), x(col), front, back, y, y)
+        if (col > x0) for (const y of b) quad(x(start), x(col), front, back, y, y)
         start = col
         wall(a, b, x(col), x(col), front, back)
         wall(b, a, x(col), x(col), back, front)
@@ -48,9 +50,9 @@ export function layerGeometry(s: Stock) {
       wall(a, c, x(col), x(col + 1), front, front)
       wall(c, a, x(col + 1), x(col), front, front)
       if (row === rows - 1) wall(a, [], x(col), x(col + 1), back, back)
-      if (col === cols - 1) {
-        for (const y of a) quad(x(start), halfX, front, back, y, y)
-        wall(a, [], halfX, halfX, front, back)
+      if (col === x1 - 1) {
+        for (const y of a) quad(x(start), x(x1), front, back, y, y)
+        if (x1 === cols) wall(a, [], halfX, halfX, front, back)
       }
     }
     prev = line

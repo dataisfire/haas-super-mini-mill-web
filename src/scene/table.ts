@@ -140,18 +140,41 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   const volume = mesh(parent, side.clone(), new T.BufferGeometry(), 0, stock.top, 0)
   volume.material.side = T.DoubleSide
   volume.visible = false
+  // A flipped part can have a large, unchanged pocket underneath. Update
+  // only the layer tiles touched by the cut and their adjoining walls.
+  const pieces = new Map<number, T.Mesh>()
+  const stride = 80
   let revision = -1
   function update() {
     if (stock.revision === revision) return
     revision = stock.revision
+    const wasLayered = volume.visible
     volume.visible = stock.layers.size > 0
     sides.visible = !volume.visible
     if (volume.visible) {
       top.visible = blank.visible = false
-      volume.geometry.dispose()
-      volume.geometry = layerGeometry(stock)
+      const dirty = stock.consumeDirty()
+      for (let y = 0; y < rows; y += stride)
+        for (let x = 0; x < cols; x += stride) {
+          if (
+            wasLayered &&
+            (x > dirty.right + 1 ||
+              x + stride <= dirty.left ||
+              y > dirty.top + 1 ||
+              y + stride <= dirty.bottom)
+          )
+            continue
+          const key = y * cols + x
+          const geometry = layerGeometry(stock, x, y, Math.min(x + stride, cols), Math.min(y + stride, rows))
+          const old = pieces.get(key)
+          if (old) {
+            old.geometry.dispose()
+            old.geometry = geometry
+          } else pieces.set(key, mesh(volume, volume.material, geometry))
+        }
       return
     }
+    if (wasLayered) stock.dirty = { left: 0, right: cols - 1, bottom: 0, top: rows - 1 }
     top.visible = stock.removed > 0 || !!stock.imported
     blank.visible = !top.visible
     if (!top.visible) {
@@ -196,7 +219,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
         }
       }
     for (const attribute of [pos, color, striae]) {
-      attribute.addUpdateRange(lo * cols * 3, (hi - lo + 1) * cols * 3)
+      attribute.addUpdateRange(lo * cols * attribute.itemSize, (hi - lo + 1) * cols * attribute.itemSize)
       attribute.needsUpdate = true
     }
     border.forEach((i, j) => sidePos.setY(2 * j, stock.heights[i]))
@@ -207,6 +230,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     update,
     coolant,
     dispose() {
+      for (const tile of pieces.values()) tile.geometry.dispose()
+      pieces.clear()
       for (const part of [top, blank, sides, volume]) {
         part.removeFromParent()
         part.geometry.dispose()
@@ -284,21 +309,23 @@ function clampVise(parent: T.Group) {
   return (s: Controller) => {
     const liner = s.stock.blank.liner ?? 0,
       h = s.stock.blank.parallel ?? 39
+    const gap = s.viseOpen ? s.jawGap : 0,
+      inset = s.stock.blank.inset ?? 8
     liners.forEach((item, i) => {
       item.visible = liner > 0
       item.scale.z = liner || 1
-      item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth)
+      item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth + gap)
     })
     parallels.children.forEach((p) => {
       p.scale.y = h / 39
       p.position.y = 73 + h / 2
     })
-    const opening = s.stock.blank.depth + 2 * liner + (s.viseOpen ? VISE.gap : 0)
+    const opening = s.stock.blank.depth + 2 * liner + gap
     moving.position.z = opening - 225
     cover.scale.z = opening / 315
     parallels.position.z = -(VISE.fixedY - s.stock.halfY - liner)
-    parallels.children[0].position.z = 8 - s.stock.halfY
-    parallels.children[1].position.z = s.stock.halfY - 8
+    parallels.children[0].position.z = inset - s.stock.halfY
+    parallels.children[1].position.z = s.stock.halfY - inset
   }
 }
 function toolSetter(parent: T.Group) {

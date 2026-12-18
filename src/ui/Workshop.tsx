@@ -5,6 +5,7 @@ import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
+import { Workholding } from './Workholding'
 import { ReportView, Verify } from './Report'
 
 type Props = { s: Pendant }
@@ -175,53 +176,6 @@ function Tooling({ s }: Props) {
     </>
   )
 }
-function Fixture({ s }: Props) {
-  const b = s.stock.blank
-  const [shift, x] = useState(b.shift ?? 0),
-    [parallel, h] = useState(b.parallel ?? 39),
-    [liner, d] = useState(b.liner ?? 0)
-  const [error, report] = useState('')
-  function clamp() {
-    const prev = s.stock
-    const profile = { ...b, name: prev.imported, heights: prev.heights, layers: prev.layers }
-    if (!s.replaceStock({ ...b, shift, parallel, liner }, profile)) return report(s.message)
-    s.stock.removed = prev.removed
-    s.stock.marks.set(prev.marks)
-    s.stock.through = prev.through
-    s.setView('inside')
-    s.close()
-  }
-  return (
-    <>
-      <p>
-        Reposition the mounted part on the single Haas vise. Both jaw plates receive matching liners. Your
-        existing cuts and G54 registers stay in place. Recheck your datum after clamping.
-      </p>
-      <div className="job-fields">
-        <NumberField title="X offset (±40 mm)" value={shift} change={x} />
-        <NumberField title="Parallels (30–41 mm)" value={parallel} change={h} />
-        <NumberField title="Jaw liners (0–10 mm)" value={liner} change={d} />
-      </div>
-      <div className="review-track">
-        <button
-          disabled={!!s.setupBlock()}
-          onClick={() => {
-            s.toggleVise()
-            report(s.viseOpen ? 'Vise open' : 'Vise closed')
-          }}
-        >
-          {s.viseOpen ? 'Close vise' : 'Open vise'}
-        </button>
-        <button disabled={!s.viseOpen} onClick={clamp}>
-          Clamp setup
-        </button>
-        <span role="status">
-          {error || s.setupBlock() || 'Jaw engagement ' + fmt(44.5 - parallel, 1) + ' mm'}
-        </span>
-      </div>
-    </>
-  )
-}
 function Templates({ s }: Props) {
   const [kind, pick] = useState('Pocket'),
     [id, select] = useState(1)
@@ -347,7 +301,7 @@ export function Workshop({ s }: Props) {
       ) : tab === 'Tooling' ? (
         <Tooling s={s} />
       ) : tab === 'Workholding' ? (
-        <Fixture s={s} />
+        <Workholding s={s} />
       ) : tab === 'VPS' ? (
         <Templates s={s} />
       ) : tab === 'Save / load' ? (
