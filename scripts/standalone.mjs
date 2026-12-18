@@ -5,15 +5,21 @@ import { readFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 import './notices.mjs'
 
 // Local reference copies are optional and stay outside the standalone
-// simulator. Only expose links if all three documents accompany this build.
+// simulator. Only expose links to documents that accompany this build.
 const documents = await readdir('release/references').catch(() => [])
 const offlinePdfs = [
   'Haas-Mill-Operators-Manual-96-8210-V.pdf',
   'SMINIMILL-Layout-2024-01.pdf',
   'Mini-Mill-Redefined.pdf',
-].every((file) => documents.includes(file))
+  'SMM-Torque-2023-11.pdf',
+  'Renishaw-OTS.pdf',
+  'Renishaw-OMP40-2.pdf',
+  'Renishaw-OTS-Guide.pdf',
+]
+  .filter((file) => documents.includes(file))
+  .join('|')
 const { output } = await build({
-  define: { 'import.meta.env.VITE_LOCAL_HAAS_PDFS': JSON.stringify(offlinePdfs ? 'yes' : 'no') },
+  define: { 'import.meta.env.VITE_LOCAL_HAAS_PDFS': JSON.stringify(offlinePdfs) },
   configFile: false,
   plugins: [react(), cadPlugin()],
   base: './',

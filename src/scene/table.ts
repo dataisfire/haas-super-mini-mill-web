@@ -1,3 +1,4 @@
+import { toolSetter } from './toolSetter'
 import { coolantFilm, surface as finishMaterial } from './surfaces'
 import { layerGeometry } from './solid'
 import { movingParts } from '../cnc/viseBounds'
@@ -299,79 +300,6 @@ function clampVise(parent: T.Group) {
     parallels.position.z = -(VISE.fixedY - s.stock.halfY - liner)
     parallels.children[0].position.z = inset - s.stock.halfY
     parallels.children[1].position.z = s.stock.halfY - inset
-  }
-}
-function toolSetter(parent: T.Group) {
-  const g = group(parent, PROBE.baseX, 0, -PROBE.baseY)
-  g.rotation.y = PROBE.rotation
-  // Renishaw OTS installation guide 2.5, half-AA version.
-  const stem = PROBE.x - PROBE.baseX
-  box(g, m.gunmetal, 15.8, 9, 26, 0, -21.5, 0, 0.5)
-  cylinder(g, m.steel, 6, 24, 0, -12, 0)
-  cylinder(g, m.satin, PROBE.baseRadius, 7, 0, 3.5, 0, PROBE.baseRadius, 64)
-  cylinder(g, m.gunmetal, 28, 1, 0, 7.5, 0, 28, 64)
-  cylinder(g, m.satin, 29, 7, 0, 11.5, 0, 29, 64)
-  cylinder(g, m.steel, 21, 14, 0, 22, 0, 21, 48)
-  for (const sign of [-1, 1]) {
-    bolt(g, 0, 15, sign * 25, 3.4, 'top')
-    const side = group(g, sign * 21, 22, 0)
-    side.rotation.z = (-sign * Math.PI) / 2
-    bolt(side, 0, 0, 0, 3.5, 'top')
-  }
-  cylinder(g, m.rubber, 19, 2, 0, 30, 0, 19, 48)
-  box(g, m.satin, 51, 57, 31, 0, 59.5, 0, 5)
-  const axial = (mat: T.Material, r: number, start: number, end: number, rEnd = r, y = 59.25) => {
-    cylinder(g, mat, rEnd, end - start, 0, y, (start + end) / 2, r, 64).rotation.x = Math.PI / 2
-  }
-  axial(m.satin, 27, 15.5, 33, 21)
-  axial(m.dark, 19, 33, 34)
-  axial(m.steel, 19, 34, 49)
-  axial(m.rubber, 19, 49, 51)
-  axial(m.gunmetal, 20, 51, 66)
-  axial(m.satin, 20, 66, 67.8, 18)
-  for (let i = 0; i < 48; i++) {
-    const a = (i * Math.PI) / 24
-    box(g, m.steel, 0.55, 0.45, 14, 20 * Math.sin(a), 59.25 + 20 * Math.cos(a), 58.5).rotation.z = -a
-  }
-  // Optical window and status indicators.
-  cylinder(g, m.steel, 15, 2, 0, 89, 0, 15, 48)
-  cylinder(g, m.black, 15, 10, 0, 95, 0, 15, 48)
-  cylinder(g, m.satin, 15, 2.5, 0, 101.25, 0, 14, 48)
-  const led = metal(0x171b1d, 0.1, 0.25)
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI * 2) / 3 + Math.PI / 2
-    cylinder(g, led, 2.6, 0.6, 15 * Math.sin(a), 95, 15 * Math.cos(a)).rotation.set(Math.PI / 2, a, 0, 'YXZ')
-  }
-  axial(m.steel, 14, -22, -15.5)
-  axial(m.rubber, 12, -27, -22)
-  axial(m.satin, 6, -32, -27, 7)
-  batch(g)
-  const moving = group(g)
-  cylinder(moving, m.steel, 4, 6, 0, 59.25, -35).rotation.x = Math.PI / 2
-  box(moving, m.satin, 12, 14, -38 - stem + 6, 0, 62, (stem - 6 - 38) / 2, 2)
-  bolt(moving, 6, 62, stem, 3, 'right')
-  batch(moving)
-  const post = cylinder(moving, m.steel, 2.5, 16, 0, 77, stem)
-  const disc = cylinder(moving, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
-  let previous = 0,
-    since = 0
-  return (s: Controller) => {
-    const t = s.stock.twin
-    g.position.x = t.setterX - stem
-    g.position.z = -t.setterY
-    post.scale.y = (t.setterZ - 77) / 16
-    post.position.y = (t.setterZ + 61) / 2
-    disc.position.y = t.setterZ - 4
-    moving.position.y = -s.stylusTravel
-    moving.position.x = s.stylusSide
-    const color = s.probing && !s.workCycle ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
-    const now = performance.now()
-    if (previous !== color) {
-      previous = color
-      since = now
-    }
-    led.emissive.setHex((now - since) % 800 < 400 ? color : 0)
-    led.emissiveIntensity = 2
   }
 }
 export function table(parent: T.Group, stock: Stock) {

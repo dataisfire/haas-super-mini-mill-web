@@ -76,7 +76,7 @@ export function placementError(f: Accessory | undefined, b: Blank, twin: Twin) {
   )
     return 'Fixture overlaps the stock envelope.'
   const p = tableProbe(twin)
-  if (x + rx > p.x - p.radius && x - rx < p.baseX + 68 && Math.abs(y - p.y) < ry + p.baseRadius)
+  if (x + rx > p.x - p.radius && x - rx < p.baseX + p.capOffset && Math.abs(y - p.y) < ry + p.baseRadius)
     return 'Fixture overlaps the OTS envelope.'
   return ''
 }

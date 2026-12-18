@@ -1,5 +1,6 @@
 import { subtractBand, intervals } from './volume'
-import { nominal, tableProbe, type Twin } from './twin'
+import { nominal, type Twin } from './twin'
+import { setterLimit, type SetterMotion } from './ots'
 import { WORK_SENSOR } from './probing'
 import { viseLimit, setupViseHit } from './viseBounds'
 import { fixtureContact, type Accessory } from './fixture'
@@ -122,14 +123,16 @@ export function setupCollision(
   current: Blank,
   next: Blank = current,
   fixture?: Accessory,
+  twin: Twin = nominal,
 ) {
   const cutter = TOOLS[tool - 1]
   const origin = stockOrigin(current),
     proposed = stockOrigin(next)
   const p = tip(machine, tool, origin)
   function test(z: number, r: number, name: string, x = p.x, y = p.y) {
+    const q = point(x, y, z)
+    if (setterLimit(q, q, r, origin, twin) < 1) return name + ' overlaps the OTS. '
     if (fixture) {
-      const q = point(x, y, z)
       if (fixtureContact(fixture, origin, q, q, r) < 1) return name + ' overlaps the STEP fixture. '
     }
     const overlaps = (b: Blank, center: Point) =>
@@ -176,9 +179,7 @@ export const PITCH = 0.25
 const EPS = 1e-8
 
 // Bound the table and accessories separately from the moving vise solids.
-function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: boolean | 'diameter' = false) {
-  const PROBE = tableProbe(stock.twin)
-  const side = probing === 'diameter' ? PROBE.deflection + EPS : 0
+function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: SetterMotion = false) {
   const dx = stock.blank.shift ?? 0,
     liner = stock.blank.liner ?? 0
   const shift = stock.origin.y - TABLE_CENTER.y
@@ -218,24 +219,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: bool
       : viseLimit(a, b, r, stock.blank.depth + 2 * liner, shift, stock.top, dx, box),
     box(29.5, -stock.halfY, stock.halfY, 72.3 - stock.top),
     ...VISE.mountCenters.map((x) => box(12, -12 - shift, 12 - shift, 38.25 - stock.top, x)),
-    // OTS foot, body, optical cap, battery housing and stylus arm.
-    ...[
-      [0, 31.25, 31.25, 15],
-      [0, 15.5, 25.5, 88],
-      [0, 15, 15, 102.5],
-      [41.65, 26.15, 27, 86.25],
-      [-21.25, 5.75, 14, 73.25],
-      [-38.55, 11.55, 7, 69],
-    ].map(([dx, w, d, h]) =>
-      box(w, PROBE.baseY - d - shift, PROBE.baseY + d - shift, h - stock.top, PROBE.baseX + dx),
-    ),
-    box(
-      PROBE.radius,
-      PROBE.y - PROBE.radius - shift + side,
-      PROBE.y + PROBE.radius - shift - side,
-      PROBE.height - stock.top - (probing === true ? PROBE.deflection : 0),
-      PROBE.x,
-    ),
+    setterLimit(a, b, r, stock.origin, stock.twin, probing),
   )
 }
 
@@ -307,7 +291,7 @@ export class Stock {
     to: Point,
     tool: number,
     cuttingAllowed: boolean,
-    probing: boolean | 'diameter' = false,
+    probing: SetterMotion = false,
     sensor = false,
     shape?: Tool,
   ) {

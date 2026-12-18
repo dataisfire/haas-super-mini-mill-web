@@ -101,15 +101,21 @@ export const VISE = {
   washerHole: 6.5,
   washerThickness: 2,
 }
-// Table coordinates in the CNC frame, relative to the initial stock center.
+// Renishaw H-5514-8504 pp. 2-7–2-8, half-AA housing. The 93 mm
+// dimension is the optical housing, not the stylus contact plane.
+// Table coordinates in the CNC frame, relative to the center T-slot.
 export const PROBE = {
   x: 152,
   y: 110,
-  baseX: 196.1,
+  baseX: 152 + 44.4,
   baseY: 110,
   rotation: Math.PI / 2,
   radius: 6.35,
-  height: 93,
+  height: 68.75 + 33,
+  pivotZ: 68.75,
+  bodyHeight: 93,
+  capOffset: 67.8,
+  discThickness: 8,
   // Simulated stopping distance after trigger, not a calibration value.
   deflection: 0.1,
   baseRadius: 31.25,

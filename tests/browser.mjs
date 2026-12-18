@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
@@ -113,12 +113,30 @@ async function machineChecks(page) {
   const pdfLinks = await sheet
     .locator('a[href^="./references/"]')
     .evaluateAll((links) => links.map((a) => a.href))
+  const localFiles = offline ? await readdir('release/references').catch(() => []) : []
+  const expectedLinks = [
+    ['Haas-Mill-Operators-Manual-96-8210-V.pdf', 6],
+    ['Mini-Mill-Redefined.pdf', 1],
+    ['SMINIMILL-Layout-2024-01.pdf', 1],
+    ['SMM-Torque-2023-11.pdf', 1],
+    ['Renishaw-OMP40-2.pdf', 1],
+    ['Renishaw-OTS.pdf', 1],
+    ['Renishaw-OTS-Guide.pdf', 2],
+  ].filter(([file]) => localFiles.includes(file))
+  assert.equal(
+    pdfLinks.length,
+    expectedLinks.reduce((sum, [, n]) => sum + n, 0),
+  )
   if (pdfLinks.length) {
-    assert.ok(offline)
-    assert.equal(pdfLinks.length, 6)
-    for (const href of pdfLinks) assert.ok((await stat(fileURLToPath(href))).size > 500000)
+    for (const [filename, n] of expectedLinks) {
+      const links = pdfLinks.filter((href) => href.split('#')[0].endsWith('/' + filename))
+      assert.equal(new Set(links).size, n)
+      const pdf = await readFile(fileURLToPath(links[0]))
+      assert.equal(pdf.toString('ascii', 0, 5), '%PDF-')
+      assert.ok(pdf.length > 100000)
+    }
     await shot(page, 'references')
-    console.log('All six links to the local Haas PDFs resolve')
+    console.log(`All ${pdfLinks.length} links to ${expectedLinks.length} local reference PDFs resolve`)
   }
   await click('Close')
   await click('MDI')
@@ -204,7 +222,7 @@ async function desktop() {
   const speed = (n) => page.locator('.speed select').selectOption(String(n))
   assert.deepEqual(await xyz(), ['0.000', '0.000', '70.000'])
   await click('Guide')
-  for (const name of ['First cut', 'Setup', 'Programs', 'Shortcuts']) {
+  for (const name of ['First cut', 'Setup', 'Programs', 'Workshop', 'Shortcuts']) {
     await labeled(page.getByRole('dialog'), name).click()
   }
   await click('Close')

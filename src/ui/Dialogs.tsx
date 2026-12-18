@@ -342,8 +342,41 @@ const instructions = [
         'Use GRAPHICS and then CYCLE START to draw the program without moving the virtual axes. F3 overlays the path in 3D. SINGLE BLOCK pauses after each block.',
       ],
       [
+        'Macros and tapping',
+        'Try O01006 for a six-hole macro pattern. CURRENT COMMANDS → Macro Vars shows the registers. Workshop → Fusion → Try G84 / G74 pairs a pilot drill with right- and left-hand taps.',
+      ],
+      [
         'Simulation limits',
-        'The model supports a subset of three-axis G and M codes. No macros, work probing, rotary axes, servo dynamics or full assembly collision checks. Consult the sources in Machine specs.',
+        'Supported three-axis codes include selected macros and canned cycles. Rotary axes, vendor probing programs and full servo behavior are outside this model. See Machine specs for the sources.',
+      ],
+    ],
+  ],
+  [
+    'Workshop',
+    [
+      [
+        'Verify first',
+        'Open Workshop → Verify and choose Verify program. It runs a copy of the setup. Review stops, clearance warnings, estimated time and spindle load before starting the live simulation.',
+      ],
+      [
+        'Read a cut',
+        'After O01001, use Inspect to add a measurement. Open Report and scrub the load chart to find the tool and program line at each sample. Export JSON to keep the results.',
+      ],
+      [
+        'Measure',
+        'In Probe, choose a feature and a result destination. Start measurement runs the virtual spindle probe. Calibrate holds the setter position, probe dimensions and machine timing.',
+      ],
+      [
+        'Second setup',
+        'Open the vise in Workholding, select a flip and move the part on the preview. Check jaw contact, parallels and the new datum before clamping. Fixture CAD can place a STEP accessory on the table.',
+      ],
+      [
+        'Bring a job',
+        'Pair posted NC and tool library JSON in Fusion. Review substitutions before applying. Check the assembly in Tooling and keep a copy of the setup with Save / load.',
+      ],
+      [
+        'Practice',
+        'Pick an exercise, diagnose the stop and check the objective. Use Service for air, coolant or lubrication problems. End practice restores your previous session.',
       ],
     ],
   ],

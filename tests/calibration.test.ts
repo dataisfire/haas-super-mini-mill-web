@@ -85,13 +85,13 @@ test('Calibrated geometry follows stock changes and preflight. Spindle ramps, to
     ball: 4.5,
     sensorLength: 153,
     setterX: 140,
-    setterZ: 95.3,
+    setterZ: 103.3,
     spin: 3000,
     ramp: 180,
     exchange: 4.2,
   }
   s.applyTwin(t)
-  near(tableProbe(s.stock.twin).baseX, 184.1)
+  near(tableProbe(s.stock.twin).baseX, 184.4)
   assert.ok(planProgram('G91 G00 X100.', s).seconds > rapid)
   s.manualSpindle(1, 8000)
   s.tick(0.1)

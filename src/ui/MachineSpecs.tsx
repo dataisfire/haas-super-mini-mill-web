@@ -13,11 +13,13 @@ const localReferences = [
     handbook + '#page=73',
   ],
   ['SMTC and pre-calls', 'PDF pp. 198–204. Pocket assignments and tool selection.', handbook + '#page=198'],
+  ['Macro arguments', 'PDF p. 306. G65 argument values and decimal notation.', handbook + '#page=306'],
   [
     'G and M codes',
     'PDF pp. 356, 371, 392, 471 and 476. G00, units, G53, M06 and M30.',
     handbook + '#page=356',
   ],
+  ['G84 rigid tapping', 'PDF p. 415. Right-hand tapping and feed selection.', handbook + '#page=415'],
   [
     'Mill settings',
     'PDF pp. 508–527. Dimensioning, overrides, tool size and decimal notation.',
@@ -33,7 +35,18 @@ const localReferences = [
     'Comparison and spindle specifications for the 2024 redesign.',
     'Mini-Mill-Redefined.pdf',
   ],
+  [
+    'Spindle torque and power',
+    'Metric 10,000 and 15,000 rpm curves at 200% load.',
+    'SMM-Torque-2023-11.pdf#page=2',
+  ],
+  ['OTS data sheet', 'Disc, body and base dimensions.', 'Renishaw-OTS.pdf#page=2'],
+  ['OTS installation', 'PDF pp. 19–20. Dimensions and stylus travel.', 'Renishaw-OTS-Guide.pdf#page=19'],
+  ['OTS status LED', 'PDF p. 46. Probe status and battery indication.', 'Renishaw-OTS-Guide.pdf#page=46'],
+  ['OMP40-2 data sheet', 'Spindle probe dimensions and stylus overtravel.', 'Renishaw-OMP40-2.pdf#page=2'],
 ] as const
+const available = (import.meta.env.VITE_LOCAL_HAAS_PDFS ?? '').split('|')
+const offlineLinks = localReferences.filter(([, , path]) => available.includes(path.split('#')[0]))
 const references = [
   [
     'Haas 05-0002 vise',
@@ -43,7 +56,7 @@ const references = [
   [
     'Haas WIPS installation',
     'Right-hand table probe location and calibration clearance.',
-    'https://haascnc.com/service/online-operator-s-manuals/wips---interactive-operator-s-manual-supplement/wips---installation.html.html',
+    'https://haascnc.com/service/online-operator-s-manuals/wips---interactive-operator-s-manual-supplement/wips---installation.html',
   ],
   [
     'Renishaw OTS dimensions',
@@ -51,6 +64,41 @@ const references = [
     'https://www.renishaw.com/resourcecentre/download/data-sheet-ots--87277?userLanguage=en',
   ],
 
+  [
+    'Renishaw OTS installation guide',
+    'See PDF pp. 16, 19–20 and 46 for rotation, geometry and LED behavior.',
+    'https://www.renishaw.com/resourcecentre/download/installation-guide-ots-optical-tool-setter--142121?userLanguage=en#page=19',
+  ],
+  [
+    'Renishaw OMP40-2',
+    'Optical spindle probe drawing, stylus and overtravel limits.',
+    'https://www.renishaw.com/resourcecentre/download/data-sheet-omp40-2--131542?userLanguage=en',
+  ],
+  [
+    'Super Mini Mill torque chart',
+    'Metric 10,000 and 15,000 rpm torque and power curves at 200% load.',
+    'https://haascnc.com/content/dam/haascnc/productivity/spindles/torque-chart-jpg/torque-chart-machine-pdp-binder-/SMM_10k_15k_Torque%20Chart_11_2023.pdf#page=2',
+  ],
+  [
+    'Mini Mill maintenance',
+    'Service intervals for air, coolant and lubrication.',
+    'https://haascnc.com/service/online-manuals/mm-super-mm---service-manual/mm-super-mm---maintenance.html',
+  ],
+  [
+    'Mill macros',
+    'G65 arguments, local variables and global aliases.',
+    'https://haascnc.com/service/online-operator-s-manuals/mill-operator-s-manual/mill---macros.html',
+  ],
+  [
+    'G84 tapping',
+    'Right-hand tapping cycle and feed calculation.',
+    'https://haascnc.com/service/codes-settings.type=gcode.machine=mill.value=G84.html',
+  ],
+  [
+    'G95 feed per revolution',
+    'Feed and spindle override behavior.',
+    'https://haascnc.com/service/codes-settings.type=gcode.machine=mill.value=G95.html',
+  ],
   [
     'Mill Operator’s Manual · NGC',
     'Full 96-8210 manual, revision V, December 2025. See PDF pages 73, 198–204 and 508–527.',
@@ -375,13 +423,13 @@ export function MachineSpecs({ s }: Props) {
             about 102–483 mm nose clearance. The layout drawing shows 108–489 mm on page 4 and 497 mm at home
             on page 5. These separate callouts do not increase programmed Z travel.
           </p>
-          {import.meta.env.VITE_LOCAL_HAAS_PDFS === 'yes' && (
+          {offlineLinks.length > 0 && (
             <>
               <h3>
                 Offline reference PDFs <small>Keep the references folder beside the HTML</small>
               </h3>
               <div className="spec-links">
-                {localReferences.map(([title, detail, path]) => (
+                {offlineLinks.map(([title, detail, path]) => (
                   <a key={title} target="_blank" rel="noopener noreferrer" href={'./references/' + path}>
                     <b>
                       {title} <ExternalLink size={13} />
@@ -392,7 +440,7 @@ export function MachineSpecs({ s }: Props) {
               </div>
             </>
           )}
-          <h3>Haas online references</h3>
+          <h3>Haas and Renishaw references</h3>
           <div className="spec-links">
             {references.map(([title, detail, url]) => (
               <a key={title} target="_blank" rel="noopener noreferrer" href={url}>

@@ -2,7 +2,7 @@ import { PROBE, SMM } from './machine'
 export const profileFields = {
   setterX: ['OTS disc X (mm)', 125, 152.4, PROBE.x],
   setterY: ['OTS disc Y (mm)', 109.85, 110.15, PROBE.y],
-  setterZ: ['OTS disc height (mm)', 90, 96, PROBE.height],
+  setterZ: ['OTS disc height (mm)', PROBE.height - 3, PROBE.height + 3, PROBE.height],
   sensorLength: ['Probe gauge length (mm)', 140, 160, 150],
   ball: ['Ruby diameter (mm)', 4, 8, 6],
   ramp: ['Rapid run-up (ms)', 50, 350, 100],

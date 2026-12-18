@@ -397,7 +397,14 @@ export class Controller {
     if (error) return error
     const collision =
       placementError(this.stock.fixture, blank, this.stock.twin) ||
-      setupCollision(this.machine, this.modal.tool, this.stock.blank, blank, this.stock.fixture)
+      setupCollision(
+        this.machine,
+        this.modal.tool,
+        this.stock.blank,
+        blank,
+        this.stock.fixture,
+        this.stock.twin,
+      )
     if (!collision) return ''
     const close = this.viseOpen ? 'Close the vise first. ' : ''
     return (
@@ -420,7 +427,8 @@ export class Controller {
       throw Error('Clamp the vise, stop outputs and return to idle.')
     const b = this.stock.blank
     const clash =
-      placementError(f, b, this.stock.twin) || setupCollision(this.machine, this.modal.tool, b, b, f)
+      placementError(f, b, this.stock.twin) ||
+      setupCollision(this.machine, this.modal.tool, b, b, f, this.stock.twin)
     if (clash) throw Error(clash)
     if (this.status === 'complete') this.reset()
     this.stock.fixture = f
@@ -677,6 +685,7 @@ export class Controller {
         this.stock.blank,
         this.stock.blank,
         this.stock.fixture,
+        this.stock.twin,
       )
       if (collision) return this.inform(collision)
       this.modal.selected = this.modal.h = this.modal.tool = tool
@@ -876,7 +885,8 @@ export class Controller {
     if (this.routine !== 'diameter' || !this.cutter || this.workProbeMounted) return 0
     const { setterX, setterY, setterZ } = this.stock.twin
     const dz = this.machine.z - TABLE_CENTER.z - this.cutter.length - setterZ
-    if (Math.abs(this.machine.x - TABLE_CENTER.x - setterX) > 1e-6 || dz >= 0 || dz < -8) return 0
+    if (Math.abs(this.machine.x - TABLE_CENTER.x - setterX) > 1e-6 || dz >= 0 || dz < -PROBE.discThickness)
+      return 0
     const dy = this.machine.y - TABLE_CENTER.y - setterY
     return -Math.sign(dy) * clamp(PROBE.radius + this.cutter.diameter / 2 - Math.abs(dy), 0, PROBE.deflection)
   }
@@ -1104,13 +1114,25 @@ export class Controller {
         keepMargin(
           this.dynamics.report.margins,
           'Tool change',
-          low - Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0),
+          low -
+            Math.max(
+              this.stock.top,
+              VISE.jawTop,
+              this.stock.twin.setterZ,
+              this.stock.fixture?.cad.height ?? 0,
+            ),
           this.line,
           segment.tool,
           this.block?.file,
         )
       if (
-        low <= Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0) ||
+        low <=
+          Math.max(
+            this.stock.top,
+            VISE.jawTop,
+            this.stock.twin.setterZ,
+            this.stock.fixture?.cad.height ?? 0,
+          ) ||
         this.machine.z < -1e-6
       ) {
         this.fault('Tool changer clearance · Check Z return and tool projection', this.line)

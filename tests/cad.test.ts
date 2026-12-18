@@ -19,7 +19,10 @@ test('Probe mount clears the vise flange and retains Haas calibration travel', (
   assert.ok(PROBE.baseX - PROBE.baseRadius - 115 >= 5)
   assert.ok(PROBE.x + 50.8 < SMM.travel.x / 2)
   assert.ok(Math.abs(PROBE.y) + 50.8 < SMM.travel.y / 2)
-  assert.ok(Math.abs(PROBE.baseX - PROBE.x - 44.1) < 1e-6)
+  assert.ok(Math.abs(PROBE.baseX - PROBE.x - 44.4) < 1e-6)
+  assert.equal(PROBE.height, 101.75)
+  assert.equal(PROBE.height - PROBE.pivotZ, 33)
+  assert.ok(Math.abs(PROBE.capOffset + 44.4 + PROBE.radius - 118.55) < 1e-6)
   assert.equal(PROBE.baseY, SMM.table.pitch)
 })
 test('Mounting bolts align with the actual CAD bore vertices and table slot', () => {

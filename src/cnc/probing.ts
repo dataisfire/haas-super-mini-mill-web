@@ -208,17 +208,25 @@ export function probePath(
   } else if (mode === 'diameter') {
     if (t.kind !== 'End Mill') throw Error('Select a flat end mill for rotating diameter measurement.')
     const radius = t.diameter / 2 + p.radius
-    code.push('S500 M04')
+    // H-5514-8504 §2-4. All supported end mills are below 24 mm.
+    // Simulated clearance and stopping distances are independent settings.
+    if ((t.cutLength ?? Infinity) < 3) throw Error('Diameter cycle needs at least 3 mm of cutting edge.')
+    code.push('S800 M04')
     for (const sign of [-1, 1]) {
-      const gap = my + sign * (radius + 5)
+      const gap = my + sign * (radius + 3)
+      const feedSide = (offset: number, feed: number) =>
+        'G53 G01 Y' + word(my + sign * (radius + offset)) + ' F' + word(feed)
       code.push(
         xy(mx, gap),
-        rapidZ(z + 5),
+        rapidZ(z + 3),
         feedZ(z - 3, 150),
-        'G53 G01 Y' + word(my + sign * (radius - p.deflection)) + ' F' + word(60),
+        feedSide(-p.deflection, 128),
+        'G04 P0.18',
+        feedSide(0.15, 150),
+        feedSide(-p.deflection, 4),
         'G04 P0.35',
         'G53 G01 Y' + word(gap) + ' F' + word(150),
-        rapidZ(z + 5),
+        rapidZ(z + 3),
       )
     }
     code.push('M05', rapidZ(0))

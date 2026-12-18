@@ -107,10 +107,20 @@ export function recordMargins(
       file,
     )
   }
+  const discEdge = PROBE.x - PROBE.radius
+  const capEdge = PROBE.baseX + PROBE.capOffset
   keepMargin(
     m,
     'Tool over OTS',
-    gap(a, b, c.x + PROBE.baseX + 15, c.y + PROBE.baseY, 68 + radius, 32 + radius, c.z + 102.5 + t.length),
+    gap(
+      a,
+      b,
+      c.x + (discEdge + capEdge) / 2,
+      c.y + PROBE.baseY,
+      (capEdge - discEdge) / 2 + radius,
+      PROBE.baseRadius + radius,
+      c.z + PROBE.height + t.length,
+    ),
     line,
     id,
     file,

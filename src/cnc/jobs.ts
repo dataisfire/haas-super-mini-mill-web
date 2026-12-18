@@ -41,7 +41,7 @@ export function fit(s: Pendant, id: number, t: Tool) {
   const old = TOOLS[id - 1]
   TOOLS[id - 1] = { ...t }
   if (s.modal.tool === id) {
-    const hit = setupCollision(s.machine, id, s.stock.blank, s.stock.blank, s.stock.fixture)
+    const hit = setupCollision(s.machine, id, s.stock.blank, s.stock.blank, s.stock.fixture, s.stock.twin)
     if (hit) {
       TOOLS[id - 1] = old
       throw Error(hit)
@@ -138,7 +138,7 @@ export function generate(
   planProgram(code, s)
   return code
 }
-function snapshot(s: Pendant) {
+export function snapshot(s: Pendant) {
   const { blank, heights, marks, removed, imported, layers } = s.stock
   return {
     blank,
@@ -185,7 +185,11 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.marks.set(v.marks)
   stock.layers = v.layers
   stock.operations = v.operations ?? []
-  stock.twin = checkedProfile(v.twin ?? nominal)
+  // Before the corrected drawing, nominal jobs used the 93 mm housing
+  // callout as the reference plane. Preserve any user calibration delta.
+  const legacy = v.twin === undefined || (v.twin.setterZ >= 90 && v.twin.setterZ <= 96)
+  const shift = legacy ? nominal.setterZ - 93 : 0
+  stock.twin = checkedProfile(v.twin ? { ...v.twin, setterZ: v.twin.setterZ + shift } : nominal)
   stock.fixture = v.fixture
   stock.removed = v.removed
   stock.imported = v.imported
@@ -208,7 +212,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.modal.wcs = v.wcs
   s.modal.metric = !s.inch
   s.maxRpm = v.maxRpm
-  s.probeHeight = v.probeHeight
+  s.probeHeight = Number.isFinite(v.probeHeight) ? v.probeHeight + shift : stock.twin.setterZ
   s.probeResult = ''
   s.probeLog = []
   s.machine = point(stock.origin.x, stock.origin.y, 0)

@@ -187,8 +187,8 @@ export function createWorld(
       h = 1490
     } else if (view === 'tool' && s.probing && !s.workCycle) {
       offset.set(0.25, 0.2, 1)
-      target.set(38, SMM.tableHeight + s.stock.twin.setterZ, 0)
-      v = 155
+      target.set(38, SMM.tableHeight + s.stock.twin.setterZ - 37, 0)
+      v = 200
       h = 200
     } else if (view === 'tool') {
       offset.set(0.4, 0.51, 1)
