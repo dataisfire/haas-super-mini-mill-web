@@ -1,0 +1,94 @@
+import { PROBE, TABLE_CENTER, VISE, projection, type Point, type Tool } from './machine'
+import type { Stock } from './stock'
+
+export type Margins = Partial<
+  Record<
+    | 'Rapid over blank'
+    | 'Holder over blank'
+    | 'Tool over jaws'
+    | 'Tool over OTS'
+    | 'Tool change'
+    | 'Tool over fixture',
+    { mm: number; line: number; tool: number }
+  >
+>
+export function keepMargin(m: Margins, k: keyof Margins, mm: number, line: number, tool: number) {
+  if (Number.isFinite(mm) && (!m[k] || m[k]!.mm > mm)) m[k] = { mm, line, tool }
+}
+// Minimum signed Z gap while the expanded XY bounds overlap. This is an
+// envelope warning. The independent swept-contact solver decides collisions.
+export function gap(a: Point, b: Point, x: number, y: number, rx: number, ry: number, z: number) {
+  let lo = 0,
+    hi = 1
+  for (const axis of ['x', 'y'] as const) {
+    const u = a[axis] - (axis === 'x' ? x : y),
+      v = b[axis] - a[axis],
+      half = axis === 'x' ? rx : ry
+    if (!v) {
+      if (Math.abs(u) > half) return Infinity
+      continue
+    }
+    const first = (-half - u) / v,
+      last = (half - u) / v
+    lo = Math.max(lo, Math.min(first, last))
+    hi = Math.min(hi, Math.max(first, last))
+    if (hi < lo) return Infinity
+  }
+  return a.z + (b.z - a.z) * (b.z > a.z ? lo : hi) - z
+}
+export function recordMargins(
+  m: Margins,
+  stock: Stock,
+  a: Point,
+  b: Point,
+  t: Tool | undefined,
+  id: number,
+  line: number,
+  rapid: boolean,
+) {
+  if (!t) return
+  const radius = t.diameter / 2
+  const holder = t.holder && t.holder !== 'ER32' ? 21 : 25
+  const { origin, halfX, halfY } = stock
+  if (rapid && (a.x !== b.x || a.y !== b.y))
+    keepMargin(
+      m,
+      'Rapid over blank',
+      gap(a, b, origin.x, origin.y, halfX + radius, halfY + radius, origin.z + t.length),
+      line,
+      id,
+    )
+  keepMargin(
+    m,
+    'Holder over blank',
+    gap(a, b, origin.x, origin.y, halfX + holder, halfY + holder, origin.z + projection(t)),
+    line,
+    id,
+  )
+  const c = TABLE_CENTER
+  for (const sign of [-1, 1]) {
+    const depth = VISE.jawDepth / 2 + (stock.blank.liner ?? 0) / 2
+    keepMargin(
+      m,
+      'Tool over jaws',
+      gap(
+        a,
+        b,
+        c.x,
+        origin.y + sign * (halfY + depth),
+        VISE.jawWidth / 2 + radius,
+        depth + radius,
+        c.z + VISE.jawTop + t.length,
+      ),
+      line,
+      id,
+    )
+  }
+  keepMargin(
+    m,
+    'Tool over OTS',
+    gap(a, b, c.x + PROBE.baseX + 15, c.y + PROBE.baseY, 68 + radius, 32 + radius, c.z + 102.5 + t.length),
+    line,
+    id,
+  )
+}

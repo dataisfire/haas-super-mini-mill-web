@@ -5,6 +5,7 @@ import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
+import { ReportView, Verify } from './Report'
 
 type Props = { s: Pendant }
 function ToolSelect({ id, select }: { id: number; select: (n: number) => void }) {
@@ -321,13 +322,27 @@ export function Workshop({ s }: Props) {
   return (
     <div className="workshop">
       <nav>
-        {['Inspect', 'Replay', 'Tooling', 'Workholding', 'VPS', 'Save / load', 'Camera'].map((t) => (
+        {[
+          'Inspect',
+          'Replay',
+          'Verify',
+          'Report',
+          'Tooling',
+          'Workholding',
+          'VPS',
+          'Save / load',
+          'Camera',
+        ].map((t) => (
           <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
             {t}
           </button>
         ))}
       </nav>
-      {tab === 'Inspect' || tab === 'Replay' ? (
+      {tab === 'Verify' ? (
+        <Verify s={s} />
+      ) : tab === 'Report' ? (
+        <ReportView report={s.dynamics.report} />
+      ) : tab === 'Inspect' || tab === 'Replay' ? (
         <Inspection key={tab} s={s} replay={tab === 'Replay'} />
       ) : tab === 'Tooling' ? (
         <Tooling s={s} />

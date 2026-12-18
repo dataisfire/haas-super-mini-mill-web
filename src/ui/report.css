@@ -1,0 +1,152 @@
+.report-title,
+.run-chart > div,
+.run-outcome > div,
+.workshop .report-title button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.report-title strong {
+  overflow-wrap: anywhere;
+}
+.workshop button.primary-action {
+  background: #075b9f;
+  color: #fff;
+}
+.workshop button.primary-action:hover {
+  background: #093e6b;
+}
+.run-kpis,
+.run-phase {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.run-kpis div,
+.run-phase div {
+  display: grid;
+  padding: 10px;
+  background: #edf4f9;
+  border-radius: 7px;
+  font-size: 15px;
+  color: #17324f;
+}
+.run-kpis strong {
+  font-size: 20px;
+}
+.run-chart {
+  background: #0e2135;
+  color: #fff;
+  border-radius: 9px;
+  padding: 14px 18px;
+  font-size: 13px;
+}
+.run-chart span {
+  font: 12px monospace;
+  color: #bed2e9;
+}
+.run-chart svg {
+  display: block;
+  width: 100%;
+  height: 98px;
+  margin: 5px 0;
+}
+.run-note,
+.workshop small {
+  color: #50647b;
+  font-size: 13px;
+}
+.run-phase div {
+  background: #f3f7fb;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+  text-transform: capitalize;
+  position: relative;
+  overflow: hidden;
+}
+.run-phase i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: #0d7999;
+}
+.run-table {
+  overflow: auto;
+}
+.run-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.run-table th,
+.run-table td {
+  padding: 7px;
+  white-space: nowrap;
+  text-align: right;
+  border-bottom: 1px solid #dce5ee;
+}
+.run-table th:first-child,
+.run-table td:first-child {
+  text-align: left;
+}
+.run-table th {
+  font-size: 12px;
+  color: #48617c;
+  background: #f3f7fb;
+}
+.workshop details {
+  border-top: 1px solid #dfe7f1;
+  padding-top: 10px;
+  font-size: 14px;
+}
+.workshop summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.workshop details[open] summary {
+  margin-bottom: 8px;
+}
+.run-outcome {
+  display: grid;
+  gap: 7px;
+  background: #e2f6f0;
+  color: #035348;
+  border-radius: 7px;
+  padding: 13px;
+  font-size: 14px;
+}
+.run-outcome > div {
+  justify-content: flex-start;
+}
+.run-outcome.stop {
+  background: #fff0ef;
+  color: #9e182f;
+}
+.run-outcome.warn {
+  background: #fff4d8;
+  color: #764310;
+}
+.workshop progress {
+  width: 100%;
+  accent-color: #07816a;
+}
+@media (max-width: 640px) {
+  .run-phase,
+  .run-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .run-kpis strong {
+    font-size: 16px;
+  }
+  .run-phase div {
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+}

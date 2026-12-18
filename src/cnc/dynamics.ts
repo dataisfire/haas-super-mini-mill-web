@@ -112,6 +112,9 @@ export type ToolSummary = {
 }
 export type HistoryPoint = { time: number; load: number; tool: number; line: number }
 export type Report = {
+  margins: import('./clearance').Margins
+  samples: ReturnType<typeof import('./review').inspect>[]
+  target?: { name: string; extra: number; missing: number; peak: number }
   name: string
   material: Material
   state: 'Running' | 'Complete' | 'Interrupted' | 'Alarm'
@@ -128,6 +131,8 @@ export type Report = {
   changes: number
 }
 export const newReport = (name: string, blank: Blank): Report => ({
+  margins: {},
+  samples: [],
   name,
   material: blank.material,
   state: 'Running',

@@ -1,4 +1,5 @@
-import { Recording } from './review'
+import { Recording, inspect } from './review'
+import { recordMargins, keepMargin } from './clearance'
 import { Dynamics, actualTool } from './dynamics'
 import { rapidMotion } from './planner'
 import { WORK_SENSOR, usesSensor, type Touch, probePath, surfaceHit, type Routine } from './probing'
@@ -123,6 +124,7 @@ export class Controller {
     this.feedOverride = this.spindleOverride = this.rapidOverride = 100
   }
   recording?: Recording
+  recordRuns = true
   dynamics = new Dynamics()
   get cutter() {
     return actualTool(this.modal.tool, this.dynamics.rack)
@@ -156,6 +158,7 @@ export class Controller {
   parts = 0
   alarm = ''
   alarmLine: number | null = null
+  alarmFile?: string
   history: { message: string; time: string }[] = []
   holdReason = ''
   notice = ''
@@ -305,14 +308,17 @@ export class Controller {
     this.holdReason = ''
     this.notice = ''
     this.alarmLine = null
+    this.alarmFile = undefined
   }
   fault(message: string, line: number | null = null) {
+    const file = this.block?.file
     this.dynamics.finish('Alarm', message)
     this.stopOutputs()
     this.clearRun()
     this.status = 'alarm'
     this.alarm = message
     this.alarmLine = line
+    this.alarmFile = file
     this.history.unshift({ message, time: new Date().toLocaleTimeString('en-US', { hour12: false }) })
     this.history.length = Math.min(30, this.history.length)
     this.display = 'alarms'
@@ -391,6 +397,7 @@ export class Controller {
     }
     this.recording = undefined
     this.stock = replacement
+    this.dynamics.report = undefined
     this.viseOpen = false
     this.clearRun()
     this.elapsed = 0
@@ -491,7 +498,7 @@ export class Controller {
   private begin(plan: Plan, kind: Controller['runKind'], name = 'Program') {
     this.clearRun()
     if (kind === 'program' || kind === 'mdi') this.dynamics.begin(name, this.stock.blank)
-    if (kind === 'program' || kind === 'mdi')
+    if (this.recordRuns && (kind === 'program' || kind === 'mdi'))
       this.recording = new Recording(this.stock, {
         pos: this.physical,
         time: 0,
@@ -671,7 +678,7 @@ export class Controller {
     if (this.workProbeMounted) p.z = to.z - this.stock.origin.z - WORK_SENSOR.length
     return p
   }
-  private travel(to: Point, feed: boolean) {
+  private travel(to: Point, feed: boolean, onHit?: (at: number) => void) {
     if (feed && this.rpm && !this.probing && this.dynamics.rack[this.modal.tool - 1]?.broken)
       return this.fault('Broken cutter · Replace the edge in Workshop before cutting.', this.line)
     const tool = TOOLS[this.modal.tool - 1]
@@ -700,7 +707,10 @@ export class Controller {
     )
     if (result) {
       this.collision = result.reason
+      this.machine = { ...this.machine }
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
+      onHit?.(result.at)
+      if (!this.running || !['program', 'mdi'].includes(this.runKind)) this.recording = undefined
       this.capture(feed, result.reason)
       return this.fault(
         result.reason + (feed ? ' · Check tool and spindle' : ' · Check rapid move'),
@@ -877,6 +887,9 @@ export class Controller {
         this.stopOutputs()
         this.modal.cycle = undefined
         this.lastTime = this.elapsed
+        const report = this.dynamics.report
+        if (report)
+          report.samples.push(inspect(this.stock, (this.stock.cols - 1) / 2, (this.stock.rows - 1) / 2))
         this.dynamics.finish('Complete')
         if (this.runKind === 'program' && stop === 'end') this.parts++
       }
@@ -923,6 +936,14 @@ export class Controller {
           : (TOOLS[id - 1]?.length ?? 0)
       const longest = Math.max(length(this.modal.tool), length(segment.tool))
       const low = SMM.maxNose + this.machine.z - (SMM.layout.armRest - SMM.layout.armSwing) - longest
+      if (this.dynamics.report?.state === 'Running')
+        keepMargin(
+          this.dynamics.report.margins,
+          'Tool change',
+          low - Math.max(this.stock.top, 117.5, 102.5),
+          this.line,
+          segment.tool,
+        )
       if (low <= Math.max(this.stock.top, 117.5, 102.5) || this.machine.z < -1e-6) {
         this.fault('Tool changer clearance · Check Z return and tool projection')
         return 0
@@ -932,6 +953,33 @@ export class Controller {
     const track = this.runKind === 'program' || this.runKind === 'mdi'
     const removed = this.stock.removed
     const before = this.machine
+    const prevFraction = this.fraction
+    const account = (used: number, done: boolean) => {
+      if (this.dynamics.report && (segment.kind === 'rapid' || segment.kind === 'feed'))
+        recordMargins(
+          this.dynamics.report.margins,
+          this.stock,
+          before,
+          this.machine,
+          this.cutter,
+          this.modal.tool,
+          this.line,
+          segment.kind === 'rapid',
+        )
+      return this.dynamics.step({
+        kind: segment.kind,
+        tool: segment.tool,
+        line: this.line,
+        seconds: used,
+        distance: distance(before, this.machine),
+        removed: this.stock.removed - removed,
+        chip: this.stock.feedPerTooth,
+        rpm: this.rpm,
+        axial: before.x === this.machine.x && before.y === this.machine.y,
+        coolant: this.modal.coolant,
+        complete: done,
+      })
+    }
     const used = Math.min(
       dt,
       (1 - this.fraction) * duration,
@@ -946,26 +994,32 @@ export class Controller {
       const progress = segment.profile ? rapidMotion(segment, this.fraction).progress : this.fraction
       if (!done) for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * progress
       if (this.isGraphics) this.graphicsPos = pos
-      else if (!this.travel(pos, segment.kind === 'feed')) return 0
-    }
-    if (track) {
-      const failure = this.dynamics.step({
-        kind: segment.kind,
-        tool: segment.tool,
-        line: this.line,
-        seconds: used,
-        distance: distance(before, this.machine),
-        removed: this.stock.removed - removed,
-        chip: this.stock.feedPerTooth,
-        rpm: this.rpm,
-        axial: before.x === this.machine.x && before.y === this.machine.y,
-        coolant: this.modal.coolant,
-        complete: done,
-      })
-      if (failure) {
-        this.fault(failure, this.line)
+      else if (
+        !this.travel(pos, segment.kind === 'feed', (at) => {
+          let portion = at
+          if (segment.profile) {
+            const start = rapidMotion(segment, prevFraction).progress
+            const target = start + (progress - start) * at
+            let low = 0,
+              high = 1
+            for (let i = 0; i < 32; i++) {
+              const mid = (high + low) / 2
+              if (rapidMotion(segment, prevFraction + (this.fraction - prevFraction) * mid).progress < target)
+                low = mid
+              else high = mid
+            }
+            portion = low
+          }
+          this.elapsed -= used * (1 - portion)
+          if (track) account(used * portion, false)
+        })
+      )
         return 0
-      }
+    }
+    const failure = track && account(used, done)
+    if (failure) {
+      this.fault(failure, this.line)
+      return 0
     }
     if (done) {
       if (!this.isGraphics && segment.kind === 'atc') {

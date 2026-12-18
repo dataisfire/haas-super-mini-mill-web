@@ -80,7 +80,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
       ctx.arc(px, h - 1 - py, 5, 0, Math.PI * 2)
       ctx.stroke()
     }
-    const tool = frame && TOOLS[frame.tool - 1]
+    const tool = frame && (frame.shape ?? TOOLS[frame.tool - 1])
     if (frame && tool) {
       ctx.lineWidth = 2
       ctx.strokeStyle = frame.fault ? '#ff192d' : '#0052bd'
@@ -244,6 +244,20 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
             Pick two points to measure distance. Pick a bore center for diameter spans. Grid ≤ 0.25 mm.
           </small>
           {pins.length > 0 && <button onClick={() => setPins([])}>Clear points</button>}
+          {!replay && s.dynamics.report?.state === 'Complete' && (
+            <button
+              disabled={s.dynamics.report.samples.length >= 32}
+              onClick={() => {
+                const r = s.dynamics.report!
+                r.samples.push(measured)
+                if (diff && target)
+                  r.target = { name: target.name, extra: diff.extra, missing: diff.missing, peak: diff.peak }
+                s.changed()
+              }}
+            >
+              Add to report ({s.dynamics.report.samples.length})
+            </button>
+          )}
         </div>
       </div>
       {replay && (

@@ -13,7 +13,7 @@ export type Frame = {
   pitch: number
   shape?: Tool
 }
-function copy(stock: Stock) {
+export function copy(stock: Stock) {
   const s = new Stock(stock.blank)
   s.heights.set(stock.heights)
   s.marks.set(stock.marks)
