@@ -96,5 +96,40 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   grid.position.y = 0.4
   grid.renderOrder = -3
   scene.add(grid)
-  return { lights: [lamp, otherLamp], dispose: () => env.dispose() }
+  // The windowed machine uses the full workshop light rig. Inside, use a
+  // smaller shadow frustum for the moving head, vise and cutter. The work
+  // light switch only controls the light bars and their interior bounce.
+  const lights = [lamp, otherLamp]
+  let previous = ''
+  function illuminate(view: string, lit: boolean, cinematic: boolean) {
+    const id = view + Number(lit) + Number(cinematic)
+    if (previous === id) return
+    previous = id
+    const inside = view !== 'machine',
+      close = view === 'top' || view === 'tool'
+    const half = close ? 550 : inside ? 1260 : 1810
+    const vertical = inside ? half : 1960
+    Object.assign(key.shadow.camera, { left: -half, right: half, top: vertical, bottom: -vertical })
+    key.shadow.camera.updateProjectionMatrix()
+    key.shadow.normalBias = close ? 0.28 : 1.2
+    key.shadow.bias = close ? -0.000045 : -0.00023
+    key.shadow.radius = close ? 3.5 : 2.5
+    if (inside) key.position.set(-3090, 3630, 2040)
+    else key.position.set(-2250, 4770, 3030)
+    key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55
+    fill.intensity = inside ? 0.31 : 0.57
+    rim.intensity = inside ? (lit ? 0.78 : 0.28) : 1.15
+    lamp.intensity = inside ? 438000 : 245000
+    otherLamp.intensity = inside ? 505000 : 270000
+    for (const light of lights) light.visible = lit
+    scene.environmentIntensity = (inside ? (lit ? 0.58 : 0.29) : 0.71) * (cinematic ? 1.22 : 1)
+    key.shadow.needsUpdate = true
+  }
+  return {
+    illuminate,
+    dispose: () => {
+      env.dispose()
+      key.shadow.dispose()
+    },
+  }
 }

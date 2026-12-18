@@ -158,6 +158,7 @@ export class Controller {
   optionalStop = false
   speed = 1
   auger = 0
+  cleanup = 0
   light = true
   autoCamera = true
   actualRpm = 0

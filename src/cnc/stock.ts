@@ -227,6 +227,7 @@ export class Stock {
   removed = 0
   revision = 0
   cutting = false
+  lastCut?: { from: Point; to: Point; radius: number }
   dirty: { left: number; right: number; bottom: number; top: number }
 
   constructor(
@@ -469,6 +470,9 @@ export class Stock {
       }
     }
     if (this.cutting) {
+      // A redraw can come after a retract or tool change. Emit chips from
+      // the last material contact rather than the current spindle position.
+      this.lastCut = { from, to: point(endX, endY, from.z + dz * limit), radius: r }
       this.dirty.left = Math.min(this.dirty.left, left)
       this.dirty.right = Math.max(this.dirty.right, right)
       this.dirty.bottom = Math.min(this.dirty.bottom, bottom)

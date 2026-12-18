@@ -95,6 +95,16 @@ export function Service({ s }: { s: Pendant }) {
         >
           Simulate fault
         </button>
+        <button
+          disabled={locked}
+          onClick={() => {
+            s.cleanup++
+            serviceEvent(u, 'Cleaned work area')
+            s.changed()
+          }}
+        >
+          Clear chips and coolant
+        </button>
         <span>Test on the next applicable command. Service before RESET.</span>
       </div>
       <details open>

@@ -403,6 +403,55 @@ function makeDoor(parent: T.Group) {
   return d
 }
 
+function windowSplash(door: T.Group) {
+  // Accumulated spray moves with the door. Generate the droplet mask once,
+  // then change its opacity without uploading textures at every frame.
+  const map = canvasMap(512, 768, (c) => {
+    let seed = 5439
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    for (let i = 0; i < 1350; i++) {
+      const x = random() * 512,
+        y = Math.sqrt(random()) * 757
+      const r = 0.44 + random() ** 5 * 3.6
+      if (r > 2.9) {
+        const h = random() * 62
+        const streak = c.createLinearGradient(x, y - h, x, y)
+        streak.addColorStop(0, '#bad7f300')
+        streak.addColorStop(1, '#b7dcf470')
+        c.fillStyle = streak
+        c.fillRect(x - r * 0.5, y - h, r, h)
+      }
+      const g = c.createRadialGradient(x - r * 0.35, y - r * 0.45, 0, x, y, r)
+      g.addColorStop(0, '#ffffffff')
+      g.addColorStop(0.42, '#e4f8ff94')
+      g.addColorStop(0.83, '#102a459a')
+      g.addColorStop(1, '#bfdffe44')
+      c.fillStyle = g
+      c.beginPath()
+      c.ellipse(x, y, r, r * 1.16, 0, 0, Math.PI * 2)
+      c.fill()
+    }
+  })
+  const drops = decal(door, map, 458, 705, (doorL + doorR) / 2, 1292, front - 73, false)
+  drops.renderOrder = 1
+  let wet = 0,
+    clean = 0,
+    last = performance.now()
+  return (s: MachineState) => {
+    const now = performance.now(),
+      dt = Math.min(1, (now - last) / 1000)
+    last = now
+    if (s.cleanup !== clean) {
+      clean = s.cleanup
+      wet = 0
+    }
+    wet = T.MathUtils.clamp(wet + dt * (s.modal.coolant && !s.doorOpen ? 0.28 : -0.015), 0, 0.57)
+    drops.visible = wet > 0
+    drops.material.opacity = wet
+    return wet > 0
+  }
+}
+
 function machinePanel(parent: T.Group) {
   const g = group(parent, 540, 1468, 810)
   g.rotation.y = -0.07
@@ -488,6 +537,7 @@ export function enclosure(parent: T.Group) {
   contact(g, 1890, 1450, 0, 5, 80, 0.65, 0.38)
   contact(g, 1490, 1100, 0, 5, -680, 0.38, 0.36)
   const door = makeDoor(g)
+  const splash = windowSplash(door)
   const update = machinePanel(g)
   return {
     group: g,
@@ -495,6 +545,7 @@ export function enclosure(parent: T.Group) {
       const t = s.door * s.door * (3 - 2 * s.door)
       door.position.x = -layout.doorOpening * t
       if (g.visible) update(s)
+      return splash(s) && g.visible
     },
   }
 }

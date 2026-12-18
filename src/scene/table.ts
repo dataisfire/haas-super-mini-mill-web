@@ -1,3 +1,4 @@
+import { coolantFilm, surface as finishMaterial } from './surfaces'
 import { layerGeometry } from './solid'
 import { movingParts } from '../cnc/viseBounds'
 import viseCad from './cad/haas-05-0002.json'
@@ -15,49 +16,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   const metalTop = metal(finish.top, finish.metalness, finish.roughness)
   // Machine marks modulate the reflected highlights independently of depth.
   const striae = new T.BufferAttribute(new Float32Array(cols * rows), 1)
-  const film = new T.BufferAttribute(new Float32Array(cols * rows), 1)
-  const wet = new Set<number>()
-  let last = 0
-  function coolant(s: Controller) {
-    const now = performance.now(),
-      dt = Math.min(0.25, (now - last) / 1000)
-    last = now
-    if (!wet.size && !s.modal.coolant) return false
-    for (const i of wet) {
-      const amount = film.getX(i) - dt * (stock.heights[i] < -0.1 ? 0.035 : 0.11)
-      film.setX(i, Math.max(0, amount))
-      if (amount <= 0) wet.delete(i)
-    }
-    if (s.modal.coolant) {
-      const p = s.physical
-      const cx = Math.round((p.x + halfX) / pitchX),
-        cy = Math.round((p.y + halfY) / pitchY)
-      for (let y = Math.max(0, cy - 54); y <= Math.min(rows - 1, cy + 54); y++)
-        for (let x = Math.max(0, cx - 75); x <= Math.min(cols - 1, cx + 75); x++) {
-          const i = y * cols + x
-          const reach = 1 - ((x - cx) / 75) ** 2 - ((y - cy) / 54) ** 2
-          if (reach <= 0 || stock.heights[i] <= -stock.height) continue
-          wet.add(i)
-          film.setX(i, Math.min(1, film.getX(i) + dt * reach * 5))
-        }
-    }
-    film.needsUpdate = true
-    return wet.size > 0
-  }
-  metalTop.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'attribute float groove; attribute float film; varying float damp; varying float track;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ntrack=groove;damp=film;',
-      )
-    shader.fragmentShader =
-      'varying float damp; varying float track;\n' +
-      shader.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+track*.18-damp*.27,.085,.85); diffuseColor.rgb*=mix(vec3(1.),vec3(.64,.84,.92),damp);',
-      )
-  }
+  const film = coolantFilm(stock)
+  finishMaterial(metalTop, 'cut', stock, film.map)
   metalTop.vertexColors = true
   metalTop.flatShading = true
   const geo = new T.BufferGeometry()
@@ -132,12 +92,21 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   edges.setIndex(sideIndices)
   const side = metal(finish.side, finish.metalness + 0.13, finish.roughness - 0.09)
   side.flatShading = true
+  finishMaterial(side, 'side', stock, film.map)
   const sides = mesh(parent, side, edges, 0, stock.top, 0)
   const blankMaterial = metalTop.clone()
   blankMaterial.vertexColors = false
+  finishMaterial(blankMaterial, 'blank', stock, film.map)
   const blank = mesh(parent, blankMaterial, new T.PlaneGeometry(size.width, size.depth), 0, stock.top)
   blank.rotation.x = -Math.PI / 2
-  const volume = mesh(parent, side.clone(), new T.BufferGeometry(), 0, stock.top, 0)
+  const volume = mesh(
+    parent,
+    finishMaterial(side.clone(), 'layered', stock, film.map),
+    new T.BufferGeometry(),
+    0,
+    stock.top,
+    0,
+  )
   volume.material.side = T.DoubleSide
   volume.visible = false
   // A flipped part can have a large, unchanged pocket underneath. Update
@@ -228,8 +197,9 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   return {
     stock,
     update,
-    coolant,
+    coolant: film.update,
     dispose() {
+      film.map.dispose()
       for (const tile of pieces.values()) tile.geometry.dispose()
       pieces.clear()
       for (const part of [top, blank, sides, volume]) {
@@ -515,6 +485,9 @@ export function table(parent: T.Group, stock: Stock) {
     part,
     get surface() {
       return sync.surface
+    },
+    dispose() {
+      sync.dispose()
     },
     update(s: Controller) {
       cross.position.z = s.machine.y - TABLE_CENTER.y

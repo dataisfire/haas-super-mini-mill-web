@@ -210,6 +210,9 @@ function nose(parent: T.Group) {
     }
     const nozzle = cylinder(g, m.orange, 11, 29, 64 * sign, -43, -60, 5, 16)
     nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(sign, 0.7, -1).normalize())
+    const orifice = cylinder(g, m.black, 3.45, 0.16, 0, 0, 0, 3.45, 20)
+    orifice.quaternion.copy(nozzle.quaternion)
+    orifice.position.set(0, -14.54, 0).applyQuaternion(nozzle.quaternion).add(nozzle.position)
     tube(g, m.rubber, 10, [
       [sign * 86, 142, -38],
       [sign * 118, 155, -165],
@@ -305,7 +308,7 @@ function coolant(parent: T.Group) {
     g.visible = s.modal.coolant
     if (!g.visible) return
     clock += dt
-    const length = TOOLS[s.modal.tool - 1]?.length ?? 100
+    const length = s.workProbeMounted ? s.stock.twin.sensorLength : (s.cutter?.length ?? 0)
     const p = s.physical
     const impact = s.stock.sample(p.x, p.y)
     const height = Math.max(1, length - 48 + p.z - (impact?.z ?? -s.stock.top))

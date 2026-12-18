@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surface } from './surfaces'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -42,9 +43,9 @@ function finish(color: number, metalness: number, roughness: number, brushed = t
 export const m = {
   enamel: finish(0xe9ebeb, 0.18, 0.36, false),
   ivory: metal(0xf8f9f8, 0.11, 0.42),
-  wall: metal(0xcbd2d6, 0.22, 0.5),
-  dark: metal(0x42464a, 0.36, 0.36),
-  carbon: metal(0x34373a, 0.28, 0.4),
+  wall: surface(metal(0xcbd2d6, 0.22, 0.5), 'cast'),
+  dark: surface(metal(0x42464a, 0.36, 0.36), 'cast'),
+  carbon: surface(metal(0x34373a, 0.28, 0.4), 'cast'),
   base: metal(0x4f5357, 0.34, 0.4),
   rubber: metal(0x161a1d, 0.06, 0.65),
   black: metal(0x090c10, 0.05, 0.58),
@@ -52,12 +53,21 @@ export const m = {
   blue: metal(0x114695, 0.29, 0.38),
   orange: metal(0xff660c, 0.16, 0.39),
   brass: metal(0xcc9854, 0.8, 0.22),
-  steel: finish(0x9da5af, 0.81, 0.29),
+  steel: surface(finish(0x9da5af, 0.81, 0.29), 'brushed'),
   chrome: metal(0xefefee, 0.95, 0.17),
-  satin: finish(0xd1d5d9, 0.72, 0.34),
+  satin: surface(finish(0xc6c9cd, 0.76, 0.34), 'brushed'),
   gunmetal: finish(0x6c737c, 0.82, 0.29),
-  cast: finish(0x454d55, 0.57, 0.56, false),
-  vise: metal(0x315472, 0.52, 0.32),
+  cast: surface(finish(0x454d55, 0.57, 0.56, false), 'cast'),
+  vise: surface(
+    new T.MeshPhysicalMaterial({
+      color: 0x284a6a,
+      metalness: 0.37,
+      roughness: 0.38,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.28,
+    }),
+    'cast',
+  ),
   glass: new T.MeshPhysicalMaterial({
     clearcoat: 0.85,
     clearcoatRoughness: 0.06,

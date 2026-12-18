@@ -58,6 +58,7 @@ export function cabinetMonitor() {
       s.feed,
       s.modal.tool,
       s.modal.coolant,
+      Math.round(s.utilities.tank),
       s.modal.wcs,
       p.x,
       p.y,
@@ -101,9 +102,15 @@ export function cabinetMonitor() {
       text('Ø ' + (s.inch ? s.readout(t.diameter) : t.diameter), 450, 165)
     }
     text(s.modal.coolant ? 'ON' : 'OFF', 579, 83)
-    text(s.inch ? '45 gal' : SMM.coolantL + ' L', 575, 111, 16)
+    text(
+      s.inch ? Math.round(s.utilities.tank / 3.78541) + ' gal' : Math.round(s.utilities.tank) + ' L',
+      575,
+      111,
+      16,
+    )
     rect('#fff', 577, 123, 38, 140)
-    rect('#39b958', 579, 125, 34, 136)
+    const level = Math.round((136 * s.utilities.tank) / SMM.coolantL)
+    rect(s.utilities.tank < 34 ? '#df8f15' : '#39b958', 579, 261 - level, 34, level)
     bar('Main Spindle', 4, 288, 207)
     bar('Positions G' + s.modal.wcs, 215, 288, 246)
     bar('Timers', 465, 288, 171)

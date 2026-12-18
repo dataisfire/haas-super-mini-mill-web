@@ -7,7 +7,7 @@ import { studio } from './studio'
 import { previewLines } from './toolpath'
 import { chips } from './chips'
 import { group, ring } from './parts'
-import { PROBE, SMM, TOOLS, clamp, type Point } from '../cnc/machine'
+import { projection, SMM, TOOLS, clamp, type Point } from '../cnc/machine'
 import type { MachineState } from './monitor'
 import type { View } from '../cnc/types'
 import type { Plan } from '../cnc/planner'
@@ -100,6 +100,7 @@ export function createWorld(
       s.machine.y,
       s.machine.z,
       s.configuration,
+      s.cleanup,
       s.cinematic,
       s.collision,
       s.stock.generation,
@@ -186,7 +187,7 @@ export function createWorld(
       h = 1490
     } else if (view === 'tool' && s.probing && !s.workCycle) {
       offset.set(0.25, 0.2, 1)
-      target.set(38, SMM.tableHeight + PROBE.height, 0)
+      target.set(38, SMM.tableHeight + s.stock.twin.setterZ, 0)
       v = 155
       h = 200
     } else if (view === 'tool') {
@@ -343,17 +344,24 @@ export function createWorld(
     camera.updateProjectionMatrix()
     orientation()
     lens.color.setHex(s.light && s.powered ? 0xf4fbff : 0x71797d)
-    for (const l of studioScene.lights) l.visible = s.light && s.powered
+    studioScene.illuminate(view, s.light && s.powered, s.cinematic)
     indicator.visible = view === 'top' && !points && !!s.modal.tool
     indicator.position.y = SMM.tableHeight + s.stock.top + 1
-    indicator.scale.setScalar(s.workProbeMounted ? 3 : (TOOLS[s.modal.tool - 1]?.diameter ?? 12) * 0.5)
+    indicator.scale.setScalar(s.workProbeMounted ? s.stock.twin.ball / 2 : (s.cutter?.diameter ?? 12) * 0.5)
     warning.visible = !!s.collision
     if (warning.visible) {
       const t = TOOLS[s.modal.tool - 1],
         gauge = SMM.tableHeight + SMM.maxNose + s.machine.z
       const holder = s.collision?.includes('Holder'),
         coolant = s.collision?.includes('Coolant')
-      const length = holder ? 63.5 : coolant ? 48 : (t?.length ?? 0)
+      const length =
+        holder && t
+          ? projection(t)
+          : coolant
+            ? 48
+            : s.workProbeMounted
+              ? s.stock.twin.sensorLength
+              : (s.cutter?.length ?? 0)
       warning.position.set(0, gauge - length / 2, coolant ? -48 : 0)
       warning.scale.set(
         coolant ? 106 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
@@ -361,11 +369,10 @@ export function createWorld(
         coolant ? 65 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
       )
     }
-    scene.environmentIntensity = s.cinematic ? 0.94 : 0.71
     renderer.toneMappingExposure = s.cinematic ? 1.08 : 1.03
-    outer.update(s)
+    const glass = outer.update(s)
     const drying = work.update(s)
-    drifting = updateChips(s, interval) || drying
+    drifting = updateChips(s, interval, view === 'top' && !!points) || drying || glass
     head.update(s, dt)
     auger.rotation.x += s.auger * dt * 2.5
     path(s.plan ?? planned, trace)
@@ -373,7 +380,8 @@ export function createWorld(
       const moving = s.running || !!s.jogDir || transition > 0
       const ratio = moving ? Math.min(resolution, Math.max(0.51, 465 / Math.max(width, height))) : resolution
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
-      renderer.shadowMap.enabled = s.cinematic || view === 'machine' || view === 'inside'
+      renderer.shadowMap.enabled =
+        s.cinematic || view === 'machine' || view === 'inside' || (!moving && view === 'tool')
     }
     renderer.render(scene, camera)
     projectPins()
@@ -410,6 +418,7 @@ export function createWorld(
       controls.dispose()
       canvas.removeEventListener('pointerdown', press)
       canvas.removeEventListener('click', click)
+      work.dispose()
       scene.traverse((obj) => {
         if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line) {
           obj.geometry.dispose()
