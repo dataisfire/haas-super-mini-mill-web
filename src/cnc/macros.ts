@@ -185,8 +185,13 @@ class Reader {
     while (this.i < this.s.length) {
       const c = this.s[this.i]
       if (c === '#' || c === '[') {
-        const v = this.atom()
+        const sign = code.endsWith('-') ? -1 : 1
+        if (/[+-]$/.test(code)) code = code.slice(0, -1)
+        if (!/[A-Z]$/.test(code)) this.fail('Use one expression per address.')
+        const v = sign * this.atom()
         if (Number.isNaN(v)) this.fail('Unassigned macro variable in address.')
+        if (this.i < this.s.length && !/[A-Z]/.test(this.s[this.i]))
+          this.fail('Unexpected text after a computed address.')
         code += v.toFixed(9).replace(/0+$/, '')
       } else {
         code += c
@@ -202,11 +207,11 @@ function unit(text: string, deleteBlocks: boolean, file?: string) {
     jumps = new Map<number, number>()
   const stack: { id: string; line: number }[] = []
   const rows = text.split(/\r\n?|\n/).map((raw, line) => {
-    let code = raw
-      .split(';')[0]
-      .replace(/\([^()]*\)/g, '')
+    const clean = raw.replace(/\([^()]*\)/g, ' ').split(';')[0]
+    if (/[()]/.test(clean)) throw new ProgramError(line, 'Unclosed or nested comment.', file)
+    let code = clean
       .toUpperCase()
-      .replace(/(\d)\s+(?=\d)/g, '$1!')
+      .replace(/([\d.])\s+(?=[\d.])/g, '$1!')
       .replace(/\s/g, '')
     const barrier = code.startsWith('/')
     if (barrier) code = deleteBlocks ? '' : code.slice(1)

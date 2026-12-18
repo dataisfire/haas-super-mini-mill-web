@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "data": [
+    {
+      "description": "5 mm pilot drill",
+      "type": "drill",
+      "unit": "mm",
+      "geometry": {
+        "DC": 5,
+        "LB": 35,
+        "LCF": 27,
+        "NOF": 2,
+        "OAL": 80,
+        "SFDM": 5,
+        "SIG": 140,
+        "assemblyGaugeLength": 98.5
+      },
+      "holder": {
+        "product-id": "04-0008"
+      },
+      "post-process": {
+        "number": 7,
+        "length-offset": 7,
+        "diameter-offset": 7
+      }
+    },
+    {
+      "description": "M6 × 1 right-hand tap",
+      "type": "tap right hand",
+      "unit": "mm",
+      "geometry": {
+        "DC": 6,
+        "LB": 35,
+        "LCF": 18,
+        "NOF": 3,
+        "OAL": 80,
+        "SFDM": 6,
+        "TP": 1,
+        "assemblyGaugeLength": 98.5
+      },
+      "holder": {
+        "product-id": "04-0008"
+      },
+      "post-process": {
+        "number": 8,
+        "length-offset": 8,
+        "diameter-offset": 8
+      }
+    },
+    {
+      "description": "M6 × 1 left-hand tap",
+      "type": "tap left hand",
+      "unit": "mm",
+      "geometry": {
+        "DC": 6,
+        "LB": 35,
+        "LCF": 18,
+        "NOF": 3,
+        "OAL": 80,
+        "SFDM": 6,
+        "TP": 1,
+        "assemblyGaugeLength": 98.5
+      },
+      "holder": {
+        "product-id": "04-0008"
+      },
+      "post-process": {
+        "number": 9,
+        "length-offset": 9,
+        "diameter-offset": 9
+      }
+    }
+  ]
+}

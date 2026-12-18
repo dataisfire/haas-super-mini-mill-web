@@ -106,6 +106,10 @@ function Tooling({ s }: Props) {
                 ...tool,
                 kind: e.target.value as Tool['kind'],
                 pitch: e.target.value === 'Tap' ? (tool.pitch ?? 1) : undefined,
+                hand: e.target.value === 'Tap' ? 'right' : undefined,
+                cutLength: undefined,
+                shankDiameter: undefined,
+                pointAngle: undefined,
                 holder: tool.holder ?? 'ER32',
               })
             }
@@ -130,6 +134,18 @@ function Tooling({ s }: Props) {
           value={tool.flutes}
           change={(flutes) => update({ ...tool, flutes, holder: tool.holder ?? 'ER32' })}
         />
+        {tool.kind === 'Tap' && (
+          <label>
+            Tap hand
+            <select
+              value={tool.hand ?? 'right'}
+              onChange={(e) => update({ ...tool, hand: e.target.value as Tool['hand'] })}
+            >
+              <option value="right">Right · G84</option>
+              <option value="left">Left · G74</option>
+            </select>
+          </label>
+        )}
         {tool.kind === 'Tap' && (
           <NumberField
             title="Thread pitch (mm/rev)"

@@ -128,6 +128,7 @@ function readLine(
   const words: Words = {}
   const g: number[] = []
   let fractionalP = false
+  let retractJ: number | undefined
   const token = /([A-Z])\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*/y
   for (let pos = 0; pos < raw.length;) {
     token.lastIndex = pos
@@ -149,10 +150,13 @@ function readLine(
       if (words[key] !== undefined) fail(key + ' is repeated.')
       if (key === 'M' && !supportedM.includes(value)) fail('M' + text + ' is unsupported.')
       if (key === 'P') fractionalP = text.includes('.')
+      if (key === 'J') retractJ = value
       words[key] = text.includes('.') ? value : value * integerScale(key, metric, settings)
     }
   }
   if (!g.length && Object.keys(words).every((key) => key === 'N' || key === 'O')) return
+  // J in a tapping cycle is a ratio, not a distance subject to Setting 162.
+  if (retractJ !== undefined && (g.includes(74) || g.includes(84))) words.J = retractJ
   const dwell = (words.P ?? 0) * (fractionalP ? 1 : 0.001)
   if (dwell < 0 || dwell > 3600) fail('Dwell must be 0–3600 seconds.')
   return { words, g, dwell }

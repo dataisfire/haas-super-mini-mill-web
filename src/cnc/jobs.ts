@@ -20,6 +20,8 @@ export function toolError(t: Tool) {
     return 'Check flute length against exposed stickout.'
   if (t.kind === 'Tap' && !(t.pitch && t.pitch >= 0.2 && t.pitch <= t.diameter / 3))
     return 'Set a tap pitch from 0.2 mm to one third of the diameter.'
+  if (t.hand !== undefined && (t.kind !== 'Tap' || !['left', 'right'].includes(t.hand)))
+    return 'Select a right-hand or left-hand tap.'
   if (!(t.diameter >= 2 && t.diameter <= limit) || (t.kind === 'Slot Mill' && t.diameter < 8))
     return 'Choose a diameter from ' + (t.kind === 'Slot Mill' ? 8 : 2) + ' to ' + limit + ' mm.'
   if (!Number.isInteger(t.flutes) || t.flutes < 1 || t.flutes > 8) return 'Choose 1 to 8 cutting edges.'

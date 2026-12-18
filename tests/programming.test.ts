@@ -155,3 +155,56 @@ test('Tapping needs a pilot and the configured thread pitch', () => {
     TOOLS[2] = old
   }
 })
+test('Computed addresses keep signs and decimal points, while comments preserve word boundaries', () => {
+  const s = new Controller()
+  const p = planProgram('#1=-3.25\nG91 G00 X-#1 (A; B) Y+[#1] Z-[0-1.5] ; ignored', s)
+  near(p.end.x, s.machine.x + 3.25)
+  near(p.end.y, s.machine.y - 3.25)
+  near(p.end.z, s.machine.z + 1.5)
+  for (const source of ['X1(comment)2', 'Y[1]2', 'X2[3]', 'X[2][1]', 'X1. (info) 2', 'X1(open', 'X1(a(b)c)'])
+    assert.throws(() => planProgram('G91G00 ' + source, s))
+})
+test('Haas integer argument scaling distinguishes coordinates, whole-number arguments and alternate IJK groups', () => {
+  for (const inch of [true, false]) {
+    const s = new Pendant([
+      {
+        name: 'test',
+        text: 'G65 P900 A1 B2 C3 D4 E5 F6 H7 M8 Q9 R10 S11 T12 X13 Y14 Z15\nG65 P900 I1 J2 K3 I4 J5 K6\nM30',
+      },
+      { name: 'macro', text: 'O900\n#500=1\nM99' },
+    ])
+    s.setInch(inch)
+    const [a, b] = planProgram(s.source, s)
+      .blocks.filter((b) => b.file === 'macro')
+      .map((b) => b.frame!)
+    const u = inch ? 0.0001 : 0.001
+    for (const [id, n] of [
+      [1, 1],
+      [2, 2],
+      [3, 3],
+      [17, 9],
+      [18, 10],
+      [24, 13],
+      [25, 14],
+      [26, 15],
+    ])
+      near(a[id], n * u)
+    for (const [id, n] of [
+      [7, 4],
+      [8, 5],
+      [9, 6],
+      [11, 7],
+      [13, 8],
+      [19, 11],
+      [20, 12],
+    ])
+      near(a[id], n)
+    for (let i = 1; i <= 6; i++) near(b[i + 3], i * u)
+  }
+})
+test('Tapping J remains a multiplier when default-to-float is off', () => {
+  const s = new Controller()
+  s.settings = { ...s.settings, 162: 'OFF' }
+  const p = planProgram('G99 G84 S600 F600. J2 R10. Z2.', s)
+  assert.equal(p.blocks[0].segments.at(-1)!.sync!.rpm, 1200)
+})

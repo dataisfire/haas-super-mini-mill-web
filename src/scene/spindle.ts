@@ -62,7 +62,9 @@ function cutter(parent: T.Group, index: number) {
       const thread =
         tool.kind === 'Tap'
           ? Math.min(1, 0.78 + h / (10 * tool.pitch!)) *
-            (1 - ((tool.pitch! * 0.26) / r) * (1 + Math.cos((2 * Math.PI * h) / tool.pitch! - a)))
+            (1 -
+              ((tool.pitch! * 0.26) / r) *
+                (1 + Math.cos((2 * Math.PI * h) / tool.pitch! + (tool.hand === 'left' ? -a : a))))
           : 1
       const radius =
         thread *

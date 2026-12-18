@@ -5,6 +5,8 @@ import { readTools, readNC, reviewImport, applyImport, type ToolRow } from '../c
 import { fmt } from '../cnc/machine'
 import demoNC from '../../examples/fusion/fixture-plate.nc?raw'
 import demoTools from '../../examples/fusion/tool-library.json?raw'
+import threadNC from '../../examples/fusion/thread-pair.nc?raw'
+import threadTools from '../../examples/fusion/thread-tools.json?raw'
 
 export function Cam({ s }: { s: Pendant }) {
   const [file, nc] = useState<NCProgram>()
@@ -60,17 +62,30 @@ export function Cam({ s }: { s: Pendant }) {
     <>
       <div className="report-title">
         <strong>Fusion · three-axis mill</strong>
-        <button
-          disabled={busy}
-          onClick={() => {
-            nc(readNC('fixture-plate.nc', demoNC))
-            tools(readTools(demoTools))
-            title('tool-library.json')
-            say('')
-          }}
-        >
-          Try sample pair
-        </button>
+        <div className="review-track">
+          <button
+            disabled={busy}
+            onClick={() => {
+              nc(readNC('fixture-plate.nc', demoNC))
+              tools(readTools(demoTools))
+              title('tool-library.json')
+              say('')
+            }}
+          >
+            Try sample pair
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              nc(readNC('thread-pair.nc', threadNC))
+              tools(readTools(threadTools))
+              title('thread-tools.json')
+              say('')
+            }}
+          >
+            Try G84 / G74
+          </button>
+        </div>
       </div>
       <p className="run-note">
         Choose the posted Haas NGC program, a Fusion tool library exported as JSON, or both. Import stays on

@@ -236,19 +236,20 @@ export class Controller {
   get line() {
     return this.alarmLine ?? this.block?.line ?? 0
   }
+  private adjustedRpm(rpm: number) {
+    return rpm > 0 ? Math.min(this.maxRpm, Math.max(1, Math.round((rpm * this.spindleOverride) / 100))) : 0
+  }
   get rpm() {
     if (this.active && !this.isGraphics && this.segment?.sync && this.modal.spindle)
       return this.segment.sync.rpm
-    return this.modal.spindle
-      ? Math.min(this.maxRpm, Math.round((this.modal.rpm * this.spindleOverride) / 100))
-      : 0
+    return this.modal.spindle ? this.adjustedRpm(this.modal.rpm) : 0
   }
   get feed() {
     if (this.jogDir) return JOG_FEEDS[this.step]
     if (!this.running || this.isGraphics) return 0
     if (this.segment?.sync) return this.segment.sync.rpm * this.segment.sync.pitch
     if (this.segment?.kind === 'feed' && this.modal.feedPerRev !== undefined)
-      return Math.min(SMM.maxFeed, this.modal.feedPerRev * this.rpm)
+      return Math.min(SMM.maxFeed, (this.modal.feedPerRev * this.rpm * this.feedOverride) / 100)
     return this.segment?.kind === 'feed'
       ? Math.min(SMM.maxFeed, (this.modal.feed * this.feedOverride) / 100)
       : this.segment?.kind === 'rapid'
@@ -764,6 +765,15 @@ export class Controller {
     const sync = this.segment?.sync
     if (feed && !this.probing && this.rpm && tool && Math.min(this.physical.z, this.toolPoint(to).z) < 0) {
       if (sync && tool.kind !== 'Tap') return this.fault('Fit a tap for G74 or G84.', this.line)
+      if (
+        sync &&
+        this.segment!.to.z < this.segment!.from.z &&
+        (tool.hand === 'left') !== (sync.direction === -1)
+      )
+        return this.fault(
+          'Tap hand mismatch · Use a left-hand tap for G74 and a right-hand tap for G84.',
+          this.line,
+        )
       if (tool.kind === 'Tap' && (!sync || !tool.pitch || Math.abs(tool.pitch - sync.pitch) > 0.001))
         return this.fault('Check tapping cycle and pitch against the fitted tap.', this.line)
     }
@@ -1076,7 +1086,8 @@ export class Controller {
           ? Math.min(
               this.block!.modal.feedPerRev === undefined
                 ? this.feedOverride / 100
-                : Math.min(this.maxRpm / this.block!.modal.rpm, this.spindleOverride / 100),
+                : ((this.adjustedRpm(this.block!.modal.rpm) / this.block!.modal.rpm) * this.feedOverride) /
+                    100,
               SMM.maxFeed / this.block!.modal.feed,
             )
           : 1

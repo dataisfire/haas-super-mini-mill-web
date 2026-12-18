@@ -153,6 +153,7 @@ export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
   kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill' | 'Tap'
   pitch?: number
+  hand?: 'left' | 'right'
   cutLength?: number
   shankDiameter?: number
   pointAngle?: number

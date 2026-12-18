@@ -59,11 +59,15 @@ function parseRow(item: unknown, i: number): ToolRow {
     t.length = body + projection(t)
     notes.push('LB used as stickout')
   } else return { ...row, error: 'Missing length below holder (LB).' }
-  if (t.kind === 'Tap') t.pitch = number(g.TP) * scale
+  if (t.kind === 'Tap') {
+    t.pitch = number(g.TP) * scale
+    t.hand = type === 'tap left hand' || (type === 'tap' && g.HAND === false) ? 'left' : 'right'
+    notes.push((t.hand === 'left' ? 'G74' : 'G84') + ' · ' + Number(t.pitch.toFixed(5)) + ' mm/rev')
+  }
   if (number(g.LCF) > 0) t.cutLength = number(g.LCF) * scale
   if (number(g.SFDM) > 0) t.shankDiameter = number(g.SFDM) * scale
   if (t.kind === 'Drill' && number(g.SIG) > 0) t.pointAngle = number(g.SIG)
-  if (g.HAND === false || type === 'tap left hand') notes.push('Check left-hand direction')
+  if (g.HAND === false && t.kind !== 'Tap') notes.push('Check left-hand direction')
   const offset = [post?.['diameter-offset'], post?.['length-offset']].map(number)
   if (offset.some((n) => n && n !== row.id)) notes.push('Separate H / D registers must be checked manually')
   row.error = toolError(t)
