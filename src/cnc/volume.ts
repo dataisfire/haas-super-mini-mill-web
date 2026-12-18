@@ -10,9 +10,8 @@ export function thickness(layer: number[]) {
   for (let j = 0; j < layer.length; j += 2) h += layer[j + 1] - layer[j]
   return h
 }
-export function subtractBand(s: Solid, i: number, low: number, high: number) {
-  const old = intervals(s, i),
-    next: number[] = []
+export function cutSection(old: number[], low: number, high: number) {
+  const next: number[] = []
   let removed = 0
   for (let j = 0; j < old.length; j += 2) {
     const a = old[j],
@@ -25,6 +24,10 @@ export function subtractBand(s: Solid, i: number, low: number, high: number) {
     if (high < b) next.push(high, b)
     removed += Math.min(high, b) - Math.max(low, a)
   }
+  return { next, removed }
+}
+export function subtractBand(s: Solid, i: number, low: number, high: number) {
+  const { next, removed } = cutSection(intervals(s, i), low, high)
   if (removed > 0) {
     s.heights[i] = next.at(-1) ?? -s.height
     if (!next.length || (next.length === 2 && next[0] === -s.height)) s.layers.delete(i)

@@ -82,7 +82,7 @@ export function probePath(
   const touches: Touch[] = []
   if (usesSensor(mode) && mode !== 'surface') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter before using T31.')
-    const seed = stock.sample(x, y)
+    const seed = stock.sample(x, y, true)
     const inside = ['bore', 'rectPocket', 'channelX', 'channelY'].includes(mode)
     const depth = options.depth ?? (inside && seed ? Math.min(r, -seed.z - r - 0.25) : r)
     const reach = depth + r
@@ -105,7 +105,8 @@ export function probePath(
       const half = axis === 'x' ? stock.halfX : stock.halfY
       const pitch = axis === 'x' ? stock.pitchX : stock.pitchY
       const crossPitch = axis === 'x' ? stock.pitchY : stock.pitchX
-      const get = (a: number, b: number) => (axis === 'x' ? stock.sample(a, b) : stock.sample(b, a))
+      const get = (a: number, b: number) =>
+        axis === 'x' ? stock.sample(a, b, true) : stock.sample(b, a, true)
       const startPoint = get(along, across)
       if (!startPoint || (inside ? startPoint.z >= -reach : startPoint.z < -depth))
         throw Error('The start point misses the selected feature.')
@@ -113,10 +114,15 @@ export function probePath(
       for (let n = 0; n <= (2 * half) / pitch + 2; n++) {
         edge = along + dir * n * pitch
         const q = get(edge, across)
-        if (inside ? !!q && q.z >= -depth : !q || q.z < -reach) break
-        if (!q) throw Error('No wall detected.')
+        if (!q) {
+          if (inside) {
+            const side = axis === 'x' ? (dir < 0 ? 'left' : 'right') : dir < 0 ? 'front' : 'rear'
+            throw Error('Feature opens through the ' + side + ' edge. Choose a bounded measurement axis.')
+          }
+          break
+        }
+        if (inside ? q.z >= -depth : q.z < -reach) break
       }
-      if (inside && Math.abs(edge) > half + 1e-6) throw Error('Pocket opens through an edge.')
       if (mode === 'boss' && Math.abs(edge) > half + 1e-6) throw Error('Select an isolated raised boss.')
       const sign = inside ? dir : -dir,
         start = inside ? along : edge + dir * (r + 1)
@@ -184,13 +190,13 @@ export function probePath(
     code.push('T' + tool + ' M06')
   } else if (mode === 'surface') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter first so T31 can receive the work probe.')
-    const at = stock.sample(x, y)
+    const at = stock.sample(x, y, true)
     if (!at || Math.abs(x) > stock.halfX - r - 1 || Math.abs(y) > stock.halfY - r - 1 || at.z < -15)
       throw Error('Select a flat surface within 15 mm of the top and 4 mm inside the edges.')
     for (let i = -Math.ceil(r * 4); i <= Math.ceil(r * 4); i++)
       for (let j = -Math.ceil(r * 4); j <= Math.ceil(r * 4); j++) {
         if (i * i + j * j > r * r * 16) continue
-        const q = stock.sample(at.x + i * 0.25, at.y + j * 0.25)
+        const q = stock.sample(at.x + i * 0.25, at.y + j * 0.25, true)
         if (!q || Math.abs(at.z - q.z) > 0.001) throw Error('The probe ball needs a flat contact area.')
       }
     expected = stock.origin.z + at.z + sensorLength

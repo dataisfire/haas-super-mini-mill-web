@@ -324,7 +324,8 @@ export function Verify({ s }: { s: Pendant }) {
                     ? 'Completed with warnings'
                     : 'Completed without detected faults'}
               </strong>{' '}
-              · {audit.blocks} blocks · {audit.stops} stops
+              · {audit.blocks} {audit.blocks === 1 ? 'block' : 'blocks'} · {audit.stops}{' '}
+              {audit.stops === 1 ? 'stop' : 'stops'}
             </div>
             {audit.issues.map(({ severity, message, line, file, point }, i) => (
               <p key={i}>

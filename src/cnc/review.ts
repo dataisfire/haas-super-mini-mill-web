@@ -18,6 +18,7 @@ export function copy(stock: Stock) {
   s.heights.set(stock.heights)
   s.marks.set(stock.marks)
   s.layers = structuredClone(stock.layers)
+  s.copyFaces(stock.walls)
   s.removed = stock.removed
   s.through = stock.through
   s.imported = stock.imported
@@ -69,13 +70,16 @@ export function inspect(s: Stock, col: number, row: number) {
   const span = (stride: number, start: number, n: number, pitch: number) => {
     let lo = start,
       hi = start
-    const at = (p: number) => s.heights[i + (p - start) * stride]
+    const at = (p: number) => s.faceHeight(i + (p - start) * stride)
     while (lo > 0 && at(lo - 1) < -0.001) lo--
     while (hi < n - 1 && at(hi + 1) < -0.001) hi++
-    return lo > 0 && hi < n - 1 ? (hi - lo + 1) * pitch : 0
+    // Coordinates are sample centers. A probe stops at the first intact
+    // point on each side, one pitch outside the first and last cut point.
+    return lo > 0 && hi < n - 1 ? (hi - lo + 2) * pitch : 0
   }
-  const width = depth > 0.001 ? span(1, col, s.cols, s.pitchX) : 0
-  const length = depth > 0.001 ? span(s.cols, row, s.rows, s.pitchY) : 0
+  const inside = s.faceHeight(i) < -0.001
+  const width = inside ? span(1, col, s.cols, s.pitchX) : 0
+  const length = inside ? span(s.cols, row, s.rows, s.pitchY) : 0
   return {
     x: col * s.pitchX - s.halfX,
     y: row * s.pitchY - s.halfY,

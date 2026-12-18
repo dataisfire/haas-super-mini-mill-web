@@ -1,4 +1,4 @@
-import { subtractBand, intervals } from './volume'
+import { cutSection, subtractBand, intervals } from './volume'
 import { nominal, type Twin } from './twin'
 import { setterLimit, type SetterMotion } from './ots'
 import { WORK_SENSOR } from './probing'
@@ -229,6 +229,24 @@ export class Stock {
   operations: string[] = []
   through = false
   layers = new Map<number, number[]>()
+  // A sample exactly on a machined wall has a floor and a vertical face.
+  // Keep the face only at those points. The cut grid still measures removal.
+  private readonly faces = new Map<number, number[]>()
+  private readonly hasFace: Uint32Array
+  get walls(): ReadonlyMap<number, number[]> {
+    return this.faces
+  }
+  // A single bit per sample skips hash lookups in the inner sweep loop.
+  putFace(i: number, bands: number[]) {
+    this.hasFace[i >>> 5] |= 1 << (i & 31)
+    this.faces.set(i, bands)
+  }
+  copyFaces(data: ReadonlyMap<number, number[]>) {
+    for (const [i, bands] of data) this.putFace(i, bands.slice())
+  }
+  faceHeight(i: number) {
+    return this.faces.get(i)?.at(-1) ?? this.heights[i]
+  }
   get height() {
     return this.blank.height
   }
@@ -267,6 +285,7 @@ export class Stock {
     this.pitchX = blank.width / (this.cols - 1)
     this.pitchY = blank.depth / (this.rows - 1)
     this.marks = new Int8Array(this.cols * this.rows)
+    this.hasFace = new Uint32Array(Math.ceil(this.marks.length / 32))
     this.heights = new Float32Array(this.cols * this.rows)
     this.dirty = { left: 0, right: this.cols - 1, bottom: 0, top: this.rows - 1 }
   }
@@ -278,12 +297,17 @@ export class Stock {
   }
   // Snap to a real height sample, not the shading or a triangle joining
   // neighboring heights at a steep edge. Origin is the original top center.
-  sample(x: number, y: number) {
+  sample(x: number, y: number, includeWall = false) {
     const { halfX, halfY, cols, pitchX, pitchY } = this
     if (!Number.isFinite(x + y) || Math.abs(x) > halfX + EPS || Math.abs(y) > halfY + EPS) return
     const col = Math.round((x + halfX) / pitchX),
       row = Math.round((y + halfY) / pitchY)
-    return point(col * pitchX - halfX, row * pitchY - halfY, this.heights[row * cols + col])
+    const i = row * cols + col
+    return point(
+      col * pitchX - halfX,
+      row * pitchY - halfY,
+      includeWall ? this.faceHeight(i) : this.heights[i],
+    )
   }
 
   sweep(
@@ -434,6 +458,8 @@ export class Stock {
         const low = Math.max(0, projected - half),
           high = Math.min(limit, projected + half)
         if (low > high + EPS) continue
+        const tangent = normal2 >= r * r - EPS || low >= high - EPS
+        if (tangent && (!cuttingAllowed || !cutter)) continue
         let t = dz > 0 ? low : high
         if (len2 > EPS) {
           if (cutter?.kind === 'Ball Mill') {
@@ -450,10 +476,27 @@ export class Stock {
         // A wide part may overhang the vise. No material exists below its base.
         depth = Math.fround(Math.max(-this.blank.height, depth))
         const i = row * cols + col
-        const previous = this.heights[i]
-        if (previous - depth < 1e-6) continue
         const slot = cutter?.kind === 'Slot Mill'
         const ceiling = slot ? from.z + dz * (dz > 0 ? high : low) + 4 : Infinity
+        const wall = this.hasFace[i >>> 5] & (1 << (i & 31)) ? this.faces.get(i) : undefined
+        const previous = ((!cuttingAllowed || !cutter) && wall ? wall.at(-1) : undefined) ?? this.heights[i]
+        // A later pass through a previous tangency can clear the old wall
+        // without removing any more floor material, even at the same depth.
+        if (wall && !tangent && cuttingAllowed && cutter && wall.at(-1)! > depth) {
+          const { next } = cutSection(wall, depth, ceiling)
+          if (
+            !next.length ||
+            (!slot &&
+              !this.layers.has(i) &&
+              next.length === 2 &&
+              next[0] === -this.height &&
+              next[1] <= previous + 1e-6)
+          ) {
+            this.hasFace[i >>> 5] &= ~(1 << (i & 31))
+            this.faces.delete(i)
+          } else this.faces.set(i, next)
+        }
+        if (previous - depth < 1e-6) continue
         if (
           slot &&
           !intervals(this, i).some(
@@ -476,6 +519,7 @@ export class Stock {
             Math.max(0.75, this.feedPerTooth * 16)
           this.marks[i] = Math.round(100 * Math.cos(phase))
         }
+        if (tangent && !wall) this.putFace(i, intervals(this, i).slice())
         const layered = slot || this.layers.has(i)
         const removed = layered ? subtractBand(this, i, depth, ceiling) : previous - depth
         if (!layered) this.heights[i] = depth

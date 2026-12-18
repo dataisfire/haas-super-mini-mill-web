@@ -31,6 +31,8 @@ export function reorient(old: Stock, op: Turn) {
       const a = j * cols + i,
         b = y * s.cols + x
       const top = old.heights[a]
+      const wall = old.walls.get(a)
+      if (wall) s.putFace(b, flip ? wall.map((v) => -height - v).reverse() : wall.slice())
       if (!flip) {
         s.heights[b] = top
         s.marks[b] = old.marks[a]
@@ -108,6 +110,7 @@ export function remount(s: Controller, op: Turn, setup: Blank, datum: number) {
   s.stock.removed = part.removed
   s.stock.through = part.through
   s.stock.marks.set(part.marks)
+  s.stock.copyFaces(part.walls)
   s.stock.operations = [...old.operations, op]
   if (datum) {
     s.offsets.work[datum - 54] = { ...s.stock.origin }

@@ -149,6 +149,7 @@ export function snapshot(s: Pendant) {
     heights,
     marks,
     layers,
+    walls: s.stock.walls,
     removed,
     imported,
     tools: TOOLS,
@@ -184,6 +185,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.heights.set(v.heights)
   stock.marks.set(v.marks)
   stock.layers = v.layers
+  if (v.walls) stock.copyFaces(v.walls)
   stock.operations = v.operations ?? []
   // Before the corrected drawing, nominal jobs used the 93 mm housing
   // callout as the reference plane. Preserve any user calibration delta.
