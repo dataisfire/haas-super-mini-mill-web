@@ -403,6 +403,7 @@ export function spindle(parent: T.Group) {
       shaft.visible = !!active && !atSpindle
       incoming.visible = pose.carrying && !!target && !arriving
       probe.g.visible = !!(atSpindle || arriving)
+      probe.adjust(s.stock.twin)
       probe.led.emissive.setHex(
         s.probing && !s.toolChange && performance.now() % 800 < 400
           ? s.probeTriggered

@@ -377,12 +377,18 @@ function toolSetter(parent: T.Group) {
   cylinder(moving, m.steel, 4, 6, 0, 59.25, -35).rotation.x = Math.PI / 2
   box(moving, m.satin, 12, 14, -38 - stem + 6, 0, 62, (stem - 6 - 38) / 2, 2)
   bolt(moving, 6, 62, stem, 3, 'right')
-  cylinder(moving, m.steel, 2.5, 16, 0, 77, stem)
-  cylinder(moving, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
   batch(moving)
+  const post = cylinder(moving, m.steel, 2.5, 16, 0, 77, stem)
+  const disc = cylinder(moving, m.satin, PROBE.radius, 8, 0, PROBE.height - 4, stem, PROBE.radius, 48)
   let previous = 0,
     since = 0
   return (s: Controller) => {
+    const t = s.stock.twin
+    g.position.x = t.setterX - stem
+    g.position.z = -t.setterY
+    post.scale.y = (t.setterZ - 77) / 16
+    post.position.y = (t.setterZ + 61) / 2
+    disc.position.y = t.setterZ - 4
     moving.position.y = -s.stylusTravel
     const color = s.probing && !s.workCycle ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
     const now = performance.now()
@@ -490,7 +496,8 @@ export function table(parent: T.Group, stock: Stock) {
   batch(body)
   contact(slide, 191, 490, 0, 0.25, 74, 0.67, 0.32)
   for (const x of VISE.mountCenters) contact(slide, 65, 85, x, 0.28, 0, 0.58, 0.45)
-  contact(slide, 82, 82, PROBE.baseX, 0.25, -PROBE.baseY, 0.72, 0.34)
+  const setterShadow = group(slide)
+  contact(setterShadow, 82, 82, PROBE.baseX, 0.25, -PROBE.baseY, 0.72, 0.34)
   const vise = clampVise(slide)
   const updateSetter = toolSetter(slide)
   const part = group(slide)
@@ -511,6 +518,7 @@ export function table(parent: T.Group, stock: Stock) {
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       vise(s)
       updateSetter(s)
+      setterShadow.position.set(s.stock.twin.setterX - PROBE.x, 0, PROBE.y - s.stock.twin.setterY)
       if (s.stock !== sync.stock) {
         sync.dispose()
         sync = stockMesh(part, s.stock)

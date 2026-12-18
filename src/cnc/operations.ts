@@ -111,6 +111,7 @@ export function remount(s: Controller, op: Turn, setup: Blank, datum: number) {
   s.stock.operations = [...old.operations, op]
   if (datum) {
     s.offsets.work[datum - 54] = { ...s.stock.origin }
+    if (s.offsets.angles) s.offsets.angles[datum - 54] = 0
     s.modal.wcs = datum
   }
   s.changed()

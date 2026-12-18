@@ -1,4 +1,5 @@
-import { PROBE, SMM, TABLE_CENTER, TOOLS, TOOL_COUNT, type Point } from './machine'
+import { tableProbe } from './twin'
+import { SMM, TABLE_CENTER, TOOLS, TOOL_COUNT, type Point } from './machine'
 import type { Stock } from './stock'
 export const WORK_SENSOR = {
   length: 150,
@@ -8,11 +9,34 @@ export const WORK_SENSOR = {
   slot: TOOL_COUNT,
 } as const
 export type SideMode =
-  'bore' | 'boss' | 'corner' | 'frontRight' | 'rearLeft' | 'rearRight' | 'edgeX' | 'edgeY' | 'right' | 'rear'
+  | 'rectPocket'
+  | 'rectBoss'
+  | 'webX'
+  | 'webY'
+  | 'channelX'
+  | 'channelY'
+  | 'align'
+  | 'bore'
+  | 'boss'
+  | 'corner'
+  | 'frontRight'
+  | 'rearLeft'
+  | 'rearRight'
+  | 'edgeX'
+  | 'edgeY'
+  | 'right'
+  | 'rear'
 export const usesSensor = (mode?: Routine) =>
   !!mode &&
   [
     'surface',
+    'rectPocket',
+    'rectBoss',
+    'webX',
+    'webY',
+    'channelX',
+    'channelY',
+    'align',
     'bore',
     'boss',
     'corner',
@@ -24,7 +48,8 @@ export const usesSensor = (mode?: Routine) =>
     'right',
     'rear',
   ].includes(mode)
-export type Touch = { axis: 'x' | 'y'; center: number; sign: number }
+export type Touch = { axis: 'x' | 'y'; center: number; sign: number; across: number }
+export type ProbeOptions = { wcs?: number; depth?: number; span?: number; align?: boolean }
 export type Routine = SideMode | 'length' | 'calibrate' | 'diameter' | 'check' | 'surface'
 export function probePath(
   mode: Routine,
@@ -34,9 +59,17 @@ export function probePath(
   x = 0,
   y = 0,
   shape = TOOLS[tool - 1],
+  options: ProbeOptions = {},
 ) {
   const t = shape,
-    p = PROBE
+    p = tableProbe(stock.twin)
+  const { sensorLength, ball } = stock.twin,
+    r = ball / 2
+  if (
+    options.wcs !== undefined &&
+    (!Number.isInteger(options.wcs) || (options.wcs !== 0 && (options.wcs < 54 || options.wcs > 59)))
+  )
+    throw Error('Select G54–G59 or measure only.')
   const word = (v: number) => (v / scale).toFixed(12)
   const mx = TABLE_CENTER.x + p.x,
     my = TABLE_CENTER.y + p.y
@@ -50,86 +83,111 @@ export function probePath(
   if (usesSensor(mode) && mode !== 'surface') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter before using T31.')
     const seed = stock.sample(x, y)
-    const bore = mode === 'bore'
-    if (!seed || (bore ? seed.z >= -6 : seed.z < -3))
-      throw Error(bore ? 'Select a bore center deeper than 6 mm.' : 'Select a point on top of the feature.')
-    const base = stock.origin,
-      level = base.z + WORK_SENSOR.length - 6,
-      r = WORK_SENSOR.diameter / 2
-    code.push('T' + WORK_SENSOR.slot + ' M06')
-    let cx = seed.x
-    const cy = seed.y
-    for (const axis of ['x', 'y'] as const) {
-      if (
-        ((mode === 'edgeX' || mode === 'right') && axis === 'y') ||
-        ((mode === 'edgeY' || mode === 'rear') && axis === 'x')
+    const inside = ['bore', 'rectPocket', 'channelX', 'channelY'].includes(mode)
+    const depth = options.depth ?? (inside && seed ? Math.min(r, -seed.z - r - 0.25) : r)
+    const reach = depth + r
+    if (
+      !seed ||
+      !Number.isFinite(depth) ||
+      depth < 0.2 ||
+      depth > 20 ||
+      (inside ? seed.z >= -reach : seed.z < -depth)
+    )
+      throw Error(
+        inside
+          ? 'Choose a pocket with clearance for the ball and touch depth.'
+          : 'Enter a point on the feature and a valid ball-center depth.',
       )
-        continue
-      const along = axis === 'x' ? cx : cy,
-        across = axis === 'x' ? cy : cx
+    const base = stock.origin,
+      level = base.z + sensorLength - reach
+    code.push('T' + WORK_SENSOR.slot + ' M06')
+    function touch(axis: 'x' | 'y', along: number, across: number, dir: number) {
       const half = axis === 'x' ? stock.halfX : stock.halfY
       const pitch = axis === 'x' ? stock.pitchX : stock.pitchY
+      const crossPitch = axis === 'x' ? stock.pitchY : stock.pitchX
       const get = (a: number, b: number) => (axis === 'x' ? stock.sample(a, b) : stock.sample(b, a))
-      const positive =
-        axis === 'x'
-          ? ['right', 'frontRight', 'rearRight'].includes(mode)
-          : ['rear', 'rearLeft', 'rearRight'].includes(mode)
-      const signs = mode === 'bore' || mode === 'boss' ? [-1, 1] : [positive ? 1 : -1]
-      for (const dir of signs) {
-        let edge = along
-        for (let n = 0; n <= (2 * half) / pitch + 2; n++) {
-          edge = along + dir * n * pitch
-          const q = get(edge, across)
-          if (bore ? !!q && q.z >= -3 : !q || q.z < -6) break
-          if (!q) throw Error('No wall detected.')
-        }
-        if (bore && Math.abs(edge) > half + 1e-6) throw Error('Bore opens through an edge.')
-        if (mode === 'boss' && Math.abs(edge) > half + 1e-6) throw Error('Select an isolated raised boss.')
-        const sign = bore ? dir : -dir
-        // Find the first stock sample reached by the spherical tip, including oblique walls.
-        const start = bore ? along : edge + dir * (r + 1)
-        let distance = Infinity
-        for (let k = -13; k <= 13; k++) {
-          for (let j = 0; j <= (Math.abs(edge - start) + r + 1) / pitch; j++) {
-            const q = get(start + sign * j * pitch, across + k * 0.25)
-            if (!q || q.z <= -6) continue
-            const lateral = q[axis === 'x' ? 'y' : 'x'] - across
-            const rem = r * r - lateral * lateral - Math.max(0, -3 - q.z) ** 2
-            if (rem < 0) continue
-            const d = (q[axis] - start) * sign
-            if (d >= 0) distance = Math.min(distance, d - Math.sqrt(rem))
-          }
-        }
-        if (!Number.isFinite(distance) || distance < 0.2)
-          throw Error('Insufficient probe clearance at this feature.')
-        const center = base[axis] + start + sign * (distance - 0.00001)
-        const move = (v: number) => 'G53 G01 ' + axis.toUpperCase() + word(v) + ' F' + word(120)
-        code.push(
-          xy(base.x + (axis === 'x' ? start : cx), base.y + (axis === 'y' ? start : cy)),
-          rapidZ(level + 10),
-          feedZ(level, 240),
-          move(center),
-          'G04 P0.25',
-          move(base[axis] + start),
-          rapidZ(0),
-        )
-        touches.push({ axis, center, sign })
+      const startPoint = get(along, across)
+      if (!startPoint || (inside ? startPoint.z >= -reach : startPoint.z < -depth))
+        throw Error('The start point misses the selected feature.')
+      let edge = along
+      for (let n = 0; n <= (2 * half) / pitch + 2; n++) {
+        edge = along + dir * n * pitch
+        const q = get(edge, across)
+        if (inside ? !!q && q.z >= -depth : !q || q.z < -reach) break
+        if (!q) throw Error('No wall detected.')
       }
-      if (signs.length === 2 && axis === 'x') cx = (touches[0].center + touches[1].center) / 2 - base.x
+      if (inside && Math.abs(edge) > half + 1e-6) throw Error('Pocket opens through an edge.')
+      if (mode === 'boss' && Math.abs(edge) > half + 1e-6) throw Error('Select an isolated raised boss.')
+      const sign = inside ? dir : -dir,
+        start = inside ? along : edge + dir * (r + 1)
+      let distance = Infinity
+      const samples = Math.ceil(r / crossPitch) + 1
+      for (let k = -samples; k <= samples; k++) {
+        for (let j = 0; j <= (Math.abs(edge - start) + r + 1) / pitch; j++) {
+          const q = get(start + sign * j * pitch, across + k * crossPitch)
+          if (!q || q.z <= -reach) continue
+          const lateral = q[axis === 'x' ? 'y' : 'x'] - across
+          const rem = r * r - lateral * lateral - Math.max(0, -depth - q.z) ** 2
+          if (rem < 0) continue
+          const d = (q[axis] - start) * sign
+          if (d >= 0) distance = Math.min(distance, d - Math.sqrt(rem))
+        }
+      }
+      if (!Number.isFinite(distance) || distance < 0.2)
+        throw Error('Insufficient probe clearance at this feature.')
+      const center = base[axis] + start + sign * (distance - 0.00001)
+      const move = (v: number, f: number) => 'G53 G01 ' + axis.toUpperCase() + word(v) + ' F' + word(f)
+      const clear = base[axis] + start
+      const near = center - sign * Math.min(0.6, distance / 2)
+      code.push(
+        xy(base.x + (axis === 'x' ? start : across), base.y + (axis === 'y' ? start : across)),
+        rapidZ(level + reach + 5),
+        feedZ(level, 240),
+        move(center, 160),
+        move(near, 180),
+        move(center, 45),
+        'G04 P0.25',
+        move(clear, 250),
+        rapidZ(0),
+      )
+      touches.push({ axis, center, sign, across: across + base[axis === 'x' ? 'y' : 'x'] })
+    }
+    if (mode === 'align') {
+      const span = options.span ?? Math.min(60, stock.blank.width / 2)
+      if (!Number.isFinite(span) || span < 5) throw Error('Use at least 5 mm between alignment points.')
+      for (const dir of [-1, 1]) touch('y', seed.y, seed.x + (dir * span) / 2, -1)
+    } else {
+      let cx = seed.x
+      const cy = seed.y
+      for (const axis of ['x', 'y'] as const) {
+        if (
+          (['edgeX', 'right', 'webX', 'channelX'].includes(mode) && axis === 'y') ||
+          (['edgeY', 'rear', 'webY', 'channelY'].includes(mode) && axis === 'x')
+        )
+          continue
+        const positive =
+          axis === 'x'
+            ? ['right', 'frontRight', 'rearRight'].includes(mode)
+            : ['rear', 'rearLeft', 'rearRight'].includes(mode)
+        const pair = inside || ['boss', 'rectBoss', 'webX', 'webY'].includes(mode)
+        for (const dir of pair ? [-1, 1] : [positive ? 1 : -1])
+          touch(axis, axis === 'x' ? cx : cy, axis === 'x' ? cy : cx, dir)
+        if (pair && axis === 'x') cx = (touches[0].center + touches[1].center) / 2 - base.x
+      }
     }
     code.push('T' + tool + ' M06')
   } else if (mode === 'surface') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter first so T31 can receive the work probe.')
     const at = stock.sample(x, y)
-    if (!at || Math.abs(x) > stock.halfX - 4 || Math.abs(y) > stock.halfY - 4 || at.z < -15)
+    if (!at || Math.abs(x) > stock.halfX - r - 1 || Math.abs(y) > stock.halfY - r - 1 || at.z < -15)
       throw Error('Select a flat surface within 15 mm of the top and 4 mm inside the edges.')
-    for (let i = -12; i <= 12; i++)
-      for (let j = -12; j <= 12; j++) {
-        if (i * i + j * j > 144) continue
+    for (let i = -Math.ceil(r * 4); i <= Math.ceil(r * 4); i++)
+      for (let j = -Math.ceil(r * 4); j <= Math.ceil(r * 4); j++) {
+        if (i * i + j * j > r * r * 16) continue
         const q = stock.sample(at.x + i * 0.25, at.y + j * 0.25)
-        if (!q || Math.abs(at.z - q.z) > 0.001) throw Error('The 6 mm probe ball needs a flat contact area.')
+        if (!q || Math.abs(at.z - q.z) > 0.001) throw Error('The probe ball needs a flat contact area.')
       }
-    expected = stock.origin.z + at.z + WORK_SENSOR.length
+    expected = stock.origin.z + at.z + sensorLength
     code.push(
       'T' + WORK_SENSOR.slot + ' M06',
       xy(stock.origin.x + at.x, stock.origin.y + at.y),

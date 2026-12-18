@@ -3,6 +3,7 @@ import { Stock, setupCollision, blankError } from './stock'
 import { freshTool, freshRack } from './dynamics'
 import type { Pendant } from '../panel/pendant'
 import { planProgram } from './planner'
+import { checkedProfile, nominal } from './twin'
 export function toolError(t: Tool) {
   if (
     !['ER25', 'ER25L', 'ER32'].includes(t.holder ?? 'ER32') ||
@@ -129,6 +130,7 @@ function snapshot(s: Pendant) {
   return {
     blank,
     operations: s.stock.operations,
+    twin: s.stock.twin,
     heights,
     marks,
     layers,
@@ -166,6 +168,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.marks.set(v.marks)
   stock.layers = v.layers
   stock.operations = v.operations ?? []
+  stock.twin = checkedProfile(v.twin ?? nominal)
   stock.removed = v.removed
   stock.imported = v.imported
   stock.through = stock.heights.some((h) => h <= -stock.height + 1e-5)
@@ -186,6 +189,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.maxRpm = v.maxRpm
   s.probeHeight = v.probeHeight
   s.probeResult = ''
+  s.probeLog = []
   s.machine = point(stock.origin.x, stock.origin.y, 0)
   s.viseOpen = false
   TOOLS.splice(0, TOOLS.length, ...v.tools)

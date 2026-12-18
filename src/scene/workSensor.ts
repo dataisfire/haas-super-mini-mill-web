@@ -21,8 +21,6 @@ export function workSensor(parent: T.Group) {
   ring(m.steel, 20, 94, 98, 17)
   ring(m.dark, 12, 98, 100)
   ring(m.chrome, 4, 100, 108)
-  ring(m.satin, 1.8, 108, w.length - 3)
-  mesh(g, metal(0xb31039, 0.12, 0.2), new T.SphereGeometry(3, 28, 16), 0, 3 - w.length)
   const led = metal(0x12151a)
   for (let i = 0; i < 3; i++) {
     const a = (i * Math.PI * 2) / 3
@@ -31,5 +29,17 @@ export function workSensor(parent: T.Group) {
     box(emitter, led, 4, 4, 0.7, 0, -87, 20, 0.25)
   }
   batch(g)
-  return { g, led }
+  const shaft = ring(m.satin, 1.8, 108, w.length - 3)
+  const ruby = mesh(g, metal(0xb31039, 0.12, 0.2), new T.SphereGeometry(3, 28, 16), 0, 3 - w.length)
+  return {
+    g,
+    led,
+    adjust({ sensorLength, ball }: import('../cnc/twin').Twin) {
+      const center = sensorLength - ball / 2
+      shaft.scale.y = (center - 108) / (w.length - 3 - 108)
+      shaft.position.y = -(108 + center) / 2
+      ruby.scale.setScalar(ball / 6)
+      ruby.position.y = -center
+    },
+  }
 }

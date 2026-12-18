@@ -60,6 +60,8 @@ export async function verify(
   }
   if (!s.ok || s.active || s.workProbeMounted || s.jogDir || s.jogLock || s.viseOpen)
     return stop('Home the machine, clear alarms, clamp the part and return to idle with a cutter.')
+  if (s.offsets.angles?.some((v) => v))
+    warn('A rotated work frame is active. Check the alignment in Workshop → Probe.')
   if (s.doorOpen) warn('Door open. Close it before a live cycle.')
   if (!text.trim()) return stop('Select a program or enter an MDI block.')
   const contact = contactAreas(s.stock)

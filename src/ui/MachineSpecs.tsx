@@ -144,8 +144,8 @@ function Configuration({ s }: Props) {
     <>
       <p className="spec-note">
         Haas 05-0002 manufacturer CAD assembly · two M12 socket-head bolts through the CAD mounting holes into
-        the center T-slot · 39 mm parallels. Renishaw OTS on the right, rotated 90°, secured to the back
-        T-slot with an M12 screw and T-nut.
+        the center T-slot · {s.stock.blank.parallel ?? 39} mm parallels. Renishaw OTS on the right, rotated
+        90°, secured to the back T-slot with an M12 screw and T-nut.
       </p>
       <div className="spec-config">
         <label>
@@ -210,7 +210,7 @@ function Configuration({ s }: Props) {
         {routine === 'surface'
           ? 'T31 temporarily carries the work probe. Two touches set G54 Z at a flat point measured from the stock center.'
           : usesSensor(routine)
-            ? 'Enter a point on the part or the approximate feature center relative to stock center. Contacts at 3 mm below the top set G54. Allow over 6 mm of depth and room for the ball.'
+            ? 'Enter a point relative to stock center. This shortcut writes G54. Workshop → Probe adds other offsets, feature types and angle measurement.'
             : routine === 'diameter'
               ? 'A rotating flat end mill touches both sides of the disc.'
               : routine === 'calibrate'

@@ -8,6 +8,8 @@ import {
   distance,
   outOfRange,
   workOrigin,
+  rotateXY,
+  subtract,
   pad,
   fmt,
   type Point,
@@ -29,14 +31,22 @@ export type Segment = {
   seconds: number
   sync?: { rpm: number; direction: 1 | -1; pitch: number }
   rapidFactor?: number
-  profile?: { offset: number; start: number; span: number; total: number; duration: number; peak: number }
+  profile?: {
+    offset: number
+    start: number
+    span: number
+    total: number
+    duration: number
+    peak: number
+    acceleration: number
+  }
   tool: number
 }
 // Estimated 100 ms run-up to full traverse. Keep one clock across axis endpoints.
-const acceleration = 5080
 export function rapidMotion(segment: Segment, fraction: number) {
   const p = segment.profile
   if (!p) return { progress: fraction, speed: SMM.rapid }
+  const acceleration = p.acceleration
   const t = p.offset + segment.seconds * fraction
   const remaining = Math.max(0, p.duration - t)
   const ramp = p.peak / acceleration
@@ -74,6 +84,7 @@ export type StartState = {
   pockets?: readonly number[]
   library?: readonly NCProgram[]
   variables?: Registers
+  stock?: { twin: import('./twin').Twin }
   settings?: MachineSettings
 }
 
@@ -206,6 +217,7 @@ function arc(
 export function planProgram(text: string, start: StartState): Plan {
   if (text.length > MAX_CHARS) throw new ProgramError(0, 'Program exceeds 512 Ki characters.')
   const blocks: Block[] = []
+  const acceleration = ((SMM.rapid / 60) * 1000) / (start.stock?.twin.ramp ?? 100)
   let p = { ...start.machine }
   const state = { ...start.modal }
   const settings = start.settings ?? initialSettings
@@ -293,6 +305,7 @@ export function planProgram(text: string, start: StartState): Plan {
           total,
           duration,
           peak,
+          acceleration,
         }
         last = d
       }
@@ -397,7 +410,7 @@ export function planProgram(text: string, start: StartState): Plan {
             break
           prev.preCall = state.selected
         }
-        add('atc', p, SMM.toolChange, state.selected)
+        add('atc', p, start.stock?.twin.exchange ?? SMM.toolChange, state.selected)
       }
       state.h = state.tool = state.selected
     }
@@ -417,10 +430,19 @@ export function planProgram(text: string, start: StartState): Plan {
     if (m === 8 || m === 9) state.coolant = m === 8
 
     const offset = workOrigin(start.offsets, state)
+    const angle = has(53) ? 0 : (start.offsets.angles?.[state.wcs - 54] ?? 0)
     const target = (a: Axis, v: number) => (has(53) ? 0 : state.absolute ? offset[a] : p[a]) + v * scale
     const next = () => {
       const to = { ...p }
       for (const a of axes) to[a] = target(a, w[a.toUpperCase()]!)
+      if (angle && (w.X !== undefined || w.Y !== undefined)) {
+        const local = rotateXY(subtract(p, offset), -angle)
+        if (w.X !== undefined) local.x = (state.absolute ? 0 : local.x) + w.X * scale
+        if (w.Y !== undefined) local.y = (state.absolute ? 0 : local.y) + w.Y * scale
+        const xy = rotateXY(local, angle)
+        to.x = offset.x + xy.x
+        to.y = offset.y + xy.y
+      }
       return to
     }
     const inCycle = !!drill || !!state.cycle
@@ -522,7 +544,19 @@ export function planProgram(text: string, start: StartState): Plan {
         }
       }
     } else if (axes.length || center || (circular && w.R !== undefined)) {
-      if (circular) geometry = arc(p, next(), state, w, scale, (to) => move(to, false), fail)
+      if (circular && angle) {
+        if (state.plane !== 17) fail('Use G17 arcs with a rotated work frame.')
+        const ij = rotateXY({ x: w.I ?? 0, y: w.J ?? 0, z: 0 }, angle)
+        geometry = arc(
+          p,
+          next(),
+          state,
+          w.R === undefined ? { ...w, I: ij.x, J: ij.y } : w,
+          scale,
+          (to) => move(to, false),
+          fail,
+        )
+      } else if (circular) geometry = arc(p, next(), state, w, scale, (to) => move(to, false), fail)
       else move(next(), state.motion === 0)
     }
 

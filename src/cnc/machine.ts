@@ -171,10 +171,18 @@ export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
 export const factoryTools = TOOLS.map((t) => ({ ...t }))
 export const projection = (t: Tool) => (t.holder === 'ER25L' ? 101.6 : 63.5)
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }
-export type Offsets = { work: Point[]; tools: ToolOffset[] }
+export type Offsets = { work: Point[]; tools: ToolOffset[]; angles?: number[] }
+export function rotateXY(p: Point, degrees: number) {
+  if (!degrees) return { ...p }
+  const a = (degrees * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a)
+  return point(p.x * c - p.y * s, p.x * s + p.y * c, p.z)
+}
 export function initialOffsets(): Offsets {
   return {
     work: Array.from({ length: 6 }, () => ({ ...ORIGIN })),
+    angles: Array(6).fill(0),
     tools: TOOLS.map(({ length, diameter }) => ({ length, diameter, wear: 0, diaWear: 0 })),
   }
 }

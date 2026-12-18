@@ -1,4 +1,5 @@
 import { subtractBand, intervals } from './volume'
+import { nominal, tableProbe, type Twin } from './twin'
 import { WORK_SENSOR } from './probing'
 import { viseLimit } from './viseBounds'
 import {
@@ -10,7 +11,6 @@ import {
   SMM,
   TOOLS,
   VISE,
-  PROBE,
   TABLE_CENTER,
   clamp,
   point,
@@ -124,6 +124,7 @@ const EPS = 1e-8
 
 // Bound the table and accessories separately from the moving vise solids.
 function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
+  const PROBE = tableProbe(stock.twin)
   const dx = stock.blank.shift ?? 0,
     liner = stock.blank.liner ?? 0
   const shift = stock.origin.y - TABLE_CENTER.y
@@ -185,6 +186,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
 }
 
 export class Stock {
+  twin: Twin = nominal
   operations: string[] = []
   through = false
   layers = new Map<number, number[]>()
@@ -263,7 +265,7 @@ export class Stock {
     )
       return
     const cutter: Tool | undefined = sensor
-      ? { kind: 'Ball Mill', flutes: 0, length: WORK_SENSOR.length, diameter: WORK_SENSOR.diameter }
+      ? { kind: 'Ball Mill', flutes: 0, length: this.twin.sensorLength, diameter: this.twin.ball }
       : (shape ?? TOOLS[tool - 1])
     let limit = 1,
       reason = ''

@@ -1,4 +1,5 @@
-import { PROBE, TABLE_CENTER, VISE, projection, type Point, type Tool } from './machine'
+import { TABLE_CENTER, VISE, projection, type Point, type Tool } from './machine'
+import { tableProbe } from './twin'
 import type { Stock } from './stock'
 
 export type Margins = Partial<
@@ -66,6 +67,7 @@ export function recordMargins(
     id,
   )
   const c = TABLE_CENTER
+  const PROBE = tableProbe(stock.twin)
   for (const sign of [-1, 1]) {
     const depth = VISE.jawDepth / 2 + (stock.blank.liner ?? 0) / 2
     keepMargin(

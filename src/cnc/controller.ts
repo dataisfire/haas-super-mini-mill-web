@@ -1,3 +1,5 @@
+import { checkedProfile, tableProbe, type Twin } from './twin'
+import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
 import { recordMargins, keepMargin } from './clearance'
 import { Dynamics, actualTool } from './dynamics'
@@ -16,6 +18,7 @@ import {
   point,
   STEPS,
   subtract,
+  rotateXY,
   tip,
   SMM,
   VISE,
@@ -239,8 +242,8 @@ export class Controller {
   get work() {
     const origin = workOrigin(this.offsets, this.modal)
     if (this.workProbeMounted && this.modal.h === WORK_SENSOR.slot)
-      origin.z = this.offsets.work[this.modal.wcs - 54].z + WORK_SENSOR.length
-    return subtract(this.machine, origin)
+      origin.z = this.offsets.work[this.modal.wcs - 54].z + this.stock.twin.sensorLength
+    return rotateXY(subtract(this.machine, origin), -(this.offsets.angles?.[this.modal.wcs - 54] ?? 0))
   }
   get physical() {
     return this.toolPoint(this.machine)
@@ -400,6 +403,7 @@ export class Controller {
       replacement.imported = profile.name
     }
     this.recording = undefined
+    replacement.twin = this.stock.twin
     this.stock = replacement
     this.dynamics.report = undefined
     this.viseOpen = false
@@ -421,6 +425,7 @@ export class Controller {
     this.status = 'ready'
     this.workProbeMounted = false
     this.probeHeight = PROBE.height
+    this.probeLog = []
     this.probeResult = ''
     this.modal = initialModal()
     this.modal.metric = !this.inch
@@ -580,8 +585,14 @@ export class Controller {
     block.m = 6
     block.depositPocket = n
     block.modal = { ...this.modal, cycle: undefined, selected: 0, tool: 0, h: 0 }
-    block.segments.push({ kind: 'atc', tool: 0, from: plan.end, to: plan.end, seconds: SMM.toolChange })
-    plan.seconds += SMM.toolChange
+    block.segments.push({
+      kind: 'atc',
+      tool: 0,
+      from: plan.end,
+      to: plan.end,
+      seconds: this.stock.twin.exchange,
+    })
+    plan.seconds += this.stock.twin.exchange
     return this.begin(plan, 'atc')
   }
   changeTool(index: number) {
@@ -679,7 +690,7 @@ export class Controller {
     const p = tip(to, this.modal.tool, this.stock.origin)
     const actual = this.cutter
     if (actual) p.z += TOOLS[this.modal.tool - 1].length - actual.length
-    if (this.workProbeMounted) p.z = to.z - this.stock.origin.z - WORK_SENSOR.length
+    if (this.workProbeMounted) p.z = to.z - this.stock.origin.z - this.stock.twin.sensorLength
     return p
   }
   private travel(to: Point, feed: boolean, onHit?: (at: number) => void) {
@@ -725,7 +736,7 @@ export class Controller {
     this.capture(feed)
     if (this.probing && feed && this.workProbeMounted && surfaceHit(to, this.expectedZ)) this.triggerZ = to.z
     else if (this.probing && feed && this.routine === 'diameter') {
-      const dy = to.y - TABLE_CENTER.y - PROBE.y
+      const dy = to.y - TABLE_CENTER.y - this.stock.twin.setterY
       if (Math.abs(Math.abs(dy) - PROBE.radius - this.cutter!.diameter / 2) < 1e-6)
         this.contacts[dy > 0 ? 1 : 0] = to.y
     } else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
@@ -780,11 +791,26 @@ export class Controller {
     const tool = this.cutter
     if (
       !tool ||
-      Math.abs(this.machine.x - TABLE_CENTER.x - PROBE.x) > 1e-6 ||
-      Math.abs(this.machine.y - TABLE_CENTER.y - PROBE.y) > 1e-6
+      Math.abs(this.machine.x - TABLE_CENTER.x - this.stock.twin.setterX) > 1e-6 ||
+      Math.abs(this.machine.y - TABLE_CENTER.y - this.stock.twin.setterY) > 1e-6
     )
       return 0
-    return clamp(TABLE_CENTER.z + PROBE.height + tool.length - this.machine.z, 0, PROBE.deflection)
+    return clamp(TABLE_CENTER.z + this.stock.twin.setterZ + tool.length - this.machine.z, 0, PROBE.deflection)
+  }
+  private probeOptions: ProbeOptions = {}
+  probeLog: { cycle: Routine; summary: string; contacts: number[] }[] = []
+  applyTwin(values: Twin) {
+    if (!this.canConfigure || this.workProbeMounted || this.viseOpen || this.modal.coolant || this.auger)
+      throw Error('Stop motion and outputs and clamp the vise before applying a profile.')
+    const twin = checkedProfile(values)
+    if (this.machine.z + SMM.maxNose - (this.cutter?.length ?? 0) < this.stock.top + 5)
+      throw Error('Retract the cutter above the work before adjusting calibration.')
+    if (this.status === 'complete') this.reset()
+    this.stock.twin = twin
+    this.probeHeight = tableProbe(twin).height
+    this.recording = undefined
+    this.configuration++
+    this.changed()
   }
   private triggerZ: number | undefined
   probeResult = ''
@@ -800,13 +826,14 @@ export class Controller {
   get probeTriggered() {
     return this.probing && (this.stylusTravel > 1e-8 || this.segment?.kind === 'dwell')
   }
-  measureTool(mode: Routine = 'length', x = 0, y = 0) {
+  measureTool(mode: Routine = 'length', x = 0, y = 0, options: ProbeOptions = {}) {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool || this.workProbeMounted)
       return false
     try {
-      const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y, this.cutter)
+      const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y, this.cutter, options)
       const plan = planProgram(path.code, { ...this, modal: { ...this.modal, spindle: 0, coolant: false } })
       this.routine = mode
+      this.probeOptions = { ...options }
       this.stopOutputs()
       this.touches = path.touches
       this.expectedZ = path.expected
@@ -820,6 +847,9 @@ export class Controller {
   }
   private commitProbe() {
     const offset = this.offsets.tools[this.modal.tool - 1]
+    const wcs = this.probeOptions.wcs ?? 54,
+      target = wcs ? this.offsets.work[wcs - 54] : undefined,
+      label = wcs ? 'G' + wcs : 'Measured'
     const prefix = 'T' + this.modal.tool + ' measured · '
     const format = (v: number) => this.readout(v) + ' ' + this.unit
     const rounded = (v: number) => Number(v.toFixed(6))
@@ -835,32 +865,62 @@ export class Controller {
     }
     if (this.touches.length) {
       if (this.contacts.length !== this.touches.length) return this.fault('Missing work probe contact')
+      if (this.routine === 'align') {
+        const span = this.touches[1].across - this.touches[0].across
+        const angle = Math.atan2(this.contacts[1] - this.contacts[0], span)
+        const degrees = (angle * 180) / Math.PI
+        if (Math.abs(degrees) > 10)
+          return this.fault('Front edge exceeds the simulator alignment range of ±10°.')
+        const x = (this.touches[0].across + this.touches[1].across) / 2
+        const y = (this.contacts[0] + this.contacts[1]) / 2 + this.stock.twin.ball / (2 * Math.cos(angle))
+        if (target && this.probeOptions.align) {
+          target.x = rounded(x)
+          target.y = rounded(y)
+          ;(this.offsets.angles ??= Array(6).fill(0))[wcs - 54] = rounded(degrees)
+        }
+        this.probeResult =
+          (target && this.probeOptions.align ? label + ' aligned' : 'Front edge') +
+          ' · ' +
+          fmt(degrees, 3) +
+          '° · X ' +
+          format(x) +
+          ' Y ' +
+          format(y)
+        return true
+      }
       const result: Partial<Point> = {}
       const spans: number[] = []
       for (const axis of ['x', 'y'] as const) {
         const points = this.touches.flatMap((touch, i) =>
-          touch.axis === axis ? [this.contacts[i] + (touch.sign * WORK_SENSOR.diameter) / 2] : [],
+          touch.axis === axis ? [this.contacts[i] + (touch.sign * this.stock.twin.ball) / 2] : [],
         )
         if (!points.length) continue
         result[axis] = rounded((points[0] + points.at(-1)!) / 2)
         if (points.length === 2) spans.push(Math.abs(points[1] - points[0]))
       }
-      if (spans.length && Math.abs(spans[0] - spans[1]) > 0.6)
+      const round = this.routine === 'bore' || this.routine === 'boss'
+      if (round && spans.length && Math.abs(spans[0] - spans[1]) > 0.6)
         return this.fault('Opposing spans differ. Check feature center and shape.')
-      Object.assign(this.offsets.work[0], result)
+      if (target) Object.assign(target, result)
       this.probeResult =
-        'G54 ' +
+        label +
+        ' ' +
         Object.entries(result)
           .map(([axis, v]) => axis.toUpperCase() + ' ' + format(v))
           .join(' · ') +
-        (spans.length ? ' · Ø ' + format((spans[0] + spans[1]) / 2) : '')
+        (round
+          ? ' · Ø ' + format((spans[0] + spans[1]) / 2)
+          : spans.length
+            ? ' · Span ' + spans.map(format).join(' × ')
+            : '')
       return true
     }
     if (this.triggerZ === undefined) return this.fault('Probe did not trigger')
     const length = rounded(this.triggerZ - TABLE_CENTER.z - this.probeHeight)
     if (this.routine === 'surface') {
-      this.offsets.work[0].z = rounded(this.triggerZ - WORK_SENSOR.length)
-      this.probeResult = 'G54 Z · ' + format(this.offsets.work[0].z)
+      const z = rounded(this.triggerZ - this.stock.twin.sensorLength)
+      if (target) target.z = z
+      this.probeResult = label + ' Z · ' + format(z)
     } else if (this.routine === 'calibrate') {
       this.probeHeight = rounded(this.triggerZ - TABLE_CENTER.z - TOOLS[this.modal.tool - 1].length)
       this.probeResult = 'OTS height · ' + format(this.probeHeight)
@@ -885,7 +945,15 @@ export class Controller {
     this.fraction = 0
     this.stock.cutting = false
     if (stop === 'end' || this.blockIndex + 1 === this.plan!.blocks.length) {
-      if (this.runKind === 'probe' && !this.commitProbe()) return
+      if (this.runKind === 'probe') {
+        if (!this.commitProbe()) return
+        this.probeLog.unshift({
+          cycle: this.routine,
+          summary: this.probeResult,
+          contacts: this.contacts.length ? [...this.contacts] : [this.triggerZ!],
+        })
+        if (this.probeLog.length > 24) this.probeLog.pop()
+      }
       if (this.runKind === 'home') this.homed = this.returnHomed
       if (this.runKind === 'program' || (this.runKind === 'mdi' && stop === 'end')) {
         this.stopOutputs()
@@ -936,7 +1004,7 @@ export class Controller {
       // both suspended tools throughout the swing before releasing either.
       const length = (id: number) =>
         id === WORK_SENSOR.slot && (this.workProbeMounted || (this.probing && this.workCycle))
-          ? WORK_SENSOR.length
+          ? this.stock.twin.sensorLength
           : (TOOLS[id - 1]?.length ?? 0)
       const longest = Math.max(length(this.modal.tool), length(segment.tool))
       const low = SMM.maxNose + this.machine.z - (SMM.layout.armRest - SMM.layout.armSwing) - longest
@@ -1088,7 +1156,7 @@ export class Controller {
     }
     const target = this.rpm * this.modal.spindle
     if (this.actualRpm !== target) {
-      const step = seconds * this.speed * 6000
+      const step = seconds * this.speed * this.stock.twin.spin
       this.actualRpm =
         this.powered && !this.emergency && !this.toolChange
           ? this.actualRpm + clamp(target - this.actualRpm, -step, step)

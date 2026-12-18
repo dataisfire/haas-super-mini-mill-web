@@ -5,6 +5,7 @@ import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
+import { Probe, Calibration } from './Probe'
 import { Workholding } from './Workholding'
 import { ReportView, Verify } from './Report'
 
@@ -283,6 +284,8 @@ export function Workshop({ s }: Props) {
           'Report',
           'Tooling',
           'Workholding',
+          'Probe',
+          'Calibrate',
           'VPS',
           'Save / load',
           'Camera',
@@ -292,7 +295,11 @@ export function Workshop({ s }: Props) {
           </button>
         ))}
       </nav>
-      {tab === 'Verify' ? (
+      {tab === 'Probe' ? (
+        <Probe s={s} />
+      ) : tab === 'Calibrate' ? (
+        <Calibration s={s} />
+      ) : tab === 'Verify' ? (
         <Verify s={s} />
       ) : tab === 'Report' ? (
         <ReportView report={s.dynamics.report} />
