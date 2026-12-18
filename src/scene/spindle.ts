@@ -426,6 +426,15 @@ export function spindle(parent: T.Group) {
         }
         const carried = pose.carrying && target === i + 1
         bit.visible = active === i + 1 || carried
+        if (bit.visible) {
+          const tool = TOOLS[i],
+            state = s.dynamics.rack[i]
+          const loss = state.broken + Math.floor(state.used * 50) / 1000
+          const gauge = projection(tool)
+          const ratio = 1 - loss / (tool.length - gauge)
+          bit.scale.y = ratio
+          bit.position.y = -gauge * (1 - ratio)
+        }
         const parent = carried ? incoming : shaft
         if (bit.parent !== parent) parent.add(bit)
       })

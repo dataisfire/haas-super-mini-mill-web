@@ -1,6 +1,6 @@
 import { Stock } from './stock'
 import { difference, intervals, thickness } from './volume'
-import type { Point } from './machine'
+import type { Point, Tool } from './machine'
 import type { Profile } from './project'
 
 export type Frame = {
@@ -11,6 +11,7 @@ export type Frame = {
   cut: boolean
   fault?: string
   pitch: number
+  shape?: Tool
 }
 function copy(stock: Stock) {
   const s = new Stock(stock.blank)
@@ -52,7 +53,7 @@ export class Recording {
         next = this.frames[++this.cursor]
       if (next.cut && prev.tool === next.tool) {
         this.image.feedPerTooth = next.pitch
-        this.image.sweep(prev.pos, next.pos, next.tool, true)
+        this.image.sweep(prev.pos, next.pos, next.tool, true, false, false, next.shape)
       }
     }
     return this.image

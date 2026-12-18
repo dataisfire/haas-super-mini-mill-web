@@ -240,7 +240,15 @@ export class Stock {
     return point(col * pitchX - halfX, row * pitchY - halfY, this.heights[row * cols + col])
   }
 
-  sweep(from: Point, to: Point, tool: number, cuttingAllowed: boolean, probing = false, sensor = false) {
+  sweep(
+    from: Point,
+    to: Point,
+    tool: number,
+    cuttingAllowed: boolean,
+    probing = false,
+    sensor = false,
+    shape?: Tool,
+  ) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
     if (low >= (tool ? 0 : 55)) return
@@ -252,7 +260,7 @@ export class Stock {
       return
     const cutter: Tool | undefined = sensor
       ? { kind: 'Ball Mill', flutes: 0, length: WORK_SENSOR.length, diameter: WORK_SENSOR.diameter }
-      : TOOLS[tool - 1]
+      : (shape ?? TOOLS[tool - 1])
     let limit = 1,
       reason = ''
     // Sweep the moving nose steps and the two off-axis Loc-Line assemblies.

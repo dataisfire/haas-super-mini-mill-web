@@ -361,7 +361,7 @@ export class Pendant extends Controller {
     if (this.mode === 'MDI' && this.input && !this.active && this.display !== 'offset') this.edit('INSERT')
     const isNew = !this.active
     const graphic = this.display === 'graphics'
-    if (!this.start(this.source, graphic)) return
+    if (!this.start(this.source, graphic, this.fileName)) return
     if (isNew && this.autoCamera && this.mode === 'MEM' && !graphic && this.view === 'machine') {
       this.setView(this.physical.z > 137 && this.speed <= 10 ? 'inside' : 'tool')
       this.follow = true

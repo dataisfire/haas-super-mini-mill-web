@@ -271,7 +271,13 @@ function Monitor({ s }: Props) {
     <div className="monitor">
       <div className="pane spindle">
         <Bar onClick={() => s.show('current')}>
-          {s.probing ? 'WIPS' : s.toolChange ? 'Tool Change' : 'Main Spindle'}
+          {s.probing
+            ? 'WIPS'
+            : s.toolChange
+              ? 'Tool Change'
+              : s.running && s.dynamics.current.load > 0
+                ? 'Load ' + Math.round(s.dynamics.current.load) + '%'
+                : 'Main Spindle'}
         </Bar>
         <Data
           rows={[
@@ -284,7 +290,7 @@ function Monitor({ s }: Props) {
           <span>S {s.spindleOverride}%</span>
           <span>R {s.rapidOverride}%</span>
         </div>
-        {meter((100 * Math.abs(s.actualRpm)) / s.maxRpm)}
+        {meter(s.running ? s.dynamics.current.load / 2 : 0)}
       </div>
       <div className="pane readout">
         <Bar onClick={() => s.show('position')}>

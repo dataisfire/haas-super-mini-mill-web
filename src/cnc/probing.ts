@@ -26,8 +26,16 @@ export const usesSensor = (mode?: Routine) =>
   ].includes(mode)
 export type Touch = { axis: 'x' | 'y'; center: number; sign: number }
 export type Routine = SideMode | 'length' | 'calibrate' | 'diameter' | 'check' | 'surface'
-export function probePath(mode: Routine, tool: number, stock: Stock, scale: number, x = 0, y = 0) {
-  const t = TOOLS[tool - 1],
+export function probePath(
+  mode: Routine,
+  tool: number,
+  stock: Stock,
+  scale: number,
+  x = 0,
+  y = 0,
+  shape = TOOLS[tool - 1],
+) {
+  const t = shape,
     p = PROBE
   const word = (v: number) => (v / scale).toFixed(12)
   const mx = TABLE_CENTER.x + p.x,
@@ -36,7 +44,7 @@ export function probePath(mode: Routine, tool: number, stock: Stock, scale: numb
   const rapidZ = (v: number) => 'G53 G00 Z' + word(v)
   const feedZ = (v: number, f: number) => 'G53 G01 Z' + word(v) + ' F' + word(f)
   const xy = (a: number, b: number) => 'G53 G00 X' + word(a) + ' Y' + word(b)
-  const code = ['G90 G80 G00 G53 Z0.']
+  const code = ['G90 G80 G94 G00 G53 Z0.']
   let expected = z
   const touches: Touch[] = []
   if (usesSensor(mode) && mode !== 'surface') {

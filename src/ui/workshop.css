@@ -10,6 +10,27 @@
 .workshop p {
   margin: 0;
 }
+.edge-status {
+  background: #eef5fa;
+  color: #17314f;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 16px;
+}
+.edge-status progress {
+  display: block;
+  height: 10px;
+  width: 100%;
+  accent-color: #07816a;
+  margin: 6px 0;
+}
+.edge-status input {
+  accent-color: #12669e;
+}
 .workshop nav,
 .review-track {
   display: flex;

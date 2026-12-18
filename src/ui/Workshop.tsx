@@ -3,6 +3,7 @@ import type { Pendant } from '../panel/pendant'
 import { factoryTools, TOOLS, projection, fmt, type Tool } from '../cnc/machine'
 import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
+import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
 
 type Props = { s: Pendant }
@@ -51,6 +52,8 @@ function Tooling({ s }: Props) {
     report('')
   }
   const distance = tool.length - projection(tool)
+  const health = s.dynamics.rack[id - 1],
+    physical = actualTool(id, s.dynamics.rack)!
   return (
     <>
       <div className="job-fields">
@@ -118,6 +121,39 @@ function Tooling({ s }: Props) {
           ? 'The slot cutter has a 4 mm head and a neck 40% of its diameter. Enter through a cleared opening.'
           : ''}
       </p>
+      <div className="edge-status">
+        <div>
+          <strong>
+            T{id} ·{' '}
+            {health.broken ? 'Broken edge' : fmt((1 - health.used) * 100, 1) + '% estimated life left'}
+          </strong>
+          <progress
+            max="1"
+            value={health.broken ? 0 : 1 - health.used}
+            aria-label="Estimated remaining tool life"
+          />
+          <small>
+            Fitted length {fmt(physical.length)} mm · Ø {fmt(physical.diameter)} mm ·{' '}
+            {fmt(health.seconds / 60, 2)} min in cut
+          </small>
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={s.dynamics.wear}
+            disabled={!s.canConfigure}
+            onChange={(e) => {
+              s.dynamics.wear = e.target.checked
+              s.changed()
+            }}
+          />{' '}
+          Wear and breakage
+        </label>
+      </div>
+      <small>
+        Applying an assembly installs a fresh edge. Disabling wear stops further wear and breakage. Existing
+        damage remains.
+      </small>
       <div className="review-track">
         <button onClick={() => update({ ...factoryTools[id - 1] })}>Factory dimensions</button>
         <button

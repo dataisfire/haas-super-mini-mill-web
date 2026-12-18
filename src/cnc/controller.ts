@@ -1,4 +1,5 @@
 import { Recording } from './review'
+import { Dynamics, actualTool } from './dynamics'
 import { rapidMotion } from './planner'
 import { WORK_SENSOR, usesSensor, type Touch, probePath, surfaceHit, type Routine } from './probing'
 import { initialSettings, SETTINGS, type SettingId } from './settings'
@@ -7,6 +8,7 @@ import {
   clamp,
   DEFAULT_BLANK,
   DEFAULT_POS,
+  distance,
   initialModal,
   initialOffsets,
   JOG_FEEDS,
@@ -121,6 +123,10 @@ export class Controller {
     this.feedOverride = this.spindleOverride = this.rapidOverride = 100
   }
   recording?: Recording
+  dynamics = new Dynamics()
+  get cutter() {
+    return actualTool(this.modal.tool, this.dynamics.rack)
+  }
   collision?: string
   cinematic = false
   configuration = 0
@@ -292,6 +298,7 @@ export class Controller {
     this.coolantOverride = null
   }
   private clearRun() {
+    this.dynamics.finish('Interrupted')
     this.plan = null
     this.blockIndex = this.segmentIndex = this.fraction = this.nominalElapsed = 0
     this.blockStarted = false
@@ -300,6 +307,7 @@ export class Controller {
     this.alarmLine = null
   }
   fault(message: string, line: number | null = null) {
+    this.dynamics.finish('Alarm', message)
     this.stopOutputs()
     this.clearRun()
     this.status = 'alarm'
@@ -397,6 +405,7 @@ export class Controller {
     this.reset()
     this.homed = true
     this.variables = {}
+    this.dynamics = new Dynamics()
     this.resetOverrides()
     this.status = 'ready'
     this.workProbeMounted = false
@@ -479,8 +488,9 @@ export class Controller {
     if (!graphics && (this.doorOpen || this.door > 0)) return this.inform('Close the door.')
     return true
   }
-  private begin(plan: Plan, kind: Controller['runKind']) {
+  private begin(plan: Plan, kind: Controller['runKind'], name = 'Program') {
     this.clearRun()
+    if (kind === 'program' || kind === 'mdi') this.dynamics.begin(name, this.stock.blank)
     if (kind === 'program' || kind === 'mdi')
       this.recording = new Recording(this.stock, {
         pos: this.physical,
@@ -501,7 +511,11 @@ export class Controller {
     this.changed()
     return true
   }
-  start(source: string, graphics = false) {
+  start(
+    source: string,
+    graphics = false,
+    name = this.mode === 'MDI' ? 'MDI' : (source.match(/^\s*O\d+/im)?.[0].trim() ?? 'Program'),
+  ) {
     if (this.running) return false
     if (this.status === 'hold') {
       if (!this.canMove(this.isGraphics, this.runKind === 'home')) return false
@@ -523,6 +537,7 @@ export class Controller {
       return this.begin(
         planProgram(source, this),
         graphics ? 'graphics' : this.mode === 'MDI' ? 'mdi' : 'program',
+        name,
       )
     } catch (e) {
       if (e instanceof ProgramError) return this.fault('L' + (e.line + 1) + ' · ' + e.message, e.line)
@@ -651,10 +666,14 @@ export class Controller {
   }
   private toolPoint(to: Point) {
     const p = tip(to, this.modal.tool, this.stock.origin)
+    const actual = this.cutter
+    if (actual) p.z += TOOLS[this.modal.tool - 1].length - actual.length
     if (this.workProbeMounted) p.z = to.z - this.stock.origin.z - WORK_SENSOR.length
     return p
   }
   private travel(to: Point, feed: boolean) {
+    if (feed && this.rpm && !this.probing && this.dynamics.rack[this.modal.tool - 1]?.broken)
+      return this.fault('Broken cutter · Replace the edge in Workshop before cutting.', this.line)
     const tool = TOOLS[this.modal.tool - 1]
     const sync = this.segment?.sync
     if (feed && !this.probing && this.rpm && tool && Math.min(this.physical.z, this.toolPoint(to).z) < 0) {
@@ -677,6 +696,7 @@ export class Controller {
       feed && !!this.rpm && !this.probing,
       this.probing && feed && !this.workProbeMounted && this.routine !== 'diameter',
       this.workProbeMounted,
+      this.cutter,
     )
     if (result) {
       this.collision = result.reason
@@ -692,7 +712,7 @@ export class Controller {
     if (this.probing && feed && this.workProbeMounted && surfaceHit(to, this.expectedZ)) this.triggerZ = to.z
     else if (this.probing && feed && this.routine === 'diameter') {
       const dy = to.y - TABLE_CENTER.y - PROBE.y
-      if (Math.abs(Math.abs(dy) - PROBE.radius - TOOLS[this.modal.tool - 1].diameter / 2) < 1e-6)
+      if (Math.abs(Math.abs(dy) - PROBE.radius - this.cutter!.diameter / 2) < 1e-6)
         this.contacts[dy > 0 ? 1 : 0] = to.y
     } else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
       this.triggerZ = to.z + this.stylusTravel
@@ -707,6 +727,7 @@ export class Controller {
       line: this.line,
       cut: feed && !!this.rpm,
       pitch: this.stock.feedPerTooth,
+      shape: this.cutter,
       fault,
     })
   }
@@ -742,7 +763,7 @@ export class Controller {
     return this.active && this.runKind === 'probe'
   }
   get stylusTravel() {
-    const tool = TOOLS[this.modal.tool - 1]
+    const tool = this.cutter
     if (
       !tool ||
       Math.abs(this.machine.x - TABLE_CENTER.x - PROBE.x) > 1e-6 ||
@@ -769,7 +790,7 @@ export class Controller {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool || this.workProbeMounted)
       return false
     try {
-      const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y)
+      const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y, this.cutter)
       const plan = planProgram(path.code, { ...this, modal: { ...this.modal, spindle: 0, coolant: false } })
       this.routine = mode
       this.stopOutputs()
@@ -788,6 +809,8 @@ export class Controller {
     const prefix = 'T' + this.modal.tool + ' measured · '
     const format = (v: number) => this.readout(v) + ' ' + this.unit
     const rounded = (v: number) => Number(v.toFixed(6))
+    if (!this.workCycle && this.dynamics.rack[this.modal.tool - 1]?.broken && this.routine !== 'check')
+      return this.fault('OTS detects broken tool · Replace the cutter before updating registers.')
     if (this.routine === 'diameter') {
       const d = rounded(this.contacts[1] - this.contacts[0] - PROBE.radius * 2)
       if (!(d > 0)) return this.fault('OTS missing side contact')
@@ -828,6 +851,8 @@ export class Controller {
       this.probeHeight = rounded(this.triggerZ - TABLE_CENTER.z - TOOLS[this.modal.tool - 1].length)
       this.probeResult = 'OTS height · ' + format(this.probeHeight)
     } else if (this.routine === 'check') {
+      if (this.dynamics.rack[this.modal.tool - 1].broken)
+        return this.fault('OTS detects broken tool · length loss ' + format(offset.length - length))
       if (Math.abs(length - offset.length - offset.wear) > 0.1)
         return this.fault('Tool length outside 0.1 mm tolerance')
       this.probeResult = prefix + 'Length within tolerance'
@@ -852,8 +877,10 @@ export class Controller {
         this.stopOutputs()
         this.modal.cycle = undefined
         this.lastTime = this.elapsed
+        this.dynamics.finish('Complete')
         if (this.runKind === 'program' && stop === 'end') this.parts++
       }
+      if (this.runKind === 'mdi') this.dynamics.finish('Complete')
       this.status = !this.homed ? 'unhomed' : this.runKind === 'program' ? 'complete' : 'ready'
       if (this.runKind !== 'program') this.clearRun()
       return
@@ -902,7 +929,14 @@ export class Controller {
       }
     }
     const duration = segment.seconds / rate
-    const used = Math.min(dt, (1 - this.fraction) * duration)
+    const track = this.runKind === 'program' || this.runKind === 'mdi'
+    const removed = this.stock.removed
+    const before = this.machine
+    const used = Math.min(
+      dt,
+      (1 - this.fraction) * duration,
+      track && segment.kind === 'feed' ? 0.05 : Infinity,
+    )
     this.nominalElapsed += used * rate
     this.elapsed += used
     this.fraction = Math.min(1, this.fraction + used / duration)
@@ -913,6 +947,25 @@ export class Controller {
       if (!done) for (const a of AXES) pos[a] = segment.from[a] + (segment.to[a] - segment.from[a]) * progress
       if (this.isGraphics) this.graphicsPos = pos
       else if (!this.travel(pos, segment.kind === 'feed')) return 0
+    }
+    if (track) {
+      const failure = this.dynamics.step({
+        kind: segment.kind,
+        tool: segment.tool,
+        line: this.line,
+        seconds: used,
+        distance: distance(before, this.machine),
+        removed: this.stock.removed - removed,
+        chip: this.stock.feedPerTooth,
+        rpm: this.rpm,
+        axial: before.x === this.machine.x && before.y === this.machine.y,
+        coolant: this.modal.coolant,
+        complete: done,
+      })
+      if (failure) {
+        this.fault(failure, this.line)
+        return 0
+      }
     }
     if (done) {
       if (!this.isGraphics && segment.kind === 'atc') {

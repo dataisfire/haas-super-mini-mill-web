@@ -1,5 +1,6 @@
 import { factoryTools, TOOLS, projection, type Tool, point, INCH } from './machine'
 import { Stock, setupCollision, blankError } from './stock'
+import { freshTool, freshRack } from './dynamics'
 import type { Pendant } from '../panel/pendant'
 import { planProgram } from './planner'
 export function toolError(t: Tool) {
@@ -34,6 +35,7 @@ export function fit(s: Pendant, id: number, t: Tool) {
   }
   if (s.status === 'complete') s.reset()
   s.offsets.tools[id - 1] = { diameter: t.diameter, length: t.length, wear: 0, diaWear: 0 }
+  s.dynamics.rack[id - 1] = freshTool()
   s.recording = undefined
   s.configuration++
   s.changed()
@@ -137,6 +139,8 @@ function snapshot(s: Pendant) {
     pockets: s.pockets,
     tool: s.modal.tool,
     variables: s.variables,
+    rack: s.dynamics.rack,
+    wear: s.dynamics.wear,
     library: s.library,
     index: s.index,
     wcs: s.modal.wcs,
@@ -169,6 +173,9 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.pockets = v.pockets
   s.offsets = v.offsets
   s.variables = v.variables ?? {}
+  s.dynamics.rack = v.rack ?? freshRack()
+  s.dynamics.wear = v.wear ?? true
+  s.dynamics.report = undefined
   s.library = v.library
   s.index = s.listIndex = v.index
   s.modal.tool = s.modal.selected = s.modal.h = v.tool
