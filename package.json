@@ -13,6 +13,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
+    "test:advanced": "node tests/browser.mjs --advanced",
     "notices": "node scripts/notices.mjs",
     "standalone": "tsc --noEmit && node scripts/standalone.mjs",
     "test:standalone": "node tests/browser.mjs --standalone",

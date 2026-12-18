@@ -3,6 +3,7 @@ import { mkdir, stat } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { advanced } from './advanced.mjs'
 
 const offline = process.argv.includes('--standalone')
 const remoteUrl = process.argv.find((arg) => arg.startsWith('--url='))?.slice(6)
@@ -58,7 +59,7 @@ async function open(options) {
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text())
+    if (msg.type() === 'error' || /WebGL: INVALID|shader error/i.test(msg.text())) errors.push(msg.text())
   })
   page.on('websocket', (socket) => errors.push('Unexpected WebSocket ' + socket.url()))
   await page.route('**/*', async (route) => {
@@ -536,9 +537,12 @@ async function workshop() {
   await page.close()
 }
 try {
-  await workshop()
-  await desktop()
-  if (!offline) await mobile()
+  if (process.argv.includes('--advanced')) await advanced(open, shot)
+  else {
+    await workshop()
+    await desktop()
+    if (!offline) await mobile()
+  }
   assert.deepEqual(errors, [])
   console.log('No browser errors or external network requests')
 } finally {

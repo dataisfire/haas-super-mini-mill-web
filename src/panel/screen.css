@@ -521,6 +521,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.lcd .lcd-grid .list .list-line {
+  font-size: 2.44cqw;
+  height: 3.36cqw;
+  padding: 0 1.1cqw;
+}
+.lcd .lcd-grid .list .lcd-link {
+  font-size: 2.18cqw;
+  height: 3.65cqw;
+  padding: 0 0.9cqw;
+  margin: 0.28cqw auto;
+}
 .lcd .lcd-grid .lcd-link {
   padding: 0.7cqw 1cqw;
   background: #d7e6fa;

@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from 'react'
 import { fixtureCAD, placementError, positionCAD, type FixtureCAD } from '../cnc/fixture'
 import { SMM, fmt, TABLE_CENTER } from '../cnc/machine'
 import type { Pendant } from '../panel/pendant'
-import { readMeshes } from './step'
 export function FixtureImport({ s }: { s: Pendant }) {
   const old = s.stock.fixture
   const [cad, model] = useState<FixtureCAD | undefined>(old?.cad)
@@ -21,7 +20,7 @@ export function FixtureImport({ s }: { s: Pendant }) {
     wait(true)
     info('')
     try {
-      const result = fixtureCAD(await readMeshes(file), file.name)
+      const result = fixtureCAD(await (await import('./step')).readMeshes(file), file.name)
       model(result)
       setX(-120 - result.width / 2)
       setY(0)
