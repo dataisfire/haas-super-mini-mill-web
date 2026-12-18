@@ -70,6 +70,7 @@ export class Controller {
   maxRpm: SpindleRating = SMM.maxRpm
   pockets = initialPockets()
   activePocket = 1
+  variables: import('./macros').Registers = {}
   settings = initialSettings
   get inch() {
     return this.settings[9] === 'INCH'
@@ -206,6 +207,8 @@ export class Controller {
     return this.alarmLine ?? this.block?.line ?? 0
   }
   get rpm() {
+    if (this.active && !this.isGraphics && this.segment?.sync && this.modal.spindle)
+      return this.segment.sync.rpm
     return this.modal.spindle
       ? Math.min(this.maxRpm, Math.round((this.modal.rpm * this.spindleOverride) / 100))
       : 0
@@ -213,6 +216,9 @@ export class Controller {
   get feed() {
     if (this.jogDir) return JOG_FEEDS[this.step]
     if (!this.running || this.isGraphics) return 0
+    if (this.segment?.sync) return this.segment.sync.rpm * this.segment.sync.pitch
+    if (this.segment?.kind === 'feed' && this.modal.feedPerRev !== undefined)
+      return Math.min(SMM.maxFeed, this.modal.feedPerRev * this.rpm)
     return this.segment?.kind === 'feed'
       ? Math.min(SMM.maxFeed, (this.modal.feed * this.feedOverride) / 100)
       : this.segment?.kind === 'rapid'
@@ -390,6 +396,7 @@ export class Controller {
     if (this.active || this.emergency || !this.powered) return false
     this.reset()
     this.homed = true
+    this.variables = {}
     this.resetOverrides()
     this.status = 'ready'
     this.workProbeMounted = false
@@ -648,6 +655,13 @@ export class Controller {
     return p
   }
   private travel(to: Point, feed: boolean) {
+    const tool = TOOLS[this.modal.tool - 1]
+    const sync = this.segment?.sync
+    if (feed && !this.probing && this.rpm && tool && Math.min(this.physical.z, this.toolPoint(to).z) < 0) {
+      if (sync && tool.kind !== 'Tap') return this.fault('Fit a tap for G74 or G84.', this.line)
+      if (tool.kind === 'Tap' && (!sync || !tool.pitch || Math.abs(tool.pitch - sync.pitch) > 0.001))
+        return this.fault('Check tapping cycle and pitch against the fitted tap.', this.line)
+    }
     if (
       this.workProbeMounted &&
       !this.probing &&
@@ -699,6 +713,10 @@ export class Controller {
   private enterBlock() {
     const b = this.block!
     if (!this.isGraphics) {
+      if (b.write && b.write.id >= 10000) {
+        if (b.write.value === undefined) delete this.variables[b.write.id]
+        else this.variables[b.write.id] = b.write.value
+      }
       if (b.m === 6 && this.settings[87] === 'ON') this.resetOverrides()
       const toolChange = b.segments.some((s) => s.kind === 'atc')
       const { tool, h } = this.modal
@@ -853,11 +871,21 @@ export class Controller {
     }
   }
   private advance(segment: Segment, dt: number) {
-    const rate =
-      segment.kind === 'rapid'
+    if (!this.isGraphics && this.block?.modal.cycle && [74, 84].includes(this.block.modal.cycle.code)) {
+      this.modal.spindle = segment.sync?.direction ?? 0
+      this.actualRpm = (segment.sync?.rpm ?? 0) * this.modal.spindle
+    }
+    const rate = segment.sync
+      ? 1
+      : segment.kind === 'rapid'
         ? this.rapidOverride / 100
         : segment.kind === 'feed'
-          ? Math.min(this.feedOverride / 100, SMM.maxFeed / this.block!.modal.feed)
+          ? Math.min(
+              this.block!.modal.feedPerRev === undefined
+                ? this.feedOverride / 100
+                : Math.min(this.maxRpm / this.block!.modal.rpm, this.spindleOverride / 100),
+              SMM.maxFeed / this.block!.modal.feed,
+            )
           : 1
     if (segment.kind === 'atc' && this.fraction === 0 && !this.isGraphics) {
       // The exchange arm sweeps a 530 mm circle at its lowest lift. Bound
@@ -895,6 +923,10 @@ export class Controller {
         this.workProbeMounted = this.probing && this.workCycle && this.modal.tool === WORK_SENSOR.slot
         this.modal.h = this.block!.modal.h
         this.capture(false)
+      }
+      if (segment.sync && !this.isGraphics) {
+        this.modal.spindle = 0
+        this.actualRpm = 0
       }
       this.segmentIndex++
       this.fraction = 0

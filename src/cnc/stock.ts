@@ -305,7 +305,22 @@ export class Stock {
     if (cutter) {
       const r = cutter.diameter / 2
       const fixture = Math.min(limit, fixtureLimit(from, to, r, this, probing))
-      const stock = this.sweepShape(from, to, r, fixture, cutter, cuttingAllowed)
+      // The sampled material envelope represents the mean thread diameter.
+      // A missing/undersize pilot blocks entry before any thread is removed.
+      const pitch = cutter.kind === 'Tap' ? (cutter.pitch ?? 0) : 0
+      if (pitch && cuttingAllowed) {
+        const pilot = this.sweepShape(from, to, r - 0.65 * pitch, fixture)
+        if (pilot < fixture)
+          return { at: Math.max(0, pilot - EPS), reason: 'Tap needs a deeper or wider pilot hole' }
+      }
+      const stock = this.sweepShape(
+        from,
+        to,
+        r - (cuttingAllowed ? pitch / 4 : 0),
+        fixture,
+        cutter,
+        cuttingAllowed,
+      )
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)
         reason = stock < fixture ? 'Stock contact without cutting' : 'Collision with vise or table'

@@ -5,10 +5,12 @@ import { planProgram } from './planner'
 export function toolError(t: Tool) {
   if (
     !['ER25', 'ER25L', 'ER32'].includes(t.holder ?? 'ER32') ||
-    !['End Mill', 'Ball Mill', 'Drill', 'Slot Mill'].includes(t.kind)
+    !['End Mill', 'Ball Mill', 'Drill', 'Slot Mill', 'Tap'].includes(t.kind)
   )
     return 'Unknown tool type.'
   const limit = t.holder && t.holder !== 'ER32' ? 16 : 20
+  if (t.kind === 'Tap' && !(t.pitch && t.pitch >= 0.2 && t.pitch <= t.diameter / 3))
+    return 'Set a tap pitch from 0.2 mm to one third of the diameter.'
   if (!(t.diameter >= 2 && t.diameter <= limit) || (t.kind === 'Slot Mill' && t.diameter < 8))
     return 'Choose a diameter from ' + (t.kind === 'Slot Mill' ? 8 : 2) + ' to ' + limit + ' mm.'
   if (!Number.isInteger(t.flutes) || t.flutes < 1 || t.flutes > 8) return 'Choose 1 to 8 cutting edges.'
@@ -134,6 +136,7 @@ function snapshot(s: Pendant) {
     settings: s.settings,
     pockets: s.pockets,
     tool: s.modal.tool,
+    variables: s.variables,
     library: s.library,
     index: s.index,
     wcs: s.modal.wcs,
@@ -165,6 +168,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.settings = v.settings
   s.pockets = v.pockets
   s.offsets = v.offsets
+  s.variables = v.variables ?? {}
   s.library = v.library
   s.index = s.listIndex = v.index
   s.modal.tool = s.modal.selected = s.modal.h = v.tool

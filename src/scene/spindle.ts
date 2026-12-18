@@ -44,7 +44,7 @@ function cutter(parent: T.Group, index: number) {
     [0.998, 0.98],
   ]
   const sides = profile.length * tool.flutes
-  const divisions = 50
+  const divisions = tool.kind === 'Tap' ? Math.min(480, Math.ceil((8 * fluteLength) / tool.pitch!)) : 50
   for (let j = 0; j <= divisions; j++) {
     const h = (j / divisions) * fluteLength
     const y = h - tool.length
@@ -57,7 +57,13 @@ function cutter(parent: T.Group, index: number) {
     for (let k = 0; k < sides; k++) {
       const [phase, f] = profile[k % profile.length]
       const a = ((Math.floor(k / profile.length) + phase) * Math.PI * 2) / tool.flutes + (h * 0.66) / r
+      const thread =
+        tool.kind === 'Tap'
+          ? Math.min(1, 0.78 + h / (10 * tool.pitch!)) *
+            (1 - ((tool.pitch! * 0.26) / r) * (1 + Math.cos((2 * Math.PI * h) / tool.pitch! - a)))
+          : 1
       const radius =
+        thread *
         (original && index === 1 ? Math.min(r, r - 0.35 + h) : r) *
         tip *
         (1 - (1 - f) * Math.min(1, (fluteLength - h) / r))

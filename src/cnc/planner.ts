@@ -18,20 +18,16 @@ import {
 import { initialSettings, integerScale, type MachineSettings } from './settings'
 import { compensate, type ArcGeometry } from './compensation'
 
-export class ProgramError extends Error {
-  constructor(
-    public line: number,
-    message: string,
-  ) {
-    super(message)
-  }
-}
+import { expand, ProgramError, type Registers, type MacroWrite } from './macros'
+import type { NCProgram } from './programs'
+export { ProgramError }
 
 export type Segment = {
   kind: 'rapid' | 'feed' | 'dwell' | 'atc'
   from: Point
   to: Point
   seconds: number
+  sync?: { rpm: number; direction: 1 | -1; pitch: number }
   rapidFactor?: number
   profile?: { offset: number; start: number; span: number; total: number; duration: number; peak: number }
   tool: number
@@ -57,6 +53,8 @@ export function rapidMotion(segment: Segment, fraction: number) {
 }
 export type Block = {
   line: number
+  file?: string
+  write?: MacroWrite
   modal: Modal
   segments: Segment[]
   stop: 'pause' | 'optional' | 'end' | null
@@ -74,6 +72,8 @@ export type StartState = {
   blockDelete: boolean
   maxRpm?: SpindleRating
   pockets?: readonly number[]
+  library?: readonly NCProgram[]
+  variables?: Registers
   settings?: MachineSettings
 }
 
@@ -87,12 +87,12 @@ const groups = [
   [40, 41, 42],
   [43, 49],
   [54, 55, 56, 57, 58, 59],
-  [80, 81, 82, 83],
+  [73, 74, 80, 81, 82, 83, 84, 85, 89],
   [90, 91],
-  [94],
+  [94, 95],
   [98, 99],
 ]
-const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 33, 97, 99]
+const supportedM = [0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 33]
 type Words = Partial<Record<string, number>>
 type Fail = (msg: string) => never
 
@@ -215,53 +215,23 @@ export function planProgram(text: string, start: StartState): Plan {
   let lookAheadBarrier = -1
   let count = 0,
     compStart = -1
-  const lines = text.split(/\r\n?|\n/)
-  const labels = new Map<number, number>()
-  const calls: { line: number; target: number; remaining: number }[] = []
-  if (/M\s*0*97/i.test(text))
-    lines.forEach((raw, index) => {
-      let code = raw.replace(/\([^()]*\)/g, '').trim()
-      if (code.startsWith('/') && start.blockDelete) return
-      const label = code.match(/^\/?\s*N\s*(\d+)(?![\d.])/i)
-      if (label) {
-        const id = Number(label[1])
-        labels.set(id, labels.has(id) ? -1 : index)
-      }
-    })
-  let visits = 0
-  for (let line = 0; line < lines.length; line++) {
-    if (++visits > MAX_CHARS * 2) throw new ProgramError(line, 'Local subprogram expansion limit exceeded.')
+  for (const { code, line, file, write, barrier } of expand(text, start)) {
     const fail = (message: string): never => {
-      throw new ProgramError(line, message)
+      throw new ProgramError(line, message, file)
     }
-    if (lines[line].trimStart().startsWith('/')) lookAheadBarrier = line
-    const parsed = readLine(lines[line], start.blockDelete, fail, state.metric, settings)
+    if (blocks.length >= 50000) fail('Expanded program is too long.')
+    if (barrier) lookAheadBarrier = line
+    if (write) {
+      blocks.push({ line, file, write, modal: { ...state }, segments: [], stop: null })
+      continue
+    }
+    const parsed = readLine(code, start.blockDelete, fail, state.metric, settings)
     if (!parsed) continue
     const { words: w, g, dwell } = parsed
     const has = (code: number) => g.includes(code)
     const m = w.M
-    if (m === 97 || m === 99) {
-      if (g.length || Object.keys(w).some((k) => !(m === 97 ? 'NMPL' : 'NM').includes(k)))
-        fail('Use a separate local subprogram block.')
-      if (m === 97) {
-        const target = labels.get(w.P ?? NaN)
-        const remaining = w.L ?? 1
-        if (target === undefined || target < 0 || remaining < 1 || remaining > 99 || calls.length >= 5)
-          fail('M97 requires a unique N label, L1–99 and at most five call levels.')
-        calls.push({ line, target: target!, remaining })
-        line = target! - 1
-      } else {
-        const call = calls[calls.length - 1]
-        if (!call) fail('M99 without a local call.')
-        if (--call.remaining) line = call.target - 1
-        else {
-          line = call.line
-          calls.pop()
-        }
-      }
-      lookAheadBarrier = line
-      continue
-    }
+    const drill = g.find((c) => [73, 74, 81, 82, 83, 84, 85, 89].includes(c)) as
+      NonNullable<Modal['cycle']>['code'] | undefined
     const rapidFactor = (w.E ?? 100) / 100
     const segments: Segment[] = []
     if (g.some((code) => code >= 54 && code <= 59) || m === 0 || m === 1) lookAheadBarrier = line
@@ -288,6 +258,8 @@ export function planProgram(text: string, start: StartState): Plan {
       const length = distance(to, p)
       if (length < 1e-9) return
       if (!rapid && state.feed <= 0) fail('Enter a positive feed F.')
+      if (!rapid && state.feedPerRev !== undefined && !state.spindle && !tapping)
+        fail('G95 feed motion requires an active spindle.')
       if (!rapid) return add('feed', to, (length * 60) / state.feed)
       // Haas G00 multi-linear positioning. Split the path every time an
       // axis finishes. The renderer, collision solver and preview all use
@@ -341,15 +313,26 @@ export function planProgram(text: string, start: StartState): Plan {
       }
     }
     if (has(80)) state.cycle = undefined
-    if (w.F !== undefined) {
-      state.feed = w.F * scale
-      if (state.feed <= 0 || state.feed > SMM.maxFeed + 1e-8)
-        fail(`Feed F must be positive, up to ${SMM.maxFeed} mm/min (833 ipm).`)
+    if (has(94) && state.feedPerRev !== undefined) {
+      state.feedPerRev = undefined
+      state.feed = 0
+    }
+    if (has(95) && state.feedPerRev === undefined) {
+      state.feedPerRev = 0
+      state.feed = 0
     }
     if (w.S !== undefined) {
       if (w.S < 0 || w.S > maxRpm) fail(`Spindle S must be 0–${maxRpm} rpm.`)
       state.rpm = w.S
     }
+    if (has(95) && state.comp) fail('Use G94 for compensated contours.')
+    if (w.F !== undefined) {
+      if (state.feedPerRev !== undefined) state.feedPerRev = w.F * scale
+      else state.feed = w.F * scale
+    }
+    if (state.feedPerRev !== undefined) state.feed = state.feedPerRev * state.rpm
+    if ((w.F !== undefined && w.F <= 0) || state.feed > SMM.maxFeed + 1e-8)
+      fail(`Feed F must be positive, up to ${SMM.maxFeed} mm/min (833 ipm).`)
     if (w.T !== undefined) {
       if (w.T < 1 || w.T > TOOL_COUNT) fail(`Select a loaded tool T01–T${TOOL_COUNT}.`)
       if (pockets && w.T !== state.tool && !pockets.includes(w.T)) fail(`T${pad(w.T)} is unloaded.`)
@@ -364,31 +347,20 @@ export function planProgram(text: string, start: StartState): Plan {
         state.cycle ||
         !axes.length ||
         has(28) ||
-        has(81) ||
-        has(82) ||
-        has(83))
+        drill)
     )
       fail('E requires a G00 axis move and a percentage above 0 through 100.')
     const enterComp = has(41) || has(42)
     const leaveComp = has(40) || w.D === 0
     if (enterComp) {
       if (state.comp) fail('Cancel cutter compensation with G40 before switching sides.')
+      if (state.feedPerRev !== undefined) fail('Use G94 for compensated contours.')
       if (!w.D || w.D > TOOL_COUNT) fail(`G41 / G42 requires D01–D${TOOL_COUNT}.`)
       state.comp = { code: has(41) ? 41 : 42, d: w.D! }
       compStart = blocks.length
     } else if (w.D) fail('Specify D in the G41 or G42 block.')
     if (state.comp) {
-      if (
-        state.plane !== 17 ||
-        has(53) ||
-        has(28) ||
-        has(4) ||
-        state.cycle ||
-        has(81) ||
-        has(82) ||
-        has(83) ||
-        m === 6
-      )
+      if (state.plane !== 17 || has(53) || has(28) || has(4) || state.cycle || drill || m === 6)
         fail('Compensation requires a continuous G17 contour.')
       if ((enterComp || leaveComp) && (state.motion !== 1 || (!axes.includes('x') && !axes.includes('y'))))
         fail('Enter and exit compensation on a G01 XY move.')
@@ -415,7 +387,14 @@ export function planProgram(text: string, start: StartState): Plan {
         // permits. Never cross a stop, work offset, slash or earlier T call.
         for (let i = blocks.length - 1; i >= 0; i--) {
           const prev = blocks[i]
-          if (prev.line <= lookAheadBarrier || line - prev.line > 80 || prev.m === 6 || prev.preCall) break
+          if (
+            prev.file !== file ||
+            prev.line <= lookAheadBarrier ||
+            line - prev.line > 80 ||
+            prev.m === 6 ||
+            prev.preCall
+          )
+            break
           prev.preCall = state.selected
         }
         add('atc', p, SMM.toolChange, state.selected)
@@ -444,11 +423,18 @@ export function planProgram(text: string, start: StartState): Plan {
       for (const a of axes) to[a] = target(a, w[a.toUpperCase()]!)
       return to
     }
-    const drill = has(81) ? 81 : has(82) ? 82 : has(83) ? 83 : null
-    const inCycle = drill !== null || !!state.cycle
+    const inCycle = !!drill || !!state.cycle
+    const tapping = (drill ?? state.cycle?.code) === 74 || (drill ?? state.cycle?.code) === 84
     const circular = !inCycle && (state.motion === 2 || state.motion === 3)
     const center = ['I', 'J', 'K'].some((k) => w[k] !== undefined)
-    if (center && !circular) fail('Center offsets require G02 or G03.')
+    if (
+      center &&
+      !circular &&
+      !(tapping && drill && w.I === undefined && w.K === undefined) &&
+      drill !== 73 &&
+      drill !== 83
+    )
+      fail('Center offsets require G02 or G03.')
     if (w.R !== undefined && !(circular || inCycle)) fail('R requires an arc or drilling cycle.')
     if ((w.Q !== undefined || w.L !== undefined) && !inCycle) fail('Q and L require a drilling cycle.')
     if (w.P !== undefined && !has(4) && !inCycle) fail('P requires a dwell or drilling cycle.')
@@ -468,32 +454,72 @@ export function planProgram(text: string, start: StartState): Plan {
         if (w.Z === undefined || w.R === undefined) fail('Drilling requires Z and R.')
         const r = target('z', w.R!)
         const z = state.absolute ? target('z', w.Z!) : r + w.Z! * scale
-        const peck = (w.Q ?? 0) * scale
-        if (drill === 83 && peck < 0.001) fail('G83 requires a positive peck Q.')
+        const variablePeck = (drill === 73 || drill === 83) && center
+        const peck = (variablePeck ? (w.I ?? 0) : (w.Q ?? 0)) * scale
+        const reduce = (w.J ?? 0) * scale,
+          minimum = (w.K ?? 0) * scale
+        if (variablePeck && (w.Q !== undefined || minimum < 0.001 || minimum > peck || reduce < 0))
+          fail('Use peck I, reduction J and positive minimum K instead of Q.')
+        if ((drill === 83 || drill === 73 || w.Q !== undefined) && peck < 0.001)
+          fail('Use a positive peck depth.')
+        if (w.Q !== undefined && !tapping && drill !== 73 && drill !== 83) fail('Unexpected peck Q.')
+        if (w.P !== undefined && ![73, 82, 83, 89].includes(drill)) fail('Unexpected dwell P.')
         if (z >= r) fail('Hole bottom Z must be below the R plane.')
-        state.cycle = { code: drill, initial: p.z, r, z, peck, dwell }
+        if (tapping) state.spindle = 0
+        state.cycle = { code: drill, initial: p.z, r, z, peck, dwell, reduce, minimum, retract: w.J ?? 1 }
       } else if (w.Z !== undefined || w.R !== undefined || w.Q !== undefined || w.P !== undefined) {
-        fail('Repeat G81–G83 to change cycle parameters.')
+        fail('Repeat the canned cycle code to change cycle parameters.')
       }
       const c = state.cycle!
-      if ((w.Q !== undefined && c.code !== 83) || (w.P !== undefined && c.code === 81))
-        fail('Invalid drilling cycle parameter.')
+      const multiplier = c.retract ?? 1
+      if (
+        tapping &&
+        (!state.tool ||
+          !state.rpm ||
+          !state.feed ||
+          multiplier < 1 ||
+          multiplier * state.rpm > maxRpm ||
+          state.feed * multiplier > SMM.maxFeed)
+      )
+        fail('Check tapping tool, S, F and retract multiplier J against machine limits.')
       const n = w.L ?? 1
       if (n > 10000) fail('Repeat count L is too high.')
       for (let repeat = 0; repeat < n; repeat++) {
         if (p.z < c.r) move({ ...p, z: c.r })
         move({ ...next(), z: p.z })
         move({ ...p, z: c.r })
-        if (c.code === 83) {
-          for (let z = c.r - c.peck; z > c.z + 1e-6; z -= c.peck) {
+        const clearance = state.retractInitial ? Math.max(c.initial, c.r) : c.r
+        if (tapping) {
+          const stroke = (z: number, out: boolean) => {
+            const factor = out ? multiplier : 1
+            const direction = (c.code === 84) !== out ? 1 : -1
             move({ ...p, z }, false)
-            move({ ...p, z: c.r })
-            move({ ...p, z: Math.min(c.r, z + 0.5) })
+            const seg = segments.at(-1)!
+            seg.sync = { rpm: state.rpm * factor, direction, pitch: state.feed / state.rpm }
+            seg.seconds /= factor
           }
+          let z = c.r
+          while (z > c.z + 1e-7) {
+            z = c.peck ? Math.max(c.z, z - c.peck) : c.z
+            stroke(z, false)
+            stroke(c.r, true)
+          }
+          move({ ...p, z: clearance })
+        } else {
+          if (c.code === 83 || c.code === 73) {
+            let peck = c.peck
+            for (let z = c.r - peck; z > c.z + 1e-6; z -= peck) {
+              move({ ...p, z }, false)
+              if (c.code === 83) move({ ...p, z: c.r })
+              move({ ...p, z: Math.min(c.r, z + 0.5) })
+              peck = Math.max(c.minimum ?? 0, peck - (c.reduce ?? 0))
+            }
+          }
+          move({ ...p, z: c.z }, false)
+          if (c.dwell) add('dwell', p, c.dwell)
+          if (c.code === 85 || c.code === 89) move({ ...p, z: c.r }, false)
+          move({ ...p, z: clearance })
         }
-        move({ ...p, z: c.z }, false)
-        if (c.dwell) add('dwell', p, c.dwell)
-        move({ ...p, z: state.retractInitial ? Math.max(c.initial, c.r) : c.r })
       }
     } else if (axes.length || center || (circular && w.R !== undefined)) {
       if (circular) geometry = arc(p, next(), state, w, scale, (to) => move(to, false), fail)
@@ -503,6 +529,7 @@ export function planProgram(text: string, start: StartState): Plan {
     const stop = m === 0 ? 'pause' : m === 1 ? 'optional' : m === 2 || m === 30 ? 'end' : null
     blocks.push({
       line,
+      file,
       modal: { ...state },
       segments,
       stop,
@@ -530,7 +557,6 @@ export function planProgram(text: string, start: StartState): Plan {
     }
     if (stop === 'end') break
   }
-  if (calls.length) throw new ProgramError(calls[0].line, 'Local subprogram needs M99.')
   if (compStart >= 0) throw new ProgramError(blocks[compStart].line, 'Cancel compensation with G40.')
   if (!blocks.length) throw new ProgramError(0, 'No executable blocks.')
   let seconds = 0
@@ -550,6 +576,6 @@ export function activeCodes(m: Modal) {
     m.coolant ? 'M08' : 'M09',
     m.comp ? 'G' + m.comp.code + ' D' + pad(m.comp.d) : 'G40',
     m.retractInitial ? 'G98' : 'G99',
-    'G94',
+    m.feedPerRev === undefined ? 'G94' : 'G95',
   ]
 }

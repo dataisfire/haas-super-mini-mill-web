@@ -74,10 +74,15 @@ function Tooling({ s }: Props) {
           <select
             value={tool.kind}
             onChange={(e) =>
-              update({ ...tool, kind: e.target.value as Tool['kind'], holder: tool.holder ?? 'ER32' })
+              update({
+                ...tool,
+                kind: e.target.value as Tool['kind'],
+                pitch: e.target.value === 'Tap' ? (tool.pitch ?? 1) : undefined,
+                holder: tool.holder ?? 'ER32',
+              })
             }
           >
-            {['End Mill', 'Ball Mill', 'Drill', 'Slot Mill'].map((k) => (
+            {['End Mill', 'Ball Mill', 'Drill', 'Slot Mill', 'Tap'].map((k) => (
               <option key={k}>{k}</option>
             ))}
           </select>
@@ -97,9 +102,18 @@ function Tooling({ s }: Props) {
           value={tool.flutes}
           change={(flutes) => update({ ...tool, flutes, holder: tool.holder ?? 'ER32' })}
         />
+        {tool.kind === 'Tap' && (
+          <NumberField
+            title="Thread pitch (mm/rev)"
+            value={tool.pitch ?? 1}
+            change={(pitch) => update({ ...tool, pitch })}
+          />
+        )}
       </div>
       <p>
         Gauge length {fmt(tool.length, 2)} mm. Applying updates H and D and clears wear for T{id}.{' '}
+        {tool.kind === 'Tap' &&
+          'Use G74 or G84 with a matching pitch and a pre-drilled pilot. The stock shows an approximate thread envelope.'}
         {tool.kind === 'Slot Mill'
           ? 'The slot cutter has a 4 mm head and a neck 40% of its diameter. Enter through a cleared opening.'
           : ''}

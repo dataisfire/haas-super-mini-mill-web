@@ -89,6 +89,8 @@ export class Pendant extends Controller {
       this.maxRpm,
       this.pockets,
       this.settings,
+      this.variables,
+      /(?:M0*98|G0*65)/i.test(text) ? this.library : null,
     ])
     if (!this.cache || this.cache.key !== key || this.cache.text !== text) {
       let plan: Plan | null = null

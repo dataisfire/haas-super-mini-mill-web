@@ -150,7 +150,8 @@ export const HOLDER = {
 } as const
 export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
-  kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill'
+  kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill' | 'Tap'
+  pitch?: number
   holder?: 'ER32' | 'ER25' | 'ER25L'
   length: number
   diameter: number
@@ -177,7 +178,10 @@ export function initialOffsets(): Offsets {
   }
 }
 export interface Cycle {
-  code: 81 | 82 | 83
+  code: 73 | 74 | 81 | 82 | 83 | 84 | 85 | 89
+  retract?: number
+  reduce?: number
+  minimum?: number
   initial: number
   r: number
   z: number
@@ -192,6 +196,7 @@ export interface Modal {
   retractInitial: boolean
   wcs: number
   h: number
+  feedPerRev?: number
   feed: number
   rpm: number
   spindle: -1 | 0 | 1
