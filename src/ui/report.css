@@ -54,6 +54,24 @@
   height: 98px;
   margin: 5px 0;
 }
+.run-chart .trace-cursor {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.trace-cursor:focus-visible {
+  outline: 2px solid #f9c171;
+  outline-offset: 2px;
+}
+.run-chart .trace-value {
+  color: #ffcd85;
+  overflow-wrap: anywhere;
+}
+.run-chart,
+.run-note,
+.report-title span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .run-note,
 .workshop small {
   color: #50647b;

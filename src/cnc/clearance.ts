@@ -10,11 +10,18 @@ export type Margins = Partial<
     | 'Tool over OTS'
     | 'Tool change'
     | 'Tool over fixture',
-    { mm: number; line: number; tool: number }
+    { mm: number; line: number; tool: number; file?: string }
   >
 >
-export function keepMargin(m: Margins, k: keyof Margins, mm: number, line: number, tool: number) {
-  if (Number.isFinite(mm) && (!m[k] || m[k]!.mm > mm)) m[k] = { mm, line, tool }
+export function keepMargin(
+  m: Margins,
+  k: keyof Margins,
+  mm: number,
+  line: number,
+  tool: number,
+  file?: string,
+) {
+  if (Number.isFinite(mm) && (!m[k] || m[k]!.mm > mm)) m[k] = { mm, line, tool, file }
 }
 // Minimum signed Z gap while the expanded XY bounds overlap. This is an
 // envelope warning. The independent swept-contact solver decides collisions.
@@ -46,6 +53,7 @@ export function recordMargins(
   id: number,
   line: number,
   rapid: boolean,
+  file?: string,
 ) {
   if (!t) return
   const radius = t.diameter / 2
@@ -58,6 +66,7 @@ export function recordMargins(
       gap(a, b, origin.x, origin.y, halfX + radius, halfY + radius, origin.z + t.length),
       line,
       id,
+      file,
     )
   keepMargin(
     m,
@@ -65,6 +74,7 @@ export function recordMargins(
     gap(a, b, origin.x, origin.y, halfX + holder, halfY + holder, origin.z + projection(t)),
     line,
     id,
+    file,
   )
   const c = TABLE_CENTER
   const f = stock.fixture
@@ -75,6 +85,7 @@ export function recordMargins(
       gap(a, b, c.x + f.x, c.y + f.y, f.rx + radius, f.ry + radius, c.z + f.cad.height + t.length),
       line,
       id,
+      file,
     )
   const PROBE = tableProbe(stock.twin)
   for (const sign of [-1, 1]) {
@@ -93,6 +104,7 @@ export function recordMargins(
       ),
       line,
       id,
+      file,
     )
   }
   keepMargin(
@@ -101,5 +113,6 @@ export function recordMargins(
     gap(a, b, c.x + PROBE.baseX + 15, c.y + PROBE.baseY, 68 + radius, 32 + radius, c.z + 102.5 + t.length),
     line,
     id,
+    file,
   )
 }

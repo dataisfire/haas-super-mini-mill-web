@@ -1039,13 +1039,14 @@ export class Controller {
         this.stopOutputs()
         this.modal.cycle = undefined
         this.lastTime = this.elapsed
+        if (this.runKind === 'program' && stop === 'end') this.parts++
+      }
+      if (this.runKind === 'mdi' || this.runKind === 'program') {
         const report = this.dynamics.report
         if (report)
           report.samples.push(inspect(this.stock, (this.stock.cols - 1) / 2, (this.stock.rows - 1) / 2))
         this.dynamics.finish('Complete')
-        if (this.runKind === 'program' && stop === 'end') this.parts++
       }
-      if (this.runKind === 'mdi') this.dynamics.finish('Complete')
       this.status = !this.homed ? 'unhomed' : this.runKind === 'program' ? 'complete' : 'ready'
       if (this.runKind !== 'program') this.clearRun()
       return
@@ -1095,12 +1096,13 @@ export class Controller {
           low - Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0),
           this.line,
           segment.tool,
+          this.block?.file,
         )
       if (
         low <= Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0) ||
         this.machine.z < -1e-6
       ) {
-        this.fault('Tool changer clearance · Check Z return and tool projection')
+        this.fault('Tool changer clearance · Check Z return and tool projection', this.line)
         return 0
       }
     }
@@ -1110,6 +1112,16 @@ export class Controller {
     const before = this.machine
     const prevFraction = this.fraction
     const account = (used: number, done: boolean) => {
+      if (this.isGraphics) return
+      consume(
+        this.utilities,
+        used,
+        distance(before, this.machine),
+        this.rpm,
+        this.modal.coolant,
+        this.stock.removed - removed,
+      )
+      if (!track) return
       if (this.dynamics.report && (segment.kind === 'rapid' || segment.kind === 'feed'))
         recordMargins(
           this.dynamics.report.margins,
@@ -1120,11 +1132,13 @@ export class Controller {
           this.modal.tool,
           this.line,
           segment.kind === 'rapid',
+          this.block?.file,
         )
       return this.dynamics.step({
         kind: segment.kind,
         tool: segment.tool,
         line: this.line,
+        file: this.block?.file,
         seconds: used,
         distance: distance(before, this.machine),
         removed: this.stock.removed - removed,
@@ -1138,7 +1152,7 @@ export class Controller {
     const used = Math.min(
       dt,
       (1 - this.fraction) * duration,
-      track && segment.kind === 'feed' ? 0.05 : Infinity,
+      track && segment.kind === 'feed' ? this.dynamics.stepLimit : Infinity,
     )
     this.nominalElapsed += used * rate
     this.elapsed += used
@@ -1166,21 +1180,12 @@ export class Controller {
             portion = low
           }
           this.elapsed -= used * (1 - portion)
-          if (track) account(used * portion, false)
+          account(used * portion, true)
         })
       )
         return 0
     }
-    if (!this.isGraphics)
-      consume(
-        this.utilities,
-        used,
-        distance(before, this.machine),
-        this.rpm,
-        this.modal.coolant,
-        this.stock.removed - removed,
-      )
-    const failure = track && account(used, done)
+    const failure = account(used, done)
     if (failure) {
       this.fault(failure, this.line)
       return 0

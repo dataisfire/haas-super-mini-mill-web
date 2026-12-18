@@ -110,7 +110,7 @@ export type ToolSummary = {
   peak: number
   wear: number
 }
-export type HistoryPoint = { time: number; load: number; tool: number; line: number }
+export type HistoryPoint = { time: number; load: number; tool: number; line: number; file?: string }
 export type Report = {
   margins: import('./clearance').Margins
   samples: ReturnType<typeof import('./review').inspect>[]
@@ -125,6 +125,7 @@ export type Report = {
   volume: number
   peak: Cut
   peakTool: number
+  peakFile?: string
   peakLine: number
   peakDeflection: number
   trace: HistoryPoint[]
@@ -151,6 +152,7 @@ export type Step = {
   kind: Segment['kind']
   tool: number
   line: number
+  file?: string
   seconds: number
   distance: number
   removed: number
@@ -167,25 +169,49 @@ export class Dynamics {
   report?: Report
   private interval = 0.1
   private sample = 0
-  private pending = 0
+  private peakSample?: HistoryPoint
+  private cut?: Step
+  // Lock integration to the simulated feed clock and segment endpoints.
+  // A page repaint can split a motion without changing tool wear or load.
+  get stepLimit() {
+    return 0.05 - (this.cut?.seconds ?? 0)
+  }
   private windowTool = 0
   private windowTime = 0
   private windowVolume = 0
   begin(name: string, blank: Blank) {
     this.report = newReport(name, blank)
     this.interval = 0.1
-    this.sample = this.pending = this.windowTime = this.windowVolume = this.windowTool = 0
+    this.peakSample = this.cut = undefined
+    this.sample = this.windowTime = this.windowVolume = this.windowTool = 0
     this.current = idleCut
   }
   finish(state: Report['state'], reason?: string) {
-    this.current = idleCut
     const r = this.report
     if (r?.state !== 'Running') return
+    if (this.cut) this.integrate(this.cut, r)
+    this.savePeak(r)
+    this.current = idleCut
     r.state = state
     r.reason = reason
     for (const tool of r.tools) {
       const h = this.rack[tool.tool - 1]
       if (h) h.overload = 0
+    }
+  }
+  private savePeak(r: Report) {
+    if (!this.peakSample) return
+    r.trace.push(this.peakSample)
+    this.peakSample = undefined
+    this.sample = 0
+    if (r.trace.length >= 1200) {
+      // Select a complete event, preserving its original timestamp, file,
+      // tool and line when reducing a long cycle for the plot.
+      const points = r.trace
+      r.trace = []
+      for (let i = 0; i < points.length; i += 2)
+        r.trace.push(points[i].load > points[i + 1].load ? points[i] : points[i + 1])
+      this.interval *= 2
     }
   }
   step(d: Step) {
@@ -194,8 +220,6 @@ export class Dynamics {
     r.seconds += d.seconds
     r.phase[d.kind] += d.seconds
     if (d.kind === 'atc' && d.complete) r.changes++
-    const h = this.rack[d.tool - 1]
-    const t = TOOLS[d.tool - 1]
     let summary = r.tools.find((a) => a.tool === d.tool)
     if (!summary) {
       summary = { tool: d.tool, seconds: 0, cut: 0, volume: 0, distance: 0, peak: 0, wear: 0 }
@@ -205,6 +229,23 @@ export class Dynamics {
     summary.distance += d.distance
     summary.volume += d.removed
     r.volume += d.removed
+    if (d.kind === 'feed') {
+      if (this.cut) {
+        d.seconds += this.cut.seconds
+        d.removed += this.cut.removed
+      }
+      if (!d.complete && d.seconds < 0.05 - 1e-10) {
+        this.cut = d
+        return
+      }
+    }
+    return this.integrate(d, r)
+  }
+  private integrate(d: Step, r: Report) {
+    this.cut = undefined
+    const summary = r.tools.find((a) => a.tool === d.tool)!
+    const h = this.rack[d.tool - 1]
+    const t = TOOLS[d.tool - 1]
     if (this.windowTool !== d.tool || d.kind !== 'feed') {
       this.windowTime = this.windowVolume = 0
       this.windowTool = d.tool
@@ -225,24 +266,14 @@ export class Dynamics {
       r.peak = c
       r.peakTool = d.tool
       r.peakLine = d.line
+      r.peakFile = d.file
     }
     r.peakDeflection = Math.max(r.peakDeflection, c.deflection)
     summary.peak = Math.max(summary.peak, c.load)
     this.sample += d.seconds
-    this.pending = Math.max(this.pending, c.load)
-    if (this.sample >= this.interval) {
-      r.trace.push({ time: r.seconds, load: this.pending, tool: d.tool, line: d.line })
-      this.sample = 0
-      this.pending = 0
-      if (r.trace.length >= 1200) {
-        r.trace = r.trace.filter((a, i, arr) => {
-          if (i % 2 === 0) return false
-          a.load = Math.max(a.load, arr[i - 1].load)
-          return true
-        })
-        this.interval *= 2
-      }
-    }
+    if (!this.peakSample || c.load >= this.peakSample.load)
+      this.peakSample = { time: r.seconds, load: c.load, tool: d.tool, line: d.line, file: d.file }
+    if (this.sample >= this.interval) this.savePeak(r)
     if (!t || !h) return
     if (d.removed > 1e-8) {
       const data = cuttingData[r.material]

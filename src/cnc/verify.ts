@@ -71,7 +71,12 @@ export async function verify(
     warn('Less than three quarters of a parallel footprint is supported. Review the contact map.')
   const sim = shadow(s)
   if (!sim.start(text, false, name))
-    return stop(sim.alarm || sim.message, sim.alarmLine ?? undefined, undefined, sim.alarmFile)
+    return stop(
+      sim.alarm.replace(/^L\d+ · /, '') || sim.message,
+      sim.alarmLine ?? undefined,
+      undefined,
+      sim.alarmFile,
+    )
   const plan = sim.plan!
   result.report = sim.dynamics.report
   result.blocks = plan.blocks.length
@@ -119,11 +124,13 @@ export async function verify(
     warn(
       'Peak spindle load is ' + r.peak.load.toFixed(0) + '% of the estimated continuous reference.',
       r.peakLine,
+      r.peakFile,
     )
   if (r.peakDeflection >= 0.05)
     warn('Estimated peak deflection exceeds 0.05 mm. Review reach and engagement.')
   for (const [label, v] of Object.entries(r.margins)) {
-    if (v.mm < 2) warn(label + ' margin ' + v.mm.toFixed(2) + ' mm. Check the setup envelope.', v.line)
+    if (v.mm < 2)
+      warn(label + ' margin ' + v.mm.toFixed(2) + ' mm. Check the setup envelope.', v.line, v.file)
   }
   if (!r.volume && r.phase.feed > 0)
     warn('No material removed. Check the work offset and tool length if a cut was intended.')
