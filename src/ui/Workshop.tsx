@@ -5,6 +5,8 @@ import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
+import { Service } from './Service'
+import { Practice } from './Practice'
 import { FixtureImport } from './FixtureImport'
 import { Cam } from './Cam'
 import { Probe, Calibration } from './Probe'
@@ -275,7 +277,15 @@ function Store({ s }: Props) {
   )
 }
 export function Workshop({ s }: Props) {
-  const [tab, select] = useState(s.collision ? 'Replay' : 'Inspect')
+  const [tab, select] = useState(
+    s.practice !== undefined
+      ? 'Practice'
+      : s.collision
+        ? 'Replay'
+        : s.alarm && /supply|lubricant|coolant flow|low coolant/i.test(s.alarm)
+          ? 'Service'
+          : 'Inspect',
+  )
   return (
     <div className="workshop">
       <nav>
@@ -289,6 +299,8 @@ export function Workshop({ s }: Props) {
           'Fixture CAD',
           'Probe',
           'Calibrate',
+          'Service',
+          'Practice',
           'VPS',
           'Fusion',
           'Save / load',
@@ -299,7 +311,11 @@ export function Workshop({ s }: Props) {
           </button>
         ))}
       </nav>
-      {tab === 'Fixture CAD' ? (
+      {tab === 'Service' ? (
+        <Service s={s} />
+      ) : tab === 'Practice' ? (
+        <Practice s={s} />
+      ) : tab === 'Fixture CAD' ? (
         <FixtureImport s={s} />
       ) : tab === 'Fusion' ? (
         <Cam s={s} />

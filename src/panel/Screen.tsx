@@ -572,6 +572,8 @@ function PaneContent({ s }: Props) {
         rows={[
           ['Axis reference', s.homed ? 'OK' : 'NOT ZEROED'],
           ['Door', s.doorOpen ? 'OPEN' : 'CLOSED'],
+          ['Air / tank', fmt(s.utilities.air, 0) + ' psi · ' + fmt(s.utilities.tank, 1) + ' L'],
+          ['Lube (axis / spindle)', fmt(s.utilities.axis, 0) + '% · ' + fmt(s.utilities.spindle, 0) + '%'],
           ['Servo', s.ok ? 'ENABLED' : 'OFF'],
           ['Spindle', s.rpm + ' RPM'],
           ['SMTC 30+1', s.toolChange ? 'CHANGING' : 'READY'],

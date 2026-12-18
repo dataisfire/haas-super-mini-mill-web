@@ -23,6 +23,7 @@ type Setup = Controller & { library?: NCProgram[] }
 export function shadow(s: Setup) {
   const sim = new Controller()
   sim.recordRuns = false
+  sim.utilities = structuredClone(s.utilities)
   sim.stock = copy(s.stock)
   sim.variables = { ...s.variables }
   sim.machine = { ...s.machine }

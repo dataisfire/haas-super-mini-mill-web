@@ -60,7 +60,7 @@ export function Header({ s }: { s: Pendant }) {
         </button>
         <button className="help" title="Workshop" aria-label="Workshop" onClick={() => s.open('workshop')}>
           <Boxes />
-          <span>Workshop</span>
+          <span>{s.practice !== undefined ? 'Practice' : 'Workshop'}</span>
         </button>
         <label className="speed">
           <Gauge />

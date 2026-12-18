@@ -1,6 +1,7 @@
 import { checkedProfile, tableProbe, type Twin } from './twin'
 import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
+import { newService, consume, serviceIssue } from './service'
 import { type Accessory, placementError } from './fixture'
 import { recordMargins, keepMargin } from './clearance'
 import { Dynamics, actualTool } from './dynamics'
@@ -131,6 +132,7 @@ export class Controller {
   recording?: Recording
   recordRuns = true
   dynamics = new Dynamics()
+  utilities = newService()
   get cutter() {
     return actualTool(this.modal.tool, this.dynamics.rack)
   }
@@ -438,6 +440,7 @@ export class Controller {
     this.homed = true
     this.variables = {}
     this.dynamics = new Dynamics()
+    this.utilities = newService()
     this.resetOverrides()
     this.status = 'ready'
     this.workProbeMounted = false
@@ -516,6 +519,8 @@ export class Controller {
   }
   private canMove(graphics = false, home = false) {
     if (!this.powered || this.emergency || this.alarm) return false
+    const issue = serviceIssue(this.utilities, this.modal.coolant)
+    if (!graphics && issue) return this.fault(issue)
     if (!graphics && this.viseOpen) return this.inform('Close the vise in Setup.')
     if (!home && !this.homed) return this.inform('Press POWER UP to home the axes.')
     if (!graphics && (this.doorOpen || this.door > 0)) return this.inform('Close the door.')
@@ -664,7 +669,14 @@ export class Controller {
     return true
   }
   toggleCoolant() {
+    if (this.modal.coolant && !this.active) {
+      this.modal.coolant = false
+      this.changed()
+      return
+    }
     if (!this.canMove() || this.toolChange || this.isGraphics) return
+    const issue = serviceIssue(this.utilities, true)
+    if (issue) return this.fault(issue)
     this.modal.coolant = !this.modal.coolant
     if (this.active) this.coolantOverride = this.modal.coolant
     this.changed()
@@ -691,7 +703,9 @@ export class Controller {
     const a = this.axis
     const value = this.machine[a] + delta
     const end = clamp(value, -SMM.travel[a], 0)
+    const from = this.machine[a]
     const result = this.travel({ ...this.machine, [a]: end }, true)
+    consume(this.utilities, 0, Math.abs(from - this.machine[a]), 0, false, 0)
     if (value !== end) {
       this.jogDir = 0
       this.jogLock = false
@@ -1116,6 +1130,15 @@ export class Controller {
       )
         return 0
     }
+    if (!this.isGraphics)
+      consume(
+        this.utilities,
+        used,
+        distance(before, this.machine),
+        this.rpm,
+        this.modal.coolant,
+        this.stock.removed - removed,
+      )
     const failure = track && account(used, done)
     if (failure) {
       this.fault(failure, this.line)
@@ -1143,6 +1166,11 @@ export class Controller {
   // Advance the simulation clock. The caller supplies real time, excluding hidden tabs.
   tick(seconds: number) {
     let dirty = false
+    if (this.powered && !this.running && !this.isGraphics && (this.rpm || this.modal.coolant)) {
+      consume(this.utilities, seconds, 0, this.rpm, this.modal.coolant, 0)
+      const issue = serviceIssue(this.utilities, this.modal.coolant)
+      if (issue) this.fault(issue)
+    }
     if (this.notice && Date.now() > this.noticeUntil) {
       this.notice = ''
       dirty = true
@@ -1177,6 +1205,13 @@ export class Controller {
       // A bounded batch also handles long sequences of non-motion commands.
       for (let i = 0; i < 4000 && dt > 0 && this.running; i++) {
         if (!this.blockStarted) this.enterBlock()
+        if (!this.isGraphics) {
+          const issue = serviceIssue(this.utilities, this.modal.coolant)
+          if (issue) {
+            this.fault(issue, this.line)
+            break
+          }
+        }
         if (this.segment) dt -= this.advance(this.segment, dt)
         if (this.running && !this.segment) this.finishBlock()
       }

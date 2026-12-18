@@ -61,9 +61,13 @@ export class Pendant extends Controller {
   private undoStack: { text: string; cursor: number }[] = []
   private cache: { key: string; text: string; plan: Plan | null } | null = null
 
-  constructor(public readonly samples: NCProgram[]) {
+  switchMachine?: (machine: Pendant) => void
+  constructor(
+    public readonly samples: NCProgram[],
+    public readonly practice?: number,
+  ) {
     super()
-    this.library = [...samples.map((p) => ({ ...p })), ...readFiles()]
+    this.library = [...samples.map((p) => ({ ...p })), ...(practice === undefined ? readFiles() : [])]
   }
   get current() {
     return this.library[this.index]
@@ -105,6 +109,7 @@ export class Pendant extends Controller {
     return this.cache.plan
   }
   private persist() {
+    if (this.practice !== undefined) return
     if (typeof window === 'undefined') return
     try {
       localStorage.setItem(storageKey, JSON.stringify(this.library.slice(this.samples.length)))
@@ -369,7 +374,7 @@ export class Pendant extends Controller {
     }
   }
   get canRestore() {
-    return this.powered && !this.active && !this.emergency && !this.alarm
+    return this.practice === undefined && this.powered && !this.active && !this.emergency && !this.alarm
   }
   restore() {
     if (!this.canRestore || !this.restoreSetup()) return

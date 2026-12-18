@@ -3,6 +3,7 @@ import { Stock, setupCollision, blankError } from './stock'
 import { freshTool, freshRack } from './dynamics'
 import type { Pendant } from '../panel/pendant'
 import { planProgram } from './planner'
+import { newService } from './service'
 import { checkedProfile, nominal } from './twin'
 export function toolError(t: Tool) {
   if (
@@ -136,6 +137,7 @@ function snapshot(s: Pendant) {
   return {
     blank,
     operations: s.stock.operations,
+    utilities: s.utilities,
     twin: s.stock.twin,
     fixture: s.stock.fixture,
     heights,
@@ -183,6 +185,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.reset()
   s.stock = stock
   s.settings = v.settings
+  s.utilities = v.utilities ?? newService()
   s.pockets = v.pockets
   s.offsets = v.offsets
   s.variables = v.variables ?? {}
@@ -207,6 +210,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.setView('inside')
 }
 export async function job(s: Pendant, save: boolean) {
+  if (s.practice !== undefined) throw Error('End practice to access the saved job.')
   if (!s.canConfigure || s.workProbeMounted || s.viseOpen || !s.homed)
     throw Error('Home the machine, clamp the part and return to idle.')
   const db = await new Promise<IDBDatabase>((resolve, reject) => {

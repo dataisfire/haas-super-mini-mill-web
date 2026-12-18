@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import { samples } from './cnc/programs'
@@ -11,8 +11,15 @@ import { setupInput } from './ui/input'
 import { setupAudio } from './ui/audio'
 import './responsive.css'
 
-const s = new Pendant(samples)
-function App() {
+const initial = new Pendant(samples)
+function Session() {
+  const [s, activate] = useState(initial)
+  useEffect(() => {
+    s.switchMachine = activate
+  }, [s])
+  return <App key={s.practice ?? 'work'} s={s} />
+}
+function App({ s }: { s: Pendant }) {
   useSyncExternalStore(s.subscribe, s.snapshot)
   useEffect(() => setupInput(s), [])
   useEffect(() => setupAudio(s), [])
@@ -31,4 +38,4 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Session />)

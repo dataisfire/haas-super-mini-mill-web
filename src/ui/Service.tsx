@@ -1,0 +1,158 @@
+import { useState } from 'react'
+import { fmt } from '../cnc/machine'
+import { tasks, serviceIssue, maintain, serviceDay, serviceEvent, checks, type Task } from '../cnc/service'
+import type { Pendant } from '../panel/pendant'
+export function Service({ s }: { s: Pendant }) {
+  const u = s.utilities,
+    day = serviceDay(u),
+    [key, pick] = useState<Task>('air')
+  const locked =
+    s.active ||
+    !s.powered ||
+    s.emergency ||
+    !!s.rpm ||
+    s.modal.coolant ||
+    !!s.jogDir ||
+    s.jogLock ||
+    !!s.auger
+  const issue = serviceIssue(u, true)
+  return (
+    <>
+      <div className="report-title">
+        <strong>Virtual maintenance · Day {day}</strong>
+        <span>
+          {fmt(u.run / 3600, 2)} spindle hours · {fmt(u.distance / 1000, 1)} m traveled
+        </span>
+      </div>
+      {issue && <p role="alert">{issue}</p>}
+      <div className="job-fields">
+        {(
+          [
+            ['air', 'Air supply', 100, 'psi'],
+            ['tank', 'Coolant', 170, 'L'],
+            ['axis', 'Axis lubricant', 100, '%'],
+            ['spindle', 'Spindle lubricant', 100, '%'],
+            ['filter', 'Filter blockage', 100, '%'],
+          ] as const
+        ).map(([id, label, limit, unit]) => (
+          <div
+            key={id}
+            style={{ display: 'grid', gap: 6, background: '#eef4fa', padding: 13, borderRadius: 8 }}
+          >
+            <div className="report-title">
+              <b>{label}</b>
+              <span>
+                {fmt(u[id], 1)} {unit}
+              </span>
+            </div>
+            <progress
+              aria-label={label}
+              style={{
+                accentColor:
+                  (id === 'filter' && u[id] > 75) || (id === 'air' && u[id] < 80) ? '#bd3c23' : '#0b8577',
+              }}
+              max={limit}
+              value={u[id]}
+            />
+            <button
+              disabled={locked || u[id] === (id === 'filter' ? 0 : limit)}
+              onClick={() => {
+                maintain(u, id)
+                s.changed()
+              }}
+            >
+              {tasks[id]}
+            </button>
+          </div>
+        ))}
+      </div>
+      {locked && (
+        <small>Stop motion and outputs, power on and release the E-stop to service the simulator.</small>
+      )}
+      <div className="review-track">
+        <label>
+          Practice fault{' '}
+          <select value={key} onChange={(e) => pick(e.target.value as Task)}>
+            {Object.entries({
+              air: 'Low air',
+              tank: 'Low coolant',
+              axis: 'Axis reservoir empty',
+              spindle: 'Spindle reservoir empty',
+              filter: 'Filter plugged',
+            }).map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          disabled={locked}
+          onClick={() => {
+            maintain(u, key, true)
+            s.changed()
+          }}
+        >
+          Simulate fault
+        </button>
+        <span>Test on the next applicable command. Service before RESET.</span>
+      </div>
+      <details open>
+        <summary>
+          Inspection calendar · {checks.filter((v, i) => day - u.checked[i] >= v.days).length} due
+        </summary>
+        <div className="run-table">
+          <table>
+            <tbody>
+              {checks.map((v, i) => {
+                const due = u.checked[i] + v.days - day
+                return (
+                  <tr key={i}>
+                    <td>{v.label}</td>
+                    <td>{v.days === 7 ? 'Weekly' : v.days === 30 ? 'Monthly' : 'Six months'}</td>
+                    <td className={due <= 0 ? 'review-fault' : ''}>
+                      {due <= 0 ? 'Due now' : due + ' d left'}
+                    </td>
+                    <td>
+                      <button
+                        disabled={locked}
+                        onClick={() => {
+                          u.checked[i] = day
+                          serviceEvent(u, 'Checked · ' + v.label)
+                          s.changed()
+                        }}
+                      >
+                        Log check
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <button
+          disabled={locked}
+          onClick={() => {
+            u.time += 7 * 86400
+            s.changed()
+          }}
+        >
+          Advance calendar 7 days
+        </button>
+      </details>
+      <details>
+        <summary>Service history ({u.log.length})</summary>
+        {u.log.map((v, i) => (
+          <p key={i}>
+            Day {v.day} · {v.message}
+          </p>
+        ))}
+      </details>
+      <small>
+        Simulation only. Capacity and minimum inlet pressure follow the Super Mini Mill specification.
+        Depletion rates, low-level trips and calendar intervals in days are approximations.
+      </small>
+    </>
+  )
+}
