@@ -780,7 +780,7 @@ export class Controller {
       this.toolPoint(to),
       this.modal.tool,
       feed && !!this.rpm && !this.probing,
-      this.probing && feed && !this.workProbeMounted && this.routine !== 'diameter',
+      this.probing && feed && !this.workProbeMounted && (this.routine === 'diameter' ? 'diameter' : true),
       this.workProbeMounted,
       this.cutter,
     )
@@ -799,10 +799,9 @@ export class Controller {
     this.machine = { ...to }
     this.capture(feed)
     if (this.probing && feed && this.workProbeMounted && surfaceHit(to, this.expectedZ)) this.triggerZ = to.z
-    else if (this.probing && feed && this.routine === 'diameter') {
+    else if (this.probing && feed && this.routine === 'diameter' && Math.abs(this.stylusSide) > 1e-8) {
       const dy = to.y - TABLE_CENTER.y - this.stock.twin.setterY
-      if (Math.abs(Math.abs(dy) - PROBE.radius - this.cutter!.diameter / 2) < 1e-6)
-        this.contacts[dy > 0 ? 1 : 0] = to.y
+      this.contacts[dy > 0 ? 1 : 0] = to.y - this.stylusSide
     } else if (this.probing && feed && this.stylusTravel > 1e-8 && this.triggerZ === undefined)
       this.triggerZ = to.z + this.stylusTravel
     return true
@@ -861,6 +860,16 @@ export class Controller {
       return 0
     return clamp(TABLE_CENTER.z + this.stock.twin.setterZ + tool.length - this.machine.z, 0, PROBE.deflection)
   }
+  // Signed travel in table Y. A side touch records the initial trigger
+  // position, before the same simulated stopping overrun used in Z.
+  get stylusSide() {
+    if (this.routine !== 'diameter' || !this.cutter || this.workProbeMounted) return 0
+    const { setterX, setterY, setterZ } = this.stock.twin
+    const dz = this.machine.z - TABLE_CENTER.z - this.cutter.length - setterZ
+    if (Math.abs(this.machine.x - TABLE_CENTER.x - setterX) > 1e-6 || dz >= 0 || dz < -8) return 0
+    const dy = this.machine.y - TABLE_CENTER.y - setterY
+    return -Math.sign(dy) * clamp(PROBE.radius + this.cutter.diameter / 2 - Math.abs(dy), 0, PROBE.deflection)
+  }
   private probeOptions: ProbeOptions = {}
   probeLog: { cycle: Routine; summary: string; contacts: number[] }[] = []
   applyTwin(values: Twin) {
@@ -890,7 +899,10 @@ export class Controller {
   private contacts: number[] = []
   workProbeMounted = false
   get probeTriggered() {
-    return this.probing && (this.stylusTravel > 1e-8 || this.segment?.kind === 'dwell')
+    return (
+      this.probing &&
+      (this.stylusTravel > 1e-8 || Math.abs(this.stylusSide) > 1e-8 || this.segment?.kind === 'dwell')
+    )
   }
   measureTool(mode: Routine = 'length', x = 0, y = 0, options: ProbeOptions = {}) {
     if (!this.canConfigure || !this.canMove() || this.viseOpen || !this.modal.tool || this.workProbeMounted)
@@ -957,9 +969,11 @@ export class Controller {
       const result: Partial<Point> = {}
       const spans: number[] = []
       for (const axis of ['x', 'y'] as const) {
-        const points = this.touches.flatMap((touch, i) =>
-          touch.axis === axis ? [this.contacts[i] + (touch.sign * this.stock.twin.ball) / 2] : [],
-        )
+        const points = this.touches
+          .flatMap((touch, i) =>
+            touch.axis === axis ? [this.contacts[i] + (touch.sign * this.stock.twin.ball) / 2] : [],
+          )
+          .slice(-2)
         if (!points.length) continue
         result[axis] = rounded((points[0] + points.at(-1)!) / 2)
         if (points.length === 2) spans.push(Math.abs(points[1] - points[0]))

@@ -1,7 +1,7 @@
 import { subtractBand, intervals } from './volume'
 import { nominal, tableProbe, type Twin } from './twin'
 import { WORK_SENSOR } from './probing'
-import { viseLimit } from './viseBounds'
+import { viseLimit, setupViseHit } from './viseBounds'
 import { fixtureContact, type Accessory } from './fixture'
 import {
   AXES,
@@ -94,28 +94,29 @@ export function setupCollision(
   fixture?: Accessory,
 ) {
   const cutter = TOOLS[tool - 1]
-  const p = tip(machine, tool, stockOrigin(current))
-  const near = Math.min(current.depth, next.depth) / 2
-  const far = Math.max(current.depth, next.depth) / 2 + VISE.jawDepth + VISE.gap
+  const origin = stockOrigin(current),
+    proposed = stockOrigin(next)
+  const p = tip(machine, tool, origin)
   function test(z: number, r: number, name: string, x = p.x, y = p.y) {
     if (fixture) {
       const q = point(x, y, z)
-      if (fixtureContact(fixture, stockOrigin(current), q, q, r) < 1)
-        return name + ' overlaps the STEP fixture. '
+      if (fixtureContact(fixture, origin, q, q, r) < 1) return name + ' overlaps the STEP fixture. '
     }
-    const overlaps = (b: Blank) =>
-      z <= stockOrigin(b).z - stockOrigin(current).z + EPS &&
+    const overlaps = (b: Blank, center: Point) =>
+      z <= center.z - origin.z + EPS &&
       Math.hypot(
-        Math.max(0, Math.abs(x + stockOrigin(current).x - stockOrigin(b).x) - b.width / 2),
-        Math.max(0, Math.abs(y - (stockOrigin(b).y - stockOrigin(current).y)) - b.depth / 2),
+        Math.max(0, Math.abs(x + origin.x - center.x) - b.width / 2),
+        Math.max(0, Math.abs(y + origin.y - center.y) - b.depth / 2),
       ) <= r
-    if (overlaps(current)) return name + ' overlaps the current stock. '
-    if (overlaps(next)) return name + ' overlaps the new stock. '
+    if (overlaps(current, origin)) return name + ' overlaps the current stock. '
+    if (overlaps(next, proposed)) return name + ' overlaps the new stock. '
     if (
-      z <= VISE.jawTop - stockOrigin(current).z + TABLE_CENTER.z + EPS &&
-      Math.abs(x + (current.shift ?? 0)) <= VISE.jawWidth / 2 + r &&
-      Math.abs(y) >= near - r &&
-      Math.abs(y) <= far + r
+      setupViseHit(
+        point(x + origin.x - TABLE_CENTER.x, y + origin.y - TABLE_CENTER.y, z + origin.z - TABLE_CENTER.z),
+        r,
+        current,
+        next,
+      )
     )
       return name + ' intersects vise travel. '
     return ''
@@ -140,8 +141,9 @@ export const PITCH = 0.25
 const EPS = 1e-8
 
 // Bound the table and accessories separately from the moving vise solids.
-function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = false) {
+function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: boolean | 'diameter' = false) {
   const PROBE = tableProbe(stock.twin)
+  const side = probing === 'diameter' ? PROBE.deflection + EPS : 0
   const dx = stock.blank.shift ?? 0,
     liner = stock.blank.liner ?? 0
   const shift = stock.origin.y - TABLE_CENTER.y
@@ -194,9 +196,9 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
     ),
     box(
       PROBE.radius,
-      PROBE.y - PROBE.radius - shift,
-      PROBE.y + PROBE.radius - shift,
-      PROBE.height - stock.top - (probing ? PROBE.deflection : 0),
+      PROBE.y - PROBE.radius - shift + side,
+      PROBE.y + PROBE.radius - shift - side,
+      PROBE.height - stock.top - (probing === true ? PROBE.deflection : 0),
       PROBE.x,
     ),
   )
@@ -270,7 +272,7 @@ export class Stock {
     to: Point,
     tool: number,
     cuttingAllowed: boolean,
-    probing = false,
+    probing: boolean | 'diameter' = false,
     sensor = false,
     shape?: Tool,
   ) {
@@ -279,7 +281,7 @@ export class Stock {
     const extra = Math.max(0, (this.fixture?.cad.height ?? 0) - this.top)
     if (low >= (tool ? 0 : 55) + extra) return
     if (
-      (to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS &&
+      (to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS * EPS &&
       to.z > from.z &&
       TOOLS[tool - 1]?.kind !== 'Slot Mill'
     )

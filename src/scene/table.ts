@@ -116,6 +116,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   let revision = -1
   function update() {
     if (stock.revision === revision) return
+    const first = revision < 0
     revision = stock.revision
     const wasLayered = volume.visible
     volume.visible = stock.layers.size > 0
@@ -143,7 +144,9 @@ export function stockMesh(parent: T.Group, stock: Stock) {
         }
       return
     }
-    if (wasLayered) stock.dirty = { left: 0, right: cols - 1, bottom: 0, top: rows - 1 }
+    // A practice session or renderer restart can restore an already displayed part.
+    // Its old mesh may have consumed the dirty rectangle before being disposed.
+    if (first || wasLayered) stock.dirty = { left: 0, right: cols - 1, bottom: 0, top: rows - 1 }
     top.visible = stock.removed > 0 || !!stock.imported
     blank.visible = !top.visible
     if (!top.visible) {
@@ -360,6 +363,7 @@ function toolSetter(parent: T.Group) {
     post.position.y = (t.setterZ + 61) / 2
     disc.position.y = t.setterZ - 4
     moving.position.y = -s.stylusTravel
+    moving.position.x = s.stylusSide
     const color = s.probing && !s.workCycle ? (s.probeTriggered ? 0xff1604 : 0x00ff48) : 0
     const now = performance.now()
     if (previous !== color) {

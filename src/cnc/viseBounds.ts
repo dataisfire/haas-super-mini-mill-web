@@ -1,6 +1,6 @@
 import cad from '../scene/cad/haas-05-0002.json'
 import { firstContact } from './contact'
-import { type Point, VISE } from './machine'
+import { type Point, type Blank, VISE } from './machine'
 
 // A bounding volume hierarchy in original STEP coordinates. Bound each
 // triangle conservatively, then translate moving solids for the current jaw.
@@ -41,6 +41,7 @@ export function viseLimit(
   top: number,
   xOffset: number,
   box: (r: number, y0: number, y1: number, z: number, x: number) => number,
+  movingOnly = false,
 ) {
   if (!trees)
     trees = cad.map(({ positions: p, indices }) => {
@@ -78,7 +79,42 @@ export function viseLimit(
     else for (const child of t.children) visit(child, dy)
   }
   trees.forEach((t, i) => {
+    if (movingOnly && !movingParts.has(i)) return
     if (i !== 8) visit(t, -VISE.cadMountX - shift + (movingParts.has(i) ? 225 - opening : 0))
   })
   return hit
+}
+
+// A setup can move the front jaw through the full change in opening plus
+// the unclamp gap. Sweep the stationary tool in the translating CAD frame.
+export function setupViseHit(p: Point, radius: number, current: Blank, next: Blank) {
+  if (p.z > VISE.jawTop + 1e-8) return false
+  const gap = (b: Blank) => b.depth + 2 * (b.liner ?? 0)
+  const closed = Math.min(gap(current), gap(next))
+  const open = Math.max(gap(current), gap(next)) + VISE.gap
+  const check = (travel: number) => {
+    const b = { ...p, y: p.y + travel }
+    const bounds = (w: number, lo: number, hi: number, z: number, x: number) =>
+      p.z <= z && Math.abs(p.x - x) <= w + radius && p.y <= hi + radius && b.y >= lo - radius ? 0 : 1
+    return viseLimit(p, b, radius, closed, 0, 0, 0, bounds, travel > 0) < 1
+  }
+  if (check(0) || check(open - closed)) return true
+  const block = (width: number, y0: number, y1: number, top: number) =>
+    p.z <= top &&
+    Math.hypot(Math.max(0, Math.abs(p.x) - width / 2), Math.max(0, y0 - p.y, p.y - y1)) <= radius
+  const liner = Math.max(current.liner ?? 0, next.liner ?? 0)
+  if (
+    liner &&
+    (block(VISE.jawWidth, VISE.fixedY - liner, VISE.fixedY, VISE.jawTop) ||
+      block(VISE.jawWidth, VISE.fixedY - open, VISE.fixedY - closed + liner, VISE.jawTop))
+  )
+    return true
+  if (block(59, VISE.fixedY - open, VISE.fixedY, 72.3)) return true
+  return [current, next].some((b) => {
+    const rear = VISE.fixedY - (b.liner ?? 0)
+    const inset = b.inset ?? 8
+    return [rear - inset, rear - b.depth + inset].some((y) =>
+      block(140, y - 5, y + 5, VISE.bodyHeight + (b.parallel ?? 39)),
+    )
+  })
 }

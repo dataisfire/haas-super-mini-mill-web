@@ -174,6 +174,12 @@ export function probePath(
           touch(axis, axis === 'x' ? cx : cy, axis === 'x' ? cy : cx, dir)
         if (pair && axis === 'x') cx = (touches[0].center + touches[1].center) / 2 - base.x
       }
+      // The first X pair can be a chord. Once Y is known, retouch through
+      // the measured center before comparing the two round diameters.
+      if (mode === 'bore' || mode === 'boss') {
+        const centerY = (touches[2].center + touches[3].center) / 2 - base.y
+        if (Math.abs(centerY - cy) > stock.pitchY / 2) for (const dir of [-1, 1]) touch('x', cx, centerY, dir)
+      }
     }
     code.push('T' + tool + ' M06')
   } else if (mode === 'surface') {
@@ -209,7 +215,7 @@ export function probePath(
         xy(mx, gap),
         rapidZ(z + 5),
         feedZ(z - 3, 150),
-        'G53 G01 Y' + word(my + sign * (radius + 1e-7)) + ' F' + word(60),
+        'G53 G01 Y' + word(my + sign * (radius - p.deflection)) + ' F' + word(60),
         'G04 P0.35',
         'G53 G01 Y' + word(gap) + ' F' + word(150),
         rapidZ(z + 5),
