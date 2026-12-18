@@ -3,7 +3,15 @@ import * as T from 'three'
 import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
 import { towerBadge, warnings } from './labels'
 import { sideMountChanger } from './smtc'
-import { TOOLS, projection, SMM, HOLDER, drillSlope } from '../cnc/machine'
+import {
+  TOOLS,
+  projection,
+  SMM,
+  HOLDER,
+  drillSlope,
+  fluteLength as cuttingLength,
+  shankDiameter,
+} from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 
 import { holder, shank } from './tooling'
@@ -17,18 +25,10 @@ function cutter(parent: T.Group, index: number) {
   const length = tool.length - start
   const original = !tool.holder && index <= 2
   const DRILL_SLOPE = drillSlope(tool)
-  const fluteLength =
-    tool.cutLength ??
-    (tool.kind === 'Slot Mill'
-      ? 4
-      : original
-        ? index === 1
-          ? 26
-          : 43
-        : Math.min(3.7 * tool.diameter, length * 0.84))
+  const fluteLength = cuttingLength(tool, index)
   if (original) shank(g, index, tool.length)
   else {
-    const neck = tool.kind === 'Slot Mill' ? r * 0.4 : (tool.shankDiameter ?? tool.diameter) / 2
+    const neck = shankDiameter(tool) / 2
     cylinder(g, m.steel, neck, length - fluteLength + 1, 0, -start - (length - fluteLength) / 2, 0, neck, 40)
   }
   const body = new T.BufferGeometry()
@@ -440,6 +440,7 @@ export function spindle(parent: T.Group) {
           const loss = state.broken + Math.floor(state.used * 50) / 1000
           const gauge = projection(tool)
           const ratio = 1 - loss / (tool.length - gauge)
+          bit.scale.x = bit.scale.z = 1 - Math.floor(state.used * 80) / 1000 / tool.diameter
           bit.scale.y = ratio
           bit.position.y = -gauge * (1 - ratio)
         }

@@ -1,4 +1,4 @@
-import { factoryTools, TOOLS, projection, type Tool, point, INCH } from './machine'
+import { factoryTools, TOOLS, projection, type Tool, point, INCH, drillSlope, fluteLength } from './machine'
 import { Stock, setupCollision, blankError } from './stock'
 import { freshTool, freshRack } from './dynamics'
 import type { Pendant } from '../panel/pendant'
@@ -14,10 +14,14 @@ export function toolError(t: Tool) {
   const limit = t.holder && t.holder !== 'ER32' ? 16 : 20
   if (t.shankDiameter !== undefined && !(t.shankDiameter >= 1 && t.shankDiameter <= limit))
     return 'Shank is outside the collet range.'
-  if (t.pointAngle !== undefined && !(t.pointAngle >= 60 && t.pointAngle <= 180))
+  if (t.pointAngle !== undefined && (t.kind !== 'Drill' || !(t.pointAngle >= 60 && t.pointAngle <= 180)))
     return 'Unsupported drill point angle.'
+  if (t.kind === 'Slot Mill' && (t.cutLength !== undefined || t.shankDiameter !== undefined))
+    return 'The slot mill uses a fixed 4 mm head and a proportional neck.'
   if (t.cutLength !== undefined && !(t.cutLength > 0 && t.cutLength <= t.length - projection(t) + 0.001))
     return 'Check flute length against exposed stickout.'
+  const shapeHeight = ((t.kind === 'Drill' ? drillSlope(t) : t.kind === 'Ball Mill' ? 1 : 0) * t.diameter) / 2
+  if (fluteLength(t, 3) < shapeHeight - 1e-6) return 'Cut length must include the full tool tip.'
   if (t.kind === 'Tap' && !(t.pitch && t.pitch >= 0.2 && t.pitch <= t.diameter / 3))
     return 'Set a tap pitch from 0.2 mm to one third of the diameter.'
   if (t.hand !== undefined && (t.kind !== 'Tap' || !['left', 'right'].includes(t.hand)))

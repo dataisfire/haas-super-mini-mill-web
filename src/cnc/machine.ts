@@ -144,10 +144,9 @@ export const JOG_FEEDS = [2.54, 25.4, 254, 2540]
 // Haas 04-0010 CT40 ER32. Conservative radial bounds from the tessellated solids.
 export const HOLDER = {
   nose: { radius: 66, projection: 0 },
-  flange: { radius: 31.75, projection: 19.05 },
-  taper: { radius: 24, projection: 39.5 },
-  nut: { radius: 25, projection: 60.325 },
-  collet: { radius: 19.5, projection: 63.5 },
+  flange: { radius: 31.76, projection: 19.05 },
+  nut: { radius: 25.01, projection: 60.325 },
+  collet: { radius: 20, projection: 63.5 },
 } as const
 export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
@@ -174,6 +173,14 @@ export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
 })
 export const factoryTools = TOOLS.map((t) => ({ ...t }))
 export const projection = (t: Tool) => (t.holder === 'ER25L' ? 101.6 : 63.5)
+export function fluteLength(t: Tool, id: number) {
+  if (t.kind === 'Slot Mill') return 4
+  if (t.cutLength !== undefined) return t.cutLength
+  if (!t.holder && id <= 2) return id === 1 ? 26 : 43
+  return Math.min(3.7 * t.diameter, (t.length - projection(t)) * 0.84)
+}
+export const shankDiameter = (t: Tool) =>
+  t.kind === 'Slot Mill' ? 0.4 * t.diameter : (t.shankDiameter ?? t.diameter)
 export const drillSlope = (t: Tool) =>
   t.pointAngle ? Math.tan(((90 - t.pointAngle / 2) * Math.PI) / 180) : DRILL_SLOPE
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }

@@ -7,6 +7,7 @@ import {
   AXES,
   DEFAULT_BLANK,
   drillSlope,
+  fluteLength,
   HOLDER,
   MATERIALS,
   SMM,
@@ -54,23 +55,52 @@ export function blankError(blank: Blank) {
 // Conservative cylinders for the installed holder and nose. The gage
 // length comes from the 3D tool, independently of any programmed H value.
 const noseOnly = [HOLDER.nose]
-const assembly = [HOLDER.collet, HOLDER.nut, HOLDER.taper, HOLDER.flange, HOLDER.nose]
-const holderSections = (tool: Tool | undefined) =>
-  !tool
-    ? noseOnly
-    : !tool.holder || tool.holder === 'ER32'
-      ? assembly
-      : [
-          { radius: 15, projection: tool.holder === 'ER25L' ? 101.6 : 63.5 },
-          { radius: 21, projection: tool.holder === 'ER25L' ? 98.15 : 60.05 },
-          HOLDER.flange,
-          HOLDER.nose,
-        ]
+// Radial bounds include the chamfer between the nut face and its full
+// diameter. The CAD edge tests also check the transitions at the flange.
+const er25 = (extension: number) => [
+  { radius: 15.87, projection: 63.5 + extension },
+  { radius: 17.61, projection: 63 + extension },
+  { radius: 19.34, projection: 62 + extension },
+  { radius: 20.51, projection: 61 + extension },
+  { radius: 21.01, projection: 60.325 + extension },
+  { radius: 22.24, projection: 37 },
+  ...(extension
+    ? [
+        { radius: 23.13, projection: 22 },
+        { radius: 25.23, projection: 20 },
+      ]
+    : []),
+  HOLDER.flange,
+  HOLDER.nose,
+]
+const assemblies = {
+  ER25: er25(0),
+  ER25L: er25(38.1),
+  ER32: [
+    HOLDER.collet,
+    { radius: 21.61, projection: 63 },
+    { radius: 23.34, projection: 62 },
+    { radius: 24.51, projection: 61 },
+    HOLDER.nut,
+    { radius: 25.23, projection: 19.32 },
+    HOLDER.flange,
+    HOLDER.nose,
+  ],
+}
+export const holderSections = (tool: Tool | undefined) =>
+  tool ? assemblies[tool.holder ?? 'ER32'] : noseOnly
 
 function sections(tool: Tool | undefined) {
   const holder = holderSections(tool)
-  if (!tool?.cutLength || !tool.shankDiameter || tool.shankDiameter <= tool.diameter) return holder
-  return [...holder, { radius: tool.shankDiameter / 2, projection: tool.length - tool.cutLength }]
+  if (!tool || (!tool.cutLength && (tool.shankDiameter ?? 0) <= tool.diameter)) return holder
+  return [
+    ...holder,
+    {
+      radius: (tool.shankDiameter ?? tool.diameter) / 2,
+      projection: tool.length - fluteLength(tool, 3),
+      shank: true,
+    },
+  ]
 }
 const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
@@ -125,8 +155,13 @@ export function setupCollision(
     const hit = test(p.z, cutter.diameter / 2, 'Tool')
     if (hit) return hit
   }
-  for (const { projection, radius } of sections(cutter)) {
-    const hit = test(p.z + (cutter?.length ?? 0) - projection, radius, projection ? 'Holder' : 'Spindle nose')
+  for (const section of sections(cutter)) {
+    const { projection, radius } = section
+    const hit = test(
+      p.z + (cutter?.length ?? 0) - projection,
+      radius,
+      'shank' in section ? 'Shank' : projection ? 'Holder' : 'Spindle nose',
+    )
     if (hit) return hit
   }
   for (const [x, y, z, r, label] of headSections) {
@@ -319,25 +354,25 @@ export class Stock {
     }
     // Find the first obstruction before removing material. A holder must
     // also clear the walls of an existing pocket when entering or leaving.
-    for (const { radius, projection } of sensor
+    for (const section of sensor
       ? [
           { radius: WORK_SENSOR.bodyRadius, projection: WORK_SENSOR.bodyProjection },
           HOLDER.flange,
           HOLDER.nose,
         ]
       : sections(cutter)) {
+      const { radius, projection } = section
+      const name = 'shank' in section ? 'Shank' : projection ? 'Holder' : 'Spindle nose'
       const rise = (cutter?.length ?? 0) - projection
       if (low + rise >= extra) continue
       const a = { ...from, z: from.z + rise },
         b = { ...to, z: to.z + rise }
-      accessory(a, b, radius, projection ? 'Holder' : 'Spindle nose')
+      accessory(a, b, radius, name)
       const fixture = Math.min(limit, fixtureLimit(a, b, radius, this))
       const stock = this.sweepShape(a, b, radius, fixture)
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)
-        reason =
-          (projection ? 'Holder' : 'Spindle nose') +
-          (stock < fixture ? ' contacts stock' : ' contacts vise or table')
+        reason = name + (stock < fixture ? ' contacts stock' : ' contacts vise or table')
       }
     }
     if (cutter?.kind === 'Slot Mill') {

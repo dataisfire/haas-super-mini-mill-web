@@ -18,8 +18,9 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import type { Pendant } from '../panel/pendant'
-import { factoryTools, TOOLS, projection, fmt, type Tool } from '../cnc/machine'
-import { fit, generate, job } from '../cnc/jobs'
+import { factoryTools, TOOLS, projection, fmt, type Tool, fluteLength } from '../cnc/machine'
+import { fit, generate, job, toolError } from '../cnc/jobs'
+import { ToolDiagram } from './ToolDiagram'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
@@ -50,10 +51,12 @@ function NumberField({
   title,
   value,
   change,
+  example,
 }: {
   title: string
-  value: number
+  value: number | undefined
   change: (v: number) => void
+  example?: number
 }) {
   return (
     <label>
@@ -61,6 +64,11 @@ function NumberField({
       <input
         type="number"
         step="any"
+        placeholder={
+          example !== undefined && Number.isFinite(example)
+            ? 'Auto · ' + Number(example.toFixed(3))
+            : undefined
+        }
         value={Number.isFinite(value) ? value : ''}
         onChange={(e) => change(e.target.valueAsNumber)}
       />
@@ -77,6 +85,10 @@ function Tooling({ s }: Props) {
     report('')
   }
   const distance = tool.length - projection(tool)
+  const problem = toolError(tool)
+  function dimension(name: 'shankDiameter' | 'cutLength' | 'pointAngle', v: number) {
+    update({ ...tool, holder: tool.holder ?? 'ER32', [name]: Number.isFinite(v) ? v : undefined })
+  }
   const health = s.dynamics.rack[id - 1],
     physical = actualTool(id, s.dynamics.rack)!
   return (
@@ -134,6 +146,30 @@ function Tooling({ s }: Props) {
           value={tool.flutes}
           change={(flutes) => update({ ...tool, flutes, holder: tool.holder ?? 'ER32' })}
         />
+        {tool.kind !== 'Slot Mill' && (
+          <>
+            <NumberField
+              title="Cut length (mm)"
+              value={tool.cutLength}
+              example={fluteLength(tool, id)}
+              change={(v) => dimension('cutLength', v)}
+            />
+            <NumberField
+              title="Shank Ø (mm)"
+              value={tool.shankDiameter}
+              example={tool.diameter}
+              change={(v) => dimension('shankDiameter', v)}
+            />
+          </>
+        )}
+        {tool.kind === 'Drill' && (
+          <NumberField
+            title="Point angle (°)"
+            value={tool.pointAngle}
+            example={140}
+            change={(v) => dimension('pointAngle', v)}
+          />
+        )}
         {tool.kind === 'Tap' && (
           <label>
             Tap hand
@@ -154,14 +190,16 @@ function Tooling({ s }: Props) {
           />
         )}
       </div>
-      <p>
-        Gauge length {fmt(tool.length, 2)} mm. Applying updates H and D and clears wear for T{id}.{' '}
-        {tool.kind === 'Tap' &&
-          'Use G74 or G84 with a matching pitch and a pre-drilled pilot. The stock shows an approximate thread envelope.'}
-        {tool.kind === 'Slot Mill'
-          ? 'The slot cutter has a 4 mm head and a neck 40% of its diameter. Enter through a cleared opening.'
-          : ''}
-      </p>
+      {problem ? <p role="alert">{problem}</p> : <ToolDiagram tool={tool} id={id} />}
+      {(tool.kind === 'Tap' || tool.kind === 'Slot Mill') && (
+        <p className="run-note">
+          {tool.kind === 'Tap' &&
+            'Use G74 or G84 with a matching pitch and a pre-drilled pilot. The stock shows an approximate thread envelope.'}
+          {tool.kind === 'Slot Mill'
+            ? 'The slot cutter has a 4 mm head and a neck 40% of its diameter. Enter through a cleared opening.'
+            : ''}
+        </p>
+      )}
       <div className="edge-status">
         <div>
           <strong>
@@ -192,13 +230,14 @@ function Tooling({ s }: Props) {
         </label>
       </div>
       <small>
-        Applying an assembly installs a fresh edge. Disabling wear stops further wear and breakage. Existing
-        damage remains.
+        Applying fits a fresh edge, writes H and D and clears wear for T{id}. Turning off wear leaves existing
+        damage in place.
       </small>
       <div className="review-track">
         <button onClick={() => update({ ...factoryTools[id - 1] })}>Factory dimensions</button>
         <button
-          disabled={!s.canConfigure}
+          className="primary-action"
+          disabled={!s.canConfigure || !!problem}
           onClick={() => {
             try {
               fit(s, id, tool)

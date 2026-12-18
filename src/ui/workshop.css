@@ -74,6 +74,55 @@
 .edge-status input {
   accent-color: #12669e;
 }
+.tool-drawing {
+  background: linear-gradient(118deg, #102941, #0c1f32);
+  color: #b9d2e8;
+  border-radius: 9px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(190px, 1fr);
+  align-items: center;
+  padding: 5px 16px;
+  gap: 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tool-drawing svg {
+  display: block;
+  width: 100%;
+  max-height: 154px;
+}
+.tool-drawing div {
+  display: grid;
+  gap: 2px;
+  padding: 7px 0;
+}
+.tool-drawing span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tool-drawing b {
+  margin-left: auto;
+}
+.tool-drawing b,
+.tool-drawing strong {
+  color: #f2f8ff;
+}
+.bound-label {
+  color: #ffcc7c;
+}
+.bound-label::before {
+  content: '';
+  width: 20px;
+  border-top: 2px dashed currentColor;
+}
+@media (max-width: 665px) {
+  .tool-drawing {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 8px 12px;
+  }
+}
 .review-track {
   display: flex;
   flex-wrap: wrap;
