@@ -1,5 +1,6 @@
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
+import { cadPlugin } from './packed-cad.mjs'
 import { readFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 import './notices.mjs'
 
@@ -14,7 +15,7 @@ const offlinePdfs = [
 const { output } = await build({
   define: { 'import.meta.env.VITE_LOCAL_HAAS_PDFS': JSON.stringify(offlinePdfs ? 'yes' : 'no') },
   configFile: false,
-  plugins: [react()],
+  plugins: [react(), cadPlugin()],
   base: './',
   build: {
     target: 'es2022',
