@@ -34,7 +34,7 @@ export function fit(s: Pendant, id: number, t: Tool) {
   const old = TOOLS[id - 1]
   TOOLS[id - 1] = { ...t }
   if (s.modal.tool === id) {
-    const hit = setupCollision(s.machine, id, s.stock.blank)
+    const hit = setupCollision(s.machine, id, s.stock.blank, s.stock.blank, s.stock.fixture)
     if (hit) {
       TOOLS[id - 1] = old
       throw Error(hit)
@@ -137,6 +137,7 @@ function snapshot(s: Pendant) {
     blank,
     operations: s.stock.operations,
     twin: s.stock.twin,
+    fixture: s.stock.fixture,
     heights,
     marks,
     layers,
@@ -175,6 +176,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.layers = v.layers
   stock.operations = v.operations ?? []
   stock.twin = checkedProfile(v.twin ?? nominal)
+  stock.fixture = v.fixture
   stock.removed = v.removed
   stock.imported = v.imported
   stock.through = stock.heights.some((h) => h <= -stock.height + 1e-5)

@@ -2,6 +2,7 @@ import { subtractBand, intervals } from './volume'
 import { nominal, tableProbe, type Twin } from './twin'
 import { WORK_SENSOR } from './probing'
 import { viseLimit } from './viseBounds'
+import { fixtureContact, type Accessory } from './fixture'
 import {
   AXES,
   DEFAULT_BLANK,
@@ -85,12 +86,23 @@ const headSections = [
 ] as const
 // Check the current part, the proposed blank and the space swept by the
 // jaws. No register values enter this test, even with G49 in effect.
-export function setupCollision(machine: Point, tool: number, current: Blank, next: Blank = current) {
+export function setupCollision(
+  machine: Point,
+  tool: number,
+  current: Blank,
+  next: Blank = current,
+  fixture?: Accessory,
+) {
   const cutter = TOOLS[tool - 1]
   const p = tip(machine, tool, stockOrigin(current))
   const near = Math.min(current.depth, next.depth) / 2
   const far = Math.max(current.depth, next.depth) / 2 + VISE.jawDepth + VISE.gap
   function test(z: number, r: number, name: string, x = p.x, y = p.y) {
+    if (fixture) {
+      const q = point(x, y, z)
+      if (fixtureContact(fixture, stockOrigin(current), q, q, r) < 1)
+        return name + ' overlaps the STEP fixture. '
+    }
     const overlaps = (b: Blank) =>
       z <= stockOrigin(b).z - stockOrigin(current).z + EPS &&
       Math.hypot(
@@ -191,6 +203,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing = fal
 }
 
 export class Stock {
+  fixture?: Accessory
   twin: Twin = nominal
   operations: string[] = []
   through = false
@@ -262,7 +275,8 @@ export class Stock {
   ) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
-    if (low >= (tool ? 0 : 55)) return
+    const extra = Math.max(0, (this.fixture?.cad.height ?? 0) - this.top)
+    if (low >= (tool ? 0 : 55) + extra) return
     if (
       (to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS &&
       to.z > from.z &&
@@ -274,15 +288,24 @@ export class Stock {
       : (shape ?? TOOLS[tool - 1])
     let limit = 1,
       reason = ''
+    const accessory = (a: Point, b: Point, r: number, name: string) => {
+      if (!this.fixture) return
+      const at = fixtureContact(this.fixture, this.origin, a, b, r)
+      if (at < limit) {
+        limit = at
+        reason = name + ' contacts STEP fixture'
+      }
+    }
     // Sweep the moving nose steps and the two off-axis Loc-Line assemblies.
     // Offsets are in the CNC frame, with positive Y towards the rear wall.
     const gauge = low + (cutter?.length ?? 0)
-    if (gauge < 55) {
+    if (gauge < 55 + extra) {
       for (const [x, y, z, r, label] of headSections) {
-        if (gauge >= z) continue
+        if (gauge >= z + extra) continue
         const offset = (p: Point) => point(p.x + x, p.y + y, p.z + (cutter?.length ?? 0) - z)
         const a = offset(from),
           b = offset(to)
+        accessory(a, b, r, label)
         const fixture = Math.min(limit, fixtureLimit(a, b, r, this))
         const part = this.sweepShape(a, b, r, fixture)
         if (Math.min(fixture, part) < limit) {
@@ -301,9 +324,10 @@ export class Stock {
         ]
       : sections(cutter)) {
       const rise = (cutter?.length ?? 0) - projection
-      if (low + rise >= 0) continue
+      if (low + rise >= extra) continue
       const a = { ...from, z: from.z + rise },
         b = { ...to, z: to.z + rise }
+      accessory(a, b, radius, projection ? 'Holder' : 'Spindle nose')
       const fixture = Math.min(limit, fixtureLimit(a, b, radius, this))
       const stock = this.sweepShape(a, b, radius, fixture)
       if (Math.min(fixture, stock) < limit) {
@@ -323,6 +347,7 @@ export class Stock {
     }
     if (cutter) {
       const r = cutter.diameter / 2
+      accessory(from, to, r, 'Tool')
       const fixture = Math.min(limit, fixtureLimit(from, to, r, this, probing))
       // The sampled material envelope represents the mean thread diameter.
       // A missing/undersize pilot blocks entry before any thread is removed.

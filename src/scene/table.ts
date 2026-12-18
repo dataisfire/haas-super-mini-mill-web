@@ -501,6 +501,12 @@ export function table(parent: T.Group, stock: Stock) {
   const vise = clampVise(slide)
   const updateSetter = toolSetter(slide)
   const part = group(slide)
+  const cadMaterial = metal(0x8d9aa1, 0.62, 0.32)
+  cadMaterial.side = T.DoubleSide
+  cadMaterial.flatShading = true
+  const accessory = mesh(slide, cadMaterial, new T.BufferGeometry())
+  accessory.visible = false
+  let fitted: Stock['fixture']
   const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
   let sync = stockMesh(part, stock)
   return {
@@ -516,6 +522,18 @@ export function table(parent: T.Group, stock: Stock) {
       slide.position.x = TABLE_CENTER.x - s.machine.x
       part.position.x = s.stock.blank.shift ?? 0
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
+      if (fitted !== s.stock.fixture) {
+        fitted = s.stock.fixture
+        accessory.geometry.dispose()
+        accessory.geometry = new T.BufferGeometry()
+        accessory.visible = !!fitted
+        if (fitted) {
+          accessory.geometry.setAttribute('position', new T.BufferAttribute(fitted.cad.positions, 3))
+          accessory.geometry.setIndex(new T.BufferAttribute(fitted.cad.indices, 1))
+          accessory.position.set(fitted.x, 0, -fitted.y)
+          accessory.rotation.set(-Math.PI / 2, (fitted.angle * Math.PI) / 180, 0, 'YXZ')
+        }
+      }
       vise(s)
       updateSetter(s)
       setterShadow.position.set(s.stock.twin.setterX - PROBE.x, 0, PROBE.y - s.stock.twin.setterY)

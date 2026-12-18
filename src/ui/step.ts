@@ -2,6 +2,9 @@ import reader from 'occt-import-js/dist/occt-import-js.js?raw'
 import wasm from 'occt-import-js/dist/occt-import-js.wasm?url'
 import { project, type StepMesh } from '../cnc/project'
 export async function importPart(file: File) {
+  return project(await readMeshes(file), file.name)
+}
+export async function readMeshes(file: File) {
   if (file.size > 25 * 1024 * 1024) throw Error('STEP limit is 25 MiB.')
   const bytes = await file.arrayBuffer()
   if (!new TextDecoder().decode(bytes.slice(0, 256)).includes('ISO-10303-21'))
@@ -33,7 +36,7 @@ export async function importPart(file: File) {
       worker.onmessage = (e) => (e.data?.length ? resolve(e.data) : failed())
       worker.postMessage({ bytes, url: new URL(wasm, location.href).href }, [bytes])
     })
-    return project(meshes, file.name)
+    return meshes
   } finally {
     clearTimeout(timer)
     worker.terminate()

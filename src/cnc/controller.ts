@@ -1,6 +1,7 @@
 import { checkedProfile, tableProbe, type Twin } from './twin'
 import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
+import { type Accessory, placementError } from './fixture'
 import { recordMargins, keepMargin } from './clearance'
 import { Dynamics, actualTool } from './dynamics'
 import { rapidMotion } from './planner'
@@ -366,7 +367,9 @@ export class Controller {
       return 'Stop the spindle, coolant and chip auger.'
     const error = blankError(blank)
     if (error) return error
-    const collision = setupCollision(this.machine, this.modal.tool, this.stock.blank, blank)
+    const collision =
+      placementError(this.stock.fixture, blank, this.stock.twin) ||
+      setupCollision(this.machine, this.modal.tool, this.stock.blank, blank, this.stock.fixture)
     if (!collision) return ''
     const close = this.viseOpen ? 'Close the vise first. ' : ''
     return (
@@ -383,6 +386,19 @@ export class Controller {
     this.notice = ''
     this.changed()
     return true
+  }
+  installFixture(f?: Accessory) {
+    if (!this.canConfigure || this.viseOpen || this.workProbeMounted || this.modal.coolant || this.auger)
+      throw Error('Clamp the vise, stop outputs and return to idle.')
+    const b = this.stock.blank
+    const clash =
+      placementError(f, b, this.stock.twin) || setupCollision(this.machine, this.modal.tool, b, b, f)
+    if (clash) throw Error(clash)
+    if (this.status === 'complete') this.reset()
+    this.stock.fixture = f
+    this.configuration++
+    this.recording = undefined
+    this.changed()
   }
   replaceStock(blank: Blank, profile?: import('./project').Profile) {
     const reason = this.setupBlock(blank)
@@ -404,6 +420,7 @@ export class Controller {
     }
     this.recording = undefined
     replacement.twin = this.stock.twin
+    replacement.fixture = this.stock.fixture
     this.stock = replacement
     this.dynamics.report = undefined
     this.viseOpen = false
@@ -621,7 +638,13 @@ export class Controller {
       const tool = requested
       if (!Number.isInteger(tool) || !TOOLS[tool - 1] || this.pockets.includes(tool))
         return this.inform('Select an unloaded tool first.')
-      const collision = setupCollision(this.machine, tool, this.stock.blank)
+      const collision = setupCollision(
+        this.machine,
+        tool,
+        this.stock.blank,
+        this.stock.blank,
+        this.stock.fixture,
+      )
       if (collision) return this.inform(collision)
       this.modal.selected = this.modal.h = this.modal.tool = tool
     }
@@ -803,6 +826,8 @@ export class Controller {
     if (!this.canConfigure || this.workProbeMounted || this.viseOpen || this.modal.coolant || this.auger)
       throw Error('Stop motion and outputs and clamp the vise before applying a profile.')
     const twin = checkedProfile(values)
+    const overlap = placementError(this.stock.fixture, this.stock.blank, twin)
+    if (overlap) throw Error(overlap)
     if (this.machine.z + SMM.maxNose - (this.cutter?.length ?? 0) < this.stock.top + 5)
       throw Error('Retract the cutter above the work before adjusting calibration.')
     if (this.status === 'complete') this.reset()
@@ -1012,11 +1037,14 @@ export class Controller {
         keepMargin(
           this.dynamics.report.margins,
           'Tool change',
-          low - Math.max(this.stock.top, 117.5, 102.5),
+          low - Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0),
           this.line,
           segment.tool,
         )
-      if (low <= Math.max(this.stock.top, 117.5, 102.5) || this.machine.z < -1e-6) {
+      if (
+        low <= Math.max(this.stock.top, 117.5, 102.5, this.stock.fixture?.cad.height ?? 0) ||
+        this.machine.z < -1e-6
+      ) {
         this.fault('Tool changer clearance · Check Z return and tool projection')
         return 0
       }

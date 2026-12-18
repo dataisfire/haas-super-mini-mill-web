@@ -23,6 +23,7 @@ export function copy(stock: Stock) {
   s.imported = stock.imported
   s.operations = stock.operations.slice()
   s.twin = { ...stock.twin }
+  s.fixture = stock.fixture
   return s
 }
 // Review never rewinds the live machine or writes registers.

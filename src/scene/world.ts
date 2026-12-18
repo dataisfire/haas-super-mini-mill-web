@@ -105,6 +105,7 @@ export function createWorld(
       s.stock.generation,
       s.stock.revision,
       s.viseOpen,
+      s.jawGap,
       s.modal.tool,
       s.activePocket,
       s.inch,

@@ -67,6 +67,15 @@ export function recordMargins(
     id,
   )
   const c = TABLE_CENTER
+  const f = stock.fixture
+  if (f)
+    keepMargin(
+      m,
+      'Tool over fixture',
+      gap(a, b, c.x + f.x, c.y + f.y, f.rx + radius, f.ry + radius, c.z + f.cad.height + t.length),
+      line,
+      id,
+    )
   const PROBE = tableProbe(stock.twin)
   for (const sign of [-1, 1]) {
     const depth = VISE.jawDepth / 2 + (stock.blank.liner ?? 0) / 2

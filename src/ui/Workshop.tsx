@@ -5,6 +5,7 @@ import { fit, generate, job } from '../cnc/jobs'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
 import './workshop.css'
+import { FixtureImport } from './FixtureImport'
 import { Cam } from './Cam'
 import { Probe, Calibration } from './Probe'
 import { Workholding } from './Workholding'
@@ -285,6 +286,7 @@ export function Workshop({ s }: Props) {
           'Report',
           'Tooling',
           'Workholding',
+          'Fixture CAD',
           'Probe',
           'Calibrate',
           'VPS',
@@ -297,7 +299,9 @@ export function Workshop({ s }: Props) {
           </button>
         ))}
       </nav>
-      {tab === 'Fusion' ? (
+      {tab === 'Fixture CAD' ? (
+        <FixtureImport s={s} />
+      ) : tab === 'Fusion' ? (
         <Cam s={s} />
       ) : tab === 'Probe' ? (
         <Probe s={s} />

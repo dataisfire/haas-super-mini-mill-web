@@ -5,7 +5,7 @@ import { type Point, VISE } from './machine'
 // A bounding volume hierarchy in original STEP coordinates. Bound each
 // triangle conservatively, then translate moving solids for the current jaw.
 export const movingParts = new Set([1, 2, 3, 6, 7, 11])
-type Bounds = {
+export type Bounds = {
   face?: Point[]
   left: number
   right: number
@@ -14,7 +14,7 @@ type Bounds = {
   top: number
   children?: Bounds[]
 }
-function build(items: Bounds[]): Bounds {
+export function build(items: Bounds[]): Bounds {
   const b: Bounds = { left: Infinity, right: -Infinity, rear: -Infinity, front: Infinity, top: -Infinity }
   for (const t of items) {
     b.left = Math.min(t.left, b.left)
