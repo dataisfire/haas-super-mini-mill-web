@@ -1,0 +1,8 @@
+# Match Prettier's LF output even on Git for Windows with core.autocrlf.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mts text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf

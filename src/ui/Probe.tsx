@@ -30,12 +30,16 @@ const routines: Record<Routine, string> = {
   calibrate: 'OTS · Reference height',
 }
 export function Probe({ s }: { s: Pendant }) {
-  const [mode, choose] = useState<Routine>('surface'),
-    [x, setX] = useState('0'),
-    [y, setY] = useState('0')
-  const [wcs, setOffset] = useState(s.modal.wcs),
-    [depth, setDepth] = useState(''),
-    [span, setSpan] = useState(s.readout(Math.min(60, s.stock.halfX)))
+  // Remember only a completed cycle on this clamping. The stored inputs are
+  // millimeters so reopening after a units change preserves the physical point.
+  const last = s.probeLog[0]?.setup === s.stock.generation ? s.probeLog[0] : undefined
+  const input = last?.input
+  const [mode, choose] = useState<Routine>(last?.cycle ?? 'surface'),
+    [x, setX] = useState(input ? s.readout(input.x) : '0'),
+    [y, setY] = useState(input ? s.readout(input.y) : '0')
+  const [wcs, setOffset] = useState(last && usesSensor(last.cycle) ? (input?.wcs ?? 54) : s.modal.wcs),
+    [depth, setDepth] = useState(input?.depth === undefined ? '' : s.readout(input.depth)),
+    [span, setSpan] = useState(s.readout(input?.span ?? Math.min(60, s.stock.halfX)))
   const [error, report] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const p = s.stock,
@@ -205,12 +209,19 @@ export function Probe({ s }: { s: Pendant }) {
       {(error || s.viseOpen || s.workProbeMounted) && (
         <p role="alert">{error || 'Clamp the work and load a cutter first.'}</p>
       )}
-      {s.probeLog.length > 0 && (
-        <details open>
+      {last && (
+        <div className="run-outcome clear">
+          <b>Last measurement · {routines[last.cycle]}</b>
+          <div>{last.summary}</div>
+        </div>
+      )}
+      {s.probeLog.length > (last ? 1 : 0) && (
+        <details>
           <summary>Measurement history</summary>
-          {s.probeLog.map((v, i) => (
+          {s.probeLog.slice(last ? 1 : 0).map((v, i) => (
             <p className="run-note" key={i}>
               <b>{routines[v.cycle]}</b> · {v.summary}
+              {v.setup !== s.stock.generation && ' · Earlier setup'}
             </p>
           ))}
         </details>

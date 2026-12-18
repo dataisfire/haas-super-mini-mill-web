@@ -70,19 +70,26 @@ export function packCAD(source) {
 }
 export function cadPlugin() {
   const prefix = '\0smm-cad/'
+  const cad = /\/cad\/(?:04-000[89]|ct40|haas-05-0002)\.json$/
   return {
     name: 'smm-cad',
     enforce: 'pre',
     apply: 'build',
-    resolveId(id, importer) {
-      if (importer && /\/cad\/(?:04-000[89]|ct40|haas-05-0002)\.json$/.test(id))
-        return prefix + resolve(dirname(importer), id).replaceAll('\\', '/') + '.js'
+    resolveId: {
+      filter: { id: cad },
+      handler(id, importer) {
+        if (importer && cad.test(id))
+          return prefix + resolve(dirname(importer), id).replaceAll('\\', '/') + '.js'
+      },
     },
-    async load(id) {
-      if (!id.startsWith(prefix)) return
-      const file = id.slice(prefix.length, -3)
-      this.addWatchFile(file)
-      return packCAD(await readFile(file, 'utf8'))
+    load: {
+      filter: { id: /^\0smm-cad\// },
+      async handler(id) {
+        if (!id.startsWith(prefix)) return
+        const file = id.slice(prefix.length, -3)
+        this.addWatchFile(file)
+        return packCAD(await readFile(file, 'utf8'))
+      },
     },
   }
 }

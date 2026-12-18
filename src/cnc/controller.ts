@@ -890,8 +890,14 @@ export class Controller {
     const dy = this.machine.y - TABLE_CENTER.y - setterY
     return -Math.sign(dy) * clamp(PROBE.radius + this.cutter.diameter / 2 - Math.abs(dy), 0, PROBE.deflection)
   }
-  private probeOptions: ProbeOptions = {}
-  probeLog: { cycle: Routine; summary: string; contacts: number[] }[] = []
+  private probeOptions: ProbeOptions & { x: number; y: number } = { x: 0, y: 0 }
+  probeLog: {
+    cycle: Routine
+    summary: string
+    contacts: number[]
+    setup: number
+    input: ProbeOptions & { x: number; y: number }
+  }[] = []
   applyTwin(values: Twin) {
     if (!this.canConfigure || this.workProbeMounted || this.viseOpen || this.modal.coolant || this.auger)
       throw Error('Stop motion and outputs and clamp the vise before applying a profile.')
@@ -931,7 +937,7 @@ export class Controller {
       const path = probePath(mode, this.modal.tool, this.stock, this.unitScale, x, y, this.cutter, options)
       const plan = planProgram(path.code, { ...this, modal: { ...this.modal, spindle: 0, coolant: false } })
       this.routine = mode
-      this.probeOptions = { ...options }
+      this.probeOptions = { ...options, x, y }
       this.stopOutputs()
       this.touches = path.touches
       this.expectedZ = path.expected
@@ -1049,6 +1055,8 @@ export class Controller {
         if (!this.commitProbe()) return
         this.probeLog.unshift({
           cycle: this.routine,
+          setup: this.stock.generation,
+          input: { ...this.probeOptions },
           summary: this.probeResult,
           contacts: this.contacts.length ? [...this.contacts] : [this.triggerZ!],
         })
