@@ -38,6 +38,11 @@ export function createWorld(
   host.prepend(canvas)
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(30, 1, 2, 29000)
+  // Keep the orbit camera for input and transitions. In Top, a parallel
+  // projection preserves XY scale at the table, bolt heads and stock face.
+  const planCamera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 29000)
+  planCamera.up.set(0, 0, -1)
+  let displayCamera: T.Camera = camera
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
   controls.dampingFactor = 0.14
@@ -142,7 +147,7 @@ export function createWorld(
   const q = new T.Quaternion(),
     dir = new T.Vector3()
   function orientation() {
-    q.copy(camera.quaternion).invert()
+    q.copy(displayCamera.quaternion).invert()
     axes.forEach((axis, i) => {
       const v = dir.copy(axis).applyQuaternion(q)
       const factor = Math.min(58, 36 / Math.max(0.001, Math.hypot(v.x, v.y)))
@@ -211,6 +216,9 @@ export function createWorld(
     fromPos.copy(camera.position)
     fromTarget.copy(controls.target)
     view = next
+    controls.enableRotate = view !== 'top'
+    controls.mouseButtons.LEFT = view === 'top' ? T.MOUSE.PAN : T.MOUSE.ROTATE
+    controls.touches.ONE = view === 'top' ? T.TOUCH.PAN : T.TOUCH.ROTATE
     automated = true
     transition =
       animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -254,7 +262,7 @@ export function createWorld(
   function projectPins() {
     if (!points?.length) return
     for (const [i, p] of points.entries()) {
-      const v = work.part.localToWorld(new T.Vector3(p.x, s.stock.top + p.z, -p.y)).project(camera)
+      const v = work.part.localToWorld(new T.Vector3(p.x, s.stock.top + p.z, -p.y)).project(displayCamera)
       const x = ((v.x + 1) * width) / 2,
         y = ((1 - v.y) * height) / 2
       pins[i].setAttribute('transform', 'translate(' + x + ' ' + y + ')')
@@ -271,7 +279,7 @@ export function createWorld(
     const rect = canvas.getBoundingClientRect()
     hit.setFromCamera(
       new T.Vector2(((ev.clientX - rect.left) / width) * 2 - 1, 1 - ((ev.clientY - rect.top) / height) * 2),
-      camera,
+      displayCamera,
     )
     if (view === 'top' && points && !s.running && !s.jogDir) {
       const p = hit.intersectObject(work.surface)[0]?.point
@@ -342,6 +350,19 @@ export function createWorld(
     // Keep the depth buffer precise enough for decals even in the full view.
     camera.near = clamp(controls.getDistance() * 0.022, 0.5, 160)
     camera.updateProjectionMatrix()
+    displayCamera = camera
+    if (view === 'top' && !transition) {
+      const half = controls.getDistance() * Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+      planCamera.top = half
+      planCamera.bottom = -half
+      planCamera.right = half * camera.aspect
+      planCamera.left = -planCamera.right
+      planCamera.position.copy(controls.target)
+      planCamera.position.y += 2000
+      planCamera.lookAt(controls.target)
+      planCamera.updateProjectionMatrix()
+      displayCamera = planCamera
+    }
     orientation()
     lens.color.setHex(s.light && s.powered ? 0xf4fbff : 0x71797d)
     studioScene.illuminate(view, s.light && s.powered, s.cinematic)
@@ -383,7 +404,7 @@ export function createWorld(
       renderer.shadowMap.enabled =
         s.cinematic || view === 'machine' || view === 'inside' || (!moving && view === 'tool')
     }
-    renderer.render(scene, camera)
+    renderer.render(scene, displayCamera)
     projectPins()
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     gl.flush()
