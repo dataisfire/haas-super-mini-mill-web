@@ -10,6 +10,7 @@ import {
   projection,
   SMM,
   HOLDER,
+  isConical,
   drillSlope,
   fluteLength as cuttingLength,
   shankDiameter,
@@ -53,8 +54,8 @@ function cutter(parent: T.Group, index: number) {
     const h = (j / divisions) * fluteLength
     const y = h - tool.length
     const tip =
-      tool.kind === 'Drill' && DRILL_SLOPE > 0
-        ? Math.min(1, h / (r * DRILL_SLOPE))
+      isConical(tool) && DRILL_SLOPE > 0
+        ? Math.min(1, ((tool.flatRadius ?? 0) + h / DRILL_SLOPE) / r)
         : tool.kind === 'Ball Mill' && h < r
           ? Math.sqrt(1 - ((r - h) / r) ** 2)
           : 1
@@ -341,8 +342,19 @@ export function spindle(parent: T.Group) {
         finger.position.z = 6.6 + unlock * 4
         finger.position.y = 90 - unlock * 2
       }
-      if (active) mounted(TOOLS[active - 1])
-      if (target) nextHolder(TOOLS[target - 1])
+      if (active) {
+        const tool = TOOLS[active - 1],
+          edge = mounted(tool)
+        if (edge) {
+          const wear = s.dynamics.rack[active - 1],
+            gauge = projection(tool)
+          const axial = 1 - (wear.broken + Math.floor(wear.used * 50) / 1000) / (tool.length - gauge)
+          const radial = 1 - Math.floor(wear.used * 80) / 1000 / tool.diameter
+          edge.scale.set(radial, axial, radial)
+          edge.position.y = -gauge * (1 - axial)
+        }
+      }
+      if (target && s.segment?.kind === 'atc') nextHolder(TOOLS[target - 1])
       const assigned = s.workProbeMounted || (s.probing && s.workCycle)
       const atSpindle = assigned && active === TOOLS.length
       const arriving = assigned && target === TOOLS.length && pose.carrying
@@ -397,7 +409,9 @@ export function spindle(parent: T.Group) {
               ? probe.g
               : s.collision.startsWith('Holder')
                 ? shaft
-                : bits[active - 1]
+                : TOOLS[active - 1]?.reference !== undefined
+                  ? shaft
+                  : bits[active - 1]
         assembly?.traverseVisible((child) => {
           if (child instanceof T.Mesh) {
             tinted.set(child, child.material)

@@ -1,6 +1,6 @@
-import { TABLE_CENTER, VISE, projection, type Point, type Tool } from './machine'
+import { TABLE_CENTER, VISE, type Point, type Tool } from './machine'
 import { tableProbe } from './twin'
-import type { Stock } from './stock'
+import { holderSections, type Stock } from './stock'
 
 export type Margins = Partial<
   Record<
@@ -57,7 +57,6 @@ export function recordMargins(
 ) {
   if (!t) return
   const radius = t.diameter / 2
-  const holder = t.holder && t.holder !== 'ER32' ? 21 : 25
   const { origin, halfX, halfY } = stock
   if (rapid && (a.x !== b.x || a.y !== b.y))
     keepMargin(
@@ -68,14 +67,16 @@ export function recordMargins(
       id,
       file,
     )
-  keepMargin(
-    m,
-    'Holder over blank',
-    gap(a, b, origin.x, origin.y, halfX + holder, halfY + holder, origin.z + projection(t)),
-    line,
-    id,
-    file,
-  )
+  for (const { radius: holder, projection } of holderSections(t))
+    if (projection > 0)
+      keepMargin(
+        m,
+        'Holder over blank',
+        gap(a, b, origin.x, origin.y, halfX + holder, halfY + holder, origin.z + projection),
+        line,
+        id,
+        file,
+      )
   const c = TABLE_CENTER
   const f = stock.fixture
   if (f)

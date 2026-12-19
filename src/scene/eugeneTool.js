@@ -15,16 +15,47 @@ import {
   MeshBasicMaterial as r,
 } from 'three'
 import { RoundedBoxGeometry as ce } from 'three/addons/geometries/RoundedBoxGeometry.js'
+let modelData
+let loading
 export function referenceTool(parent, descriptor) {
   const g = new ge()
+  g.name = 'Eugene · ' + descriptor.name
   parent.add(g)
-  import('./cad/eugene-tools.json').then(({ default: assets }) => {
-    buildTool(g, descriptor, assets)
+  const populate = () => {
+    if (!g.parent || g.userData.disposed) return
+    buildTool(g, descriptor, modelData)
+    g.userData.ready = true
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('smm-scene-update'))
-  })
+  }
+  if (modelData) populate()
+  else {
+    loading ??= import('./cad/eugene-tools.json?url').then(async ({ default: url }) => {
+      const response = await fetch(url)
+      if (!response.ok) throw Error('Cannot load Eugene tools.')
+      modelData = await response.json()
+    })
+    g.userData.loaded = loading.then(populate).catch((error) => {
+      loading = undefined
+      console.error(error)
+    })
+  }
   return g
 }
-function buildTool(parent, descriptor, assets) {
+export function disposeReference(g) {
+  g.userData.disposed = true
+  g.removeFromParent()
+  const seen = new Set()
+  g.traverse((o) => {
+    if (o.isMesh)
+      for (const item of [o.geometry, o.material, o.material.map]) {
+        if (!item || seen.has(item)) continue
+        seen.add(item)
+        item.dispose()
+      }
+  })
+  g.clear()
+}
+export function buildTool(parent, descriptor, assets) {
   const $e = [descriptor]
   var F = (e, t = 0.42, n = 0.38) => new m({ color: e, metalness: t, roughness: n })
   var I = {
@@ -254,6 +285,9 @@ function buildTool(parent, descriptor, assets) {
         (y > -0.01 && h > 0.01 && B(n, I.satin, up / 2, h, 0, y + h / 2, 0, lo / 2, 48), (y += h))
       return Q$Pr3(n, r)
     }
+    const bit = L(n)
+    bit.name = 'Cutting portion'
+    n = bit
     let H = r.length,
       LB = H - (r.gauge ?? 65),
       R0 = r.diameter / 2,
@@ -394,7 +428,7 @@ function buildTool(parent, descriptor, assets) {
         else if (r.kind === `Ball Mill` && q < R0) a = Math.sqrt(R0 * R0 - (R0 - q) ** 2)
         else if (r.kind === `Reamer`) a = Math.min(R0, R0 - 0.35 + q)
         if (pt) {
-          let fr = (((q / pt - h / (2 * Math.PI)) % 1) + 1) % 1
+          let fr = (((q / pt - (r.hand === 'left' ? -h : h) / (2 * Math.PI)) % 1) + 1) % 1
           a = Math.min(R0 - 0.54 * pt * Math.abs(2 * fr - 1), R0 - 0.54 * pt + (q / (2.5 * pt)) * 0.54 * pt)
         }
         return Math.max(a, 0.05)

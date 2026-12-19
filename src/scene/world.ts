@@ -473,10 +473,13 @@ export function createWorld(
       canvas.removeEventListener('click', click)
       work.dispose()
       scene.traverse((obj) => {
+        if (obj.name.startsWith('Eugene · ')) obj.userData.disposed = true
         if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line) {
           obj.geometry.dispose()
-          obj.material.map?.dispose()
-          obj.material.dispose()
+          for (const material of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+            material.map?.dispose()
+            material.dispose()
+          }
         }
       })
       studioScene.dispose()

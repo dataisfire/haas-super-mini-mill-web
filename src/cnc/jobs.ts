@@ -1,5 +1,17 @@
-import {validWork, WORK_COUNT, initialOffsets} from './machine'
-import { factoryTools, TOOLS, projection, type Tool, point, INCH, drillSlope, fluteLength } from './machine'
+import { libraryTool } from './toolLibrary'
+import {
+  validWork,
+  WORK_COUNT,
+  initialOffsets,
+  factoryTools,
+  TOOLS,
+  projection,
+  type Tool,
+  point,
+  INCH,
+  drillSlope,
+  fluteLength,
+} from './machine'
 import { Stock, setupCollision, blankError } from './stock'
 import { freshTool, freshRack } from './dynamics'
 import type { Pendant } from '../panel/pendant'
@@ -27,6 +39,28 @@ export function toolError(t: Tool) {
     (!Number.isInteger(t.reference) || t.reference < 0 || t.reference > 18 || !t.holderSteps || !t.gauge)
   )
     return 'Invalid reference assembly.'
+  if (t.reference === undefined && (t.holderSteps !== undefined || t.gauge !== undefined))
+    return 'Select the original reference holder or a standard collet.'
+  if (t.reference !== undefined) {
+    const src = libraryTool(t.reference)
+    if (
+      t.kind !== src.kind ||
+      t.gauge !== src.gauge ||
+      JSON.stringify(t.holderSteps) !== JSON.stringify(src.holderSteps)
+    )
+      return 'Restore the matching holder profile from the Eugene library.'
+    if (
+      t.kind === 'Face Mill' &&
+      (t.length !== src.length ||
+        t.diameter !== src.diameter ||
+        t.cutLength !== src.cutLength ||
+        t.flutes !== src.flutes ||
+        t.shankDiameter !== src.shankDiameter)
+    )
+      return 'Shell mill dimensions are fixed by the reference model.'
+  }
+  if (t.flatRadius !== undefined && !(t.flatRadius >= 0 && t.flatRadius < t.diameter / 2))
+    return 'Check the tool tip flat.'
   const limit = t.reference !== undefined ? 63.5 : t.holder && t.holder !== 'ER32' ? 16 : 20
   if (t.shankDiameter !== undefined && !(t.shankDiameter >= 1 && t.shankDiameter <= limit))
     return 'Shank is outside the collet range.'
@@ -38,16 +72,30 @@ export function toolError(t: Tool) {
     return 'Unsupported drill point angle.'
   if (t.kind === 'Slot Mill' && (t.cutLength !== undefined || t.shankDiameter !== undefined))
     return 'The slot mill uses a fixed 4 mm head and a proportional neck.'
+  if (t.length > 177.8) return 'Check stickout and the 177.8 mm overall limit.'
   if (t.cutLength !== undefined && !(t.cutLength > 0 && t.cutLength <= t.length - projection(t) + 0.001))
     return 'Check flute length against exposed stickout.'
-  const shapeHeight = ((t.kind === 'Drill' ? drillSlope(t) : t.kind === 'Ball Mill' ? 1 : 0) * t.diameter) / 2
+  const shapeHeight = ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(t.kind)
+    ? drillSlope(t) * (t.diameter / 2 - (t.flatRadius ?? 0))
+    : t.kind === 'Ball Mill'
+      ? t.diameter / 2
+      : 0
   if (fluteLength(t, 3) < shapeHeight - 1e-6) return 'Cut length must include the full tool tip.'
   if (t.kind === 'Tap' && !(t.pitch && t.pitch >= 0.2 && t.pitch <= t.diameter / 3))
     return 'Set a tap pitch from 0.2 mm to one third of the diameter.'
   if (t.hand !== undefined && (t.kind !== 'Tap' || !['left', 'right'].includes(t.hand)))
     return 'Select a right-hand or left-hand tap.'
-  if (!(t.diameter >= 2 && t.diameter <= limit) || (t.kind === 'Slot Mill' && t.diameter < 8))
-    return 'Choose a diameter from ' + (t.kind === 'Slot Mill' ? 8 : 2) + ' to ' + limit + ' mm.'
+  if (
+    !(t.diameter >= (t.reference === 17 ? 1.499 : 2) && t.diameter <= limit) ||
+    (t.kind === 'Slot Mill' && t.diameter < 8)
+  )
+    return (
+      'Choose a diameter from ' +
+      (t.kind === 'Slot Mill' ? 8 : t.reference === 17 ? 1.499 : 2) +
+      ' to ' +
+      limit +
+      ' mm.'
+    )
   if (!Number.isInteger(t.flutes) || t.flutes < 1 || t.flutes > 8) return 'Choose 1 to 8 cutting edges.'
   if (!(
     t.length >=
@@ -61,7 +109,7 @@ export function toolError(t: Tool) {
   return ''
 }
 export function fit(s: Pendant, id: number, t: Tool) {
-  if (!s.canConfigure || s.workProbeMounted || !TOOLS[id - 1])
+  if (!s.canConfigure || s.actualRpm !== 0 || s.workProbeMounted || !TOOLS[id - 1])
     throw Error('Stop the spindle and cycle before fitting a cutter.')
   const error = toolError(t)
   if (error) throw Error(error)
@@ -200,7 +248,8 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   if (
     !v ||
     blankError(v.blank) ||
-    !validWork(v.wcs) || ![6,WORK_COUNT].includes(v.offsets?.work?.length) ||
+    !validWork(v.wcs) ||
+    ![6, WORK_COUNT].includes(v.offsets?.work?.length) ||
     v.tools.length !== factoryTools.length ||
     v.tools.some((t) => toolError(t)) ||
     !v.library[v.index]
@@ -232,7 +281,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.offsets = v.offsets
   if (s.offsets.work.length < WORK_COUNT) {
     s.offsets.work.push(...initialOffsets().work.slice(6))
-    if(s.offsets.angles) s.offsets.angles.push(...Array(WORK_COUNT - 6).fill(0))
+    if (s.offsets.angles) s.offsets.angles.push(...Array(WORK_COUNT - 6).fill(0))
   }
   s.variables = v.variables ?? {}
   s.history = v.alarms ?? []

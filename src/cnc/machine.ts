@@ -1,3 +1,4 @@
+import { libraryTool, presetRack } from './toolLibrary'
 // Machine zero is at the positive end of each axis. Internal units are mm and seconds.
 export const AXES = ['x', 'y', 'z'] as const
 export type Axis = (typeof AXES)[number]
@@ -175,12 +176,15 @@ export type Tool = {
   cutLength?: number
   shankDiameter?: number
   pointAngle?: number
+  flatRadius?: number
   holder?: 'ER32' | 'ER25' | 'ER25L'
   length: number
   diameter: number
   flutes: number
 }
 export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
+  const preset = presetRack[i + 1]
+  if (preset !== undefined) return libraryTool(preset)
   const diameter = [12, 8, 6, 10, 4, 16, 20, 5, 3, 14][i % 10]
   const kind = i === 1 || (i >= 10 && i < 20) ? 'Drill' : i === 3 || i >= 24 ? 'Ball Mill' : 'End Mill'
   return {
@@ -200,16 +204,22 @@ export function fluteLength(t: Tool, id: number) {
 }
 export const shankDiameter = (t: Tool) =>
   t.kind === 'Slot Mill' ? 0.4 * t.diameter : (t.shankDiameter ?? t.diameter)
+export const isConical = (t: Tool) => ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(t.kind)
 export const drillSlope = (t: Tool) =>
-  t.pointAngle ? Math.tan(((90 - t.pointAngle / 2) * Math.PI) / 180) : DRILL_SLOPE
+  t.pointAngle
+    ? Math.tan(((90 - t.pointAngle / 2) * Math.PI) / 180)
+    : t.kind === 'Chamfer Mill' || t.kind === 'Spot Drill'
+      ? 1
+      : DRILL_SLOPE
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }
 // Extended work coordinates keep the reference VPS identifiers 15401...15499.
 // The register table is dense, with P1 immediately following G59.
 export const WORK_COUNT = 105
-export const workId = (index: number) => index < 6 ? index + 54 : index + 15395
-export const workIndex = (id: number) => id >= 15401 ? id - 15395 : id - 54
-export const validWork = (id:number) => Number.isInteger(id) && ((id >= 54 && id <= 59) || (id >= 15401 && id <= 15499))
-export const workLabel = (id: number) => id >= 15401 ? 'G154 P' + (id - 15400) : 'G' + id
+export const workId = (index: number) => (index < 6 ? index + 54 : index + 15395)
+export const workIndex = (id: number) => (id >= 15401 ? id - 15395 : id - 54)
+export const validWork = (id: number) =>
+  Number.isInteger(id) && ((id >= 54 && id <= 59) || (id >= 15401 && id <= 15499))
+export const workLabel = (id: number) => (id >= 15401 ? 'G154 P' + (id - 15400) : 'G' + id)
 export type Offsets = { work: Point[]; tools: ToolOffset[]; angles?: number[] }
 export function rotateXY(p: Point, degrees: number) {
   if (!degrees) return { ...p }

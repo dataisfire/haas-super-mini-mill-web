@@ -1,5 +1,5 @@
-import {workLabel} from '../cnc/machine'
-import { eugeneTools, libraryTool } from '../cnc/toolLibrary'
+import { workLabel } from '../cnc/machine'
+import { eugeneTools, libraryTool, referenceName } from '../cnc/toolLibrary'
 import {
   Box,
   Drill,
@@ -97,10 +97,10 @@ function Tooling({ s }: Props) {
   return (
     <>
       <label className="eugene-catalog">
-        Eugene tool library
+        Eugene tool library · T10–T24 preloaded for new setups
         <select
           aria-label="Eugene tool library"
-          value=""
+          value={tool.reference ?? ''}
           onChange={(e) => {
             if (e.target.value !== '') update(libraryTool(Number(e.target.value)))
           }}
@@ -118,18 +118,25 @@ function Tooling({ s }: Props) {
         <label>
           CT40 holder
           <select
-            value={tool.holder ?? 'ER32'}
+            value={tool.reference !== undefined ? 'source' : (tool.holder ?? 'ER32')}
             onChange={(e) => {
               const next = {
                 ...tool,
                 holder: e.target.value as Tool['holder'],
                 reference: undefined,
+                name: undefined,
+                flatRadius: undefined,
                 gauge: undefined,
                 holderSteps: undefined,
               }
               update({ ...next, length: projection(next) + distance })
             }}
           >
+            {tool.reference !== undefined && (
+              <option value="source" disabled>
+                {referenceName(tool.reference)}
+              </option>
+            )}
             <option value="ER32">04-0010 · ER32 · 63.5 mm</option>
             <option value="ER25">04-0008 · ER25 · 63.5 mm</option>
             <option value="ER25L">04-0009 · ER25 · 101.6 mm</option>
@@ -144,6 +151,8 @@ function Tooling({ s }: Props) {
                 ...tool,
                 kind: e.target.value as Tool['kind'],
                 reference: undefined,
+                name: undefined,
+                flatRadius: undefined,
                 gauge: undefined,
                 holderSteps: undefined,
                 pitch: e.target.value === 'Tap' ? (tool.pitch ?? 1) : undefined,
@@ -201,11 +210,11 @@ function Tooling({ s }: Props) {
             />
           </>
         )}
-        {tool.kind === 'Drill' && (
+        {['Drill', 'Spot Drill', 'Chamfer Mill'].includes(tool.kind) && (
           <NumberField
             title="Point angle (°)"
             value={tool.pointAngle}
-            example={140}
+            example={tool.kind === 'Drill' ? 140 : 90}
             change={(v) => dimension('pointAngle', v)}
           />
         )}
@@ -364,14 +373,15 @@ const groups = [
   },
 ] as const
 export function Workshop({ s }: Props) {
-  const [tab, select] = useState(s.workshopTab ?? (
-    s.practice !== undefined
-      ? 'Practice'
-      : s.collision
-        ? 'Replay'
-        : s.alarm && /supply|lubricant|coolant flow|low coolant/i.test(s.alarm)
-          ? 'Service'
-          : 'Inspect'),
+  const [tab, select] = useState(
+    s.workshopTab ??
+      (s.practice !== undefined
+        ? 'Practice'
+        : s.collision
+          ? 'Replay'
+          : s.alarm && /supply|lubricant|coolant flow|low coolant/i.test(s.alarm)
+            ? 'Service'
+            : 'Inspect'),
   )
   return (
     <div className="workshop">

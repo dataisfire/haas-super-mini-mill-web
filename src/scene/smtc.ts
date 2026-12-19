@@ -1,8 +1,8 @@
-import { referenceTool } from './eugeneTool'
+import { referenceTool, disposeReference } from './eugeneTool'
 import { sourceAssembly } from '../cnc/toolLibrary'
 import { workSensor } from './workSensor'
 import * as T from 'three'
-import { SMM, TOOLS, projection } from '../cnc/machine'
+import { SMM, TOOLS, projection, type Tool } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 import { batch, bolt, box, canvasMap, cylinder, decal, group, m, mesh, profile, ring } from './parts'
 
@@ -227,7 +227,7 @@ export function sideMountChanger(parent: T.Group) {
   const { wheel, stations } = drum(parent)
   const { arm, quill } = doubleArm(parent)
   const probe = workSensor(wheel)
-  const referenceModels = new Map<number, { key: string; mesh: T.Group }>()
+  const referenceModels = new Map<number, { tool: Tool; mesh: T.Group }>()
   return {
     shroud,
     update(s: Controller) {
@@ -247,30 +247,24 @@ export function sideMountChanger(parent: T.Group) {
         const tool = TOOLS[number - 1]
         const mounted = !!tool && !(pose.carrying && i === active)
         const isProbe = number === TOOLS.length && (s.workProbeMounted || (s.probing && s.workCycle))
-        const descriptor = tool && sourceAssembly(tool)
-        const key = descriptor ? JSON.stringify(descriptor) : ''
+        // Keep exact assemblies in the cutaway and the exchanging pocket.
+        // The closed drum uses low-detail parked tools hidden behind its hood.
+        const detailed = tool?.reference !== undefined && (!shroud.visible || i === active)
         let custom = referenceModels.get(i)
-        if (custom?.key !== key) {
-          if (custom) {
-            custom.mesh.traverse((obj) => {
-              if (obj instanceof T.Mesh) {
-                obj.geometry.dispose()
-                const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-                mats.forEach((m) => m.dispose())
-              }
-            })
-            custom.mesh.removeFromParent()
-            referenceModels.delete(i)
-          }
-          if (descriptor) {
-            const item = referenceTool(pocket, descriptor)
-            item.position.copy(stored.position)
-            custom = { key, mesh: item }
-            referenceModels.set(i, custom)
-          }
+        if (custom && custom.tool !== tool) {
+          disposeReference(custom.mesh)
+          referenceModels.delete(i)
+          custom = undefined
         }
-        if (custom) custom.mesh.visible = mounted && !isProbe
-        stored.visible = mounted && !isProbe && !descriptor
+        if (detailed && !custom) {
+          const item = referenceTool(pocket, sourceAssembly(tool))
+          item.position.copy(stored.position)
+          custom = { tool, mesh: item }
+          referenceModels.set(i, custom)
+        }
+        const ready = detailed && custom?.mesh.userData.ready
+        if (custom) custom.mesh.visible = !!ready && mounted && !isProbe
+        stored.visible = mounted && !isProbe && !ready
         if (mounted && isProbe) {
           if (probe.g.parent !== pocket) pocket.add(probe.g)
           probe.g.position.copy(stored.position)

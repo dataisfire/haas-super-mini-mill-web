@@ -1,4 +1,4 @@
-import { referenceTool } from './eugeneTool'
+import { referenceTool, disposeReference } from './eugeneTool'
 import { sourceAssembly } from '../cnc/toolLibrary'
 import short from './cad/04-0008.json'
 import long from './cad/04-0009.json'
@@ -50,24 +50,26 @@ export function holder(g: T.Group) {
   g.add(normal)
   const owner = g
   g = normal
-  let custom: T.Group | undefined, prior: string | undefined
+  let custom: T.Group | undefined, prior: Tool | undefined
   const shell = mesh(g, m.steel, body)
   const outer = mesh(g, m.gunmetal, nut)
   mesh(g, m.chrome, stud)
   const collet = mesh(g, m.satin, face(6))
   return (tool: Tool) => {
-    const signature = JSON.stringify(tool)
-    if (prior !== signature) {
+    if (prior !== tool) {
       if (custom) {
-        custom.removeFromParent()
+        disposeReference(custom)
         custom = undefined
       }
       const src = sourceAssembly(tool)
       if (src) custom = referenceTool(owner, src)
       normal.visible = !src
-      prior = signature
+      prior = tool
     }
-    if (custom) return
+    if (custom) {
+      normal.visible = !custom.userData.ready
+      if (!normal.visible) return custom.getObjectByName('Cutting portion')
+    }
     const holder = tool.holder ?? 'ER32'
     const [n, b] = models[holder]
     shell.geometry = b

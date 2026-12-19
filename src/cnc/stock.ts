@@ -8,6 +8,7 @@ import {
   AXES,
   DEFAULT_BLANK,
   drillSlope,
+  isConical,
   projection,
   fluteLength,
   HOLDER,
@@ -93,10 +94,19 @@ export const holderSections = (tool: Tool | undefined) => {
   if (tool?.holderSteps) {
     let y = -projection(tool)
     return [
+      // H0069 includes chuck jaws below the nominal holder face.
+      ...(tool.reference === 16
+        ? [
+            { radius: 6.86, projection: 101.54 },
+            { radius: 18.77, projection: 90.01 },
+            { radius: 25.02, projection: 65.01 },
+            { radius: 31.77, projection: 19.1 },
+          ]
+        : []),
       ...tool.holderSteps.flatMap(([height, lo, hi]) => {
         const lower = -y
         y += height
-        return lower > 0 ? [{ radius: Math.max(lo, hi) / 2, projection: lower }] : []
+        return lower > 0 ? [{ radius: Math.max(lo, hi) / 2 + 0.01, projection: lower + 0.01 }] : []
       }),
       HOLDER.nose,
     ]
@@ -110,7 +120,8 @@ function sections(tool: Tool | undefined) {
   return [
     ...holder,
     {
-      radius: (tool.shankDiameter ?? tool.diameter) / 2,
+      // The HOP shell body reaches Ø59.95 above the 45° inserts.
+      radius: tool.reference === 1 ? 30 : (tool.shankDiameter ?? tool.diameter) / 2,
       projection: tool.length - fluteLength(tool, 3),
       shank: true,
     },
@@ -414,7 +425,7 @@ export class Stock {
       }
     }
     if (cutter) {
-      const r = cutter.diameter / 2
+      const r = cutter.diameter / 2 + (cutter.reference === 1 ? (cutter.cutLength ?? 0) : 0)
       accessory(from, to, r, 'Tool')
       const fixture = Math.min(limit, fixtureLimit(from, to, r, this, probing))
       // The sampled material envelope represents the mean thread diameter.
@@ -459,8 +470,8 @@ export class Stock {
     const len2 = dx * dx + dy * dy,
       len = Math.sqrt(len2)
     const slope = len > 0 ? dz / len : 0
-    const DRILL_SLOPE =
-      cutter && ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(cutter.kind) ? drillSlope(cutter) : 0
+    const DRILL_SLOPE = cutter && isConical(cutter) ? drillSlope(cutter) : cutter?.reference === 1 ? 1 : 0
+    const flat = cutter?.reference === 1 ? cutter.diameter / 2 : (cutter?.flatRadius ?? 0)
     const { halfX, halfY, cols, rows, pitchX, pitchY } = this
     const endX = from.x + dx * limit,
       endY = from.y + dy * limit
@@ -487,15 +498,16 @@ export class Stock {
         if (len2 > EPS) {
           if (cutter?.kind === 'Ball Mill') {
             t = clamp(projected - (slope * halfChord) / (len * Math.hypot(1, slope)), low, high)
-          } else if (cutter?.kind === 'Drill' && Math.abs(slope) < DRILL_SLOPE) {
+          } else if (Math.abs(slope) < DRILL_SLOPE) {
             const shift = -slope * Math.sqrt(normal2 / (DRILL_SLOPE ** 2 - slope ** 2))
-            t = clamp(projected + shift / len, low, high)
+            const edge = Math.sqrt(Math.max(0, flat * flat - normal2))
+            const along = Math.abs(shift) < edge ? (slope > 0 ? -edge : edge) : shift
+            t = clamp(projected + along / len, low, high)
           }
         }
         const d2 = normal2 + len2 * (t - projected) ** 2
         let depth = from.z + dz * t
-        if (cutter && ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(cutter.kind))
-          depth += Math.sqrt(d2) * DRILL_SLOPE
+        if (DRILL_SLOPE) depth += Math.max(0, Math.sqrt(d2) - flat) * DRILL_SLOPE
         if (cutter?.kind === 'Ball Mill') depth += r - Math.sqrt(Math.max(0, r * r - d2))
         // A wide part may overhang the vise. No material exists below its base.
         depth = Math.fround(Math.max(-this.blank.height, depth))

@@ -2,7 +2,7 @@ import { useId } from 'react'
 import ct40 from '../scene/cad/ct40.json'
 import short from '../scene/cad/04-0008.json'
 import long from '../scene/cad/04-0009.json'
-import { drillSlope, fluteLength, fmt, projection, shankDiameter, type Tool } from '../cnc/machine'
+import { isConical, drillSlope, fluteLength, fmt, projection, shankDiameter, type Tool } from '../cnc/machine'
 import { holderSections } from '../cnc/stock'
 
 // Project each STEP edge onto the axial plane at quarter-millimetre
@@ -44,7 +44,13 @@ function outline(mesh: typeof ct40.body) {
 }
 function referenceOutline(t: Tool) {
   let x = projection(t)
-  const points: [number, number][] = []
+  const points: [number, number][] =
+    t.reference === 16
+      ? [
+          [101.53, 6.85],
+          [x, 6.85],
+        ]
+      : []
   for (const [height, lower, upper] of t.holderSteps ?? []) {
     points.push([x, lower / 2])
     x -= height
@@ -61,24 +67,27 @@ export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
     d = t.diameter,
     r = d / 2,
     flute = fluteLength(t, id),
-    neck = shankDiameter(t) / 2,
+    neck = t.reference === 1 ? 30 : shankDiameter(t) / 2,
     base = l - flute
   const scale = Math.min(1.73, 443 / (l + 101))
   const x = 243 - ((l - 100.4) * scale) / 2
-  const tip = t.kind === 'Drill' ? r * drillSlope(t) : 0
+  const flat = t.flatRadius ?? 0,
+    tip = isConical(t) ? (r - flat) * drillSlope(t) : 0
   const head =
-    'M' +
-    base +
-    ' ' +
-    -r +
-    'H' +
-    (l - (t.kind === 'Ball Mill' ? r : tip)) +
-    (t.kind === 'Ball Mill'
-      ? ' a' + r + ' ' + r + ' 0 0 1 0 ' + d
-      : ' L' + l + ' 0 L' + (l - tip) + ' ' + r) +
-    ' H' +
-    base +
-    ' Z'
+    t.reference === 1
+      ? ['M', base, -r - flute, 'L', l, -r, 'V', r, 'L', base, r + flute, 'Z'].join(' ')
+      : 'M' +
+        base +
+        ' ' +
+        -r +
+        'H' +
+        (l - (t.kind === 'Ball Mill' ? r : tip)) +
+        (t.kind === 'Ball Mill'
+          ? ' a' + r + ' ' + r + ' 0 0 1 0 ' + d
+          : ' L' + l + ' ' + -flat + ' V' + flat + ' L' + (l - tip) + ' ' + r) +
+        ' H' +
+        base +
+        ' Z'
   const envelope = holderSections(t)
     .filter((v) => v.projection)
     .reverse()
