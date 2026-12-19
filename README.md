@@ -1,5 +1,9 @@
 # Haas Super Mini Mill simulator
 
+**[Annotated comparison](docs/changes/proveout.png)** · **[Ten Workshop views](docs/changes/proveout-details.png)** · [Run a complete setup](docs/operation.md#workshop) · [Test results](docs/verification.md)
+
+This review build lives on `feature/setup-proveout`. Open the Windows HTML below for this version. GitHub Pages follows `main` and still serves the earlier release.
+
 [Part verification changes](docs/changes/verification.png) · [Annotated Workshop views](docs/changes/verification-details.png) · [Workshop guide](docs/operation.md#workshop)
 
 [Workshop comparison](docs/changes/workshop.png) · [STEP import and work probing](docs/operation.md#import-and-probe-a-step-workpiece) · [Example STEP plate](tests/bore-32.step)
@@ -23,7 +27,10 @@ The supplied `release/references` folder holds local PDFs. Keep that folder besi
 1. Press **CYCLE START** to run O01001. The first tool mills a pocket. The second drills four holes. **FEED HOLD** pauses motion and **CYCLE START** resumes.
 2. Select **Top → Measure surface**. Pick the pocket floor, then an uncut point on the plate. The difference should be **5.00 mm**.
 3. Open the program list at bottom left and choose **O01005**. Use **Inside** for the full X/Y travel and **SMTC** for the exchange between T01 and T31. Select **CURRENT COMMANDS → Tool Table** to watch pocket 30.
-4. Open **Machine specs** to check axis positions, clearance, spindle rating and pocket assignments. The default spindle is 10,000 rpm. The modeled option is 15,000 rpm. All five examples expect Setting 9 **MM**.
+4. Open **Machine specs** to check axis positions, clearance, spindle rating and pocket assignments. The default spindle is 10,000 rpm. The modeled option is 15,000 rpm. All six examples expect Setting 9 **MM**.
+
+5. Try **Workshop → Verify → Verify program** on fresh stock. After the cut, review **Report**, then use **Probe → Rectangular pocket · XY** to measure the center. **Workholding** lets you turn the same part over for a second operation.
+6. **O01006** demonstrates a macro-driven bolt circle. **Workshop → Fusion → Try G84 / G74** stages a pilot drill and two opposite-hand taps. **Practice** offers six independent exercises.
 
 ![A paused tool exchange in the side-mount changer with the pocket table open](docs/changer.png)
 
@@ -67,15 +74,17 @@ The browser tests use Playwright. Set `$env:CHROME_CHANNEL = 'chrome'` or `'msed
 $env:CHROME_CHANNEL = 'chrome'
 npm.cmd run build
 npm.cmd run test:browser
+npm.cmd run test:advanced
 npm.cmd run standalone
 npm.cmd run test:standalone
+npm.cmd run test:advanced -- --standalone
 ```
 
-Screenshots go to `test-results`. The standalone test disables networking. The optional Haas PDFs stay outside Git and are never fetched by the build. See the [reference file list](docs/machine.md#local-reference-files) to restore PDF links in another checkout.
+Screenshots go to `test-results`. The standalone test disables networking. The optional Haas and Renishaw PDFs stay outside Git and are never fetched by the build. See the [reference file list](docs/machine.md#local-reference-files) to restore PDF links in another checkout.
 
 ## Project layout and provenance
 
 - [Machine constants](src/cnc/machine.ts), [settings](src/cnc/settings.ts), [planner](src/cnc/planner.ts), [controller](src/cnc/controller.ts) and [stock model](src/cnc/stock.ts) define the simulation.
 - [Scene](src/scene), [pendant](src/panel) and [interface](src/ui) implement the machine, keyboard, control display, editor and reference panel.
-- The local branch is `super-mini-mill`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
+- The integration branch is `feature/setup-proveout`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
 - Haas and the machine names identify the equipment being simulated. This project is independent of Haas Automation. The upstream snapshot contains no project license file. [Third-party notices](public/third-party.txt) cover included libraries and fonts. Haas publications remain the property of their publisher.

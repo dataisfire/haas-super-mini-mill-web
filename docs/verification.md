@@ -1,14 +1,14 @@
 # Functional verification
 
-Audit date is December 17, 2026 UTC. This report covers the implemented simulator behavior.
+Audit date is December 18, 2026 Pacific time. This report covers the implemented simulator behavior.
 
 ## Automated coverage
 
-The unit suite contains 99 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement and conversational programs in both units. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 180 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement and conversational programs in both units. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
-| Cutting | All five examples, pocket depth, hole removal, helical motion, compensation and stock volume across different simulation time steps |
+| Cutting | All six examples, pocket depth, hole removal, helical motion, compensation and stock volume across different simulation time steps |
 | Control | MEMORY, MDI, edit/undo, program selection, import, validation, single block, optional stop, block delete, graphics and persistent saved programs |
 | Axes | Exact travel bounds, G00 acceleration and independent axis endpoints, G01 interpolation, machine/work coordinates, jog increments, handle and soft limits |
 | Stops | Feed hold/resume, RESET, latched E-stop, power cycle, homing, door interlock and vise interlock |
@@ -21,13 +21,21 @@ The unit suite contains 99 passing tests including layered STEP import, undercut
 | Local routines | M97 label resolution and repeats, source mapping, invalid M99 returns and recursion limits |
 | Measurements | Opposing diameter touches, reference height, length tolerance, failed cycles, G54 Z, interrupted T31 recovery and pocket restoration |
 | Workshop | Four edge and four corner directions, bore and boss centering, aborted offsets, moving hose interference, projected STEP stock, CURRENT COMMANDS navigation |
-| Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and published build |
+| Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and local production build |
 
 Browser automation uses installed Google Chrome with WebGL 2. Audible speaker output and other browser engines were not manually certified.
 
 The browser suite covers viewports of 1440 × 900, 1280 × 720, 390 × 844, 375 × 667, 768 × 1024, 1024 × 768, 844 × 390 and 667 × 375 pixels.
 
-## Defect corrected during this audit
+## Setup review results
+
+The production and offline advanced suites covered all 15 Workshop pages, the CT40 profile, isolated verification, an actual simulator run, report export, probing into G56, remounting into G55, calibration, a rotated STEP accessory, saved setup restoration, low-air recovery and both tap hands. The final orthographic camera also passed offline ruler checks. The local HTML resolved 13 links into seven PDFs. This version was tested locally.
+
+O01001 produced a 112 × 48 mm pocket 5 mm deep and four 8 mm holes. Across seven time steps, elapsed time was 44.832 s and sampled removal was 27.385 cm³. Estimated peak load was 26.0% at line 17. The [wall tests](../tests/walls.test.ts) preserve a separate contact face where the tool grazes a grid sample. The cut floor still drives material removal. Results remain limited by grid pitch for arbitrary geometry. The [OTS tests](../tests/ots.test.ts) check both contact directions, LED states and migration from the old 93 mm reference.
+
+[Annotated comparison](changes/proveout.png) · [Workshop walkthrough](changes/proveout-details.png)
+
+## Inch-mode regression
 
 The tool setter’s internally generated NC coordinates lost precision when converted to inches. For some tools, the resulting endpoint was slightly below the nominal stylus plane, causing a collision alarm. The generated coordinates now retain twelve decimal places. The fixture intersection test uses the existing 0.00000001 mm geometric epsilon at its vertical boundary. Regression coverage includes every loaded tool in both unit modes and a browser measurement of T05 in inches.
 
@@ -39,10 +47,10 @@ The vise uses two M12 socket-head bolts through the original CAD bores, 195 mm a
 
 This is a three-axis educational simulator. The following remain outside the implemented scope.
 
-- WIPS calibration, tool diameter probing, work probing and proprietary probe macros.
+- Proprietary WIPS macros, optical communication and calibration of real hardware.
 - Rotary-axis controls, auxiliary coolant/TSC and programmable coolant nozzle keys. These give an unavailable message.
 - Physical tool changer recovery procedures. RECOVER opens the diagnostic display.
-- Cutting forces, deflection, servo acceleration, spindle power/torque response, tool wear and full machine/enclosure collision detection.
+- Validated cutting forces, deflection, wear, servo dynamics and complete machine or enclosure collision detection. These estimates are educational.
 - Arbitrary NC macros, subprograms and G/M codes beyond the supported parser subset.
 - Automated proof of audible sound output or compatibility with every browser/GPU.
 
@@ -59,9 +67,10 @@ npm.cmd run build
 npm.cmd run test:browser
 npm.cmd run standalone
 npm.cmd run test:standalone
-node tests/browser.mjs --url=https://dataisfire.github.io/haas-super-mini-mill-web/
+npm.cmd run test:advanced
+npm.cmd run test:advanced -- --standalone
 ```
 
 Screenshots are written to the ignored test-results folder. Public site captures use the live- prefix and offline captures use offline-.
 
-![Simulated T1 touch-off with red OTS LEDs at contact](ots-contact.png)
+![Simulated T1 touch-off with a red OTS status LED at contact](ots-contact.png)

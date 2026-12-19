@@ -1,0 +1,344 @@
+{
+  "before": "PART VERIFICATION  ·  5cf41f9",
+  "after": "SETUP PROVE-OUT",
+  "rows": [
+    [
+      "Mount",
+      547,
+      321,
+      "Mounting in Top view",
+      "Parallel projection shows both bolts centered on the middle T-slot without the stock hiding the left washer.",
+      173,
+      56,
+      {
+        "span": 556,
+        "before": [
+          555,
+          333,
+          174,
+          56
+        ]
+      }
+    ],
+    [
+      "Contact",
+      485,
+      267,
+      "Disc height above the table",
+      "T1 now touches a disc seated at 101.75 mm, 8.75 mm higher than in the previous release.",
+      55,
+      66,
+      {
+        "span": 475
+      }
+    ],
+    [
+      "Contact",
+      650,
+      369,
+      "Half-AA tool setter",
+      "The setter now has a ribbed housing, a side-mounted stylus and an angled optical window.",
+      224,
+      146,
+      {
+        "span": 730
+      }
+    ],
+    [
+      "Cut",
+      832,
+      154,
+      "Coolant nozzles",
+      "The nozzle tips now show the outlets that direct coolant toward the tool.",
+      42,
+      36,
+      {
+        "span": 382
+      }
+    ],
+    [
+      "Dark",
+      650,
+      467,
+      "Work light off",
+      "Switching off the work light now dims the vise, stock, spindle and way covers.",
+      180,
+      117,
+      {
+        "span": 760
+      }
+    ],
+    [
+      "Part",
+      640,
+      425,
+      "Surface after O01001",
+      "Coolant and settled chips follow the 5 mm pocket while the uncut stock keeps its brushed finish.",
+      214,
+      107,
+      {
+        "span": 650
+      }
+    ],
+    [
+      "Clamp",
+      611,
+      318,
+      "Jaw and parallel contact",
+      "The setup preview shows where the fixed jaw, moving jaw and parallels touch the part.",
+      178,
+      130,
+      {
+        "span": 666,
+        "before": [
+          516,
+          523,
+          91,
+          19
+        ]
+      }
+    ],
+    [
+      "Tools",
+      595,
+      455,
+      "CT40 assembly",
+      "The new profile shows T1’s 100 mm gauge length and 36.5 mm stickout against the modeled holder.",
+      230,
+      119,
+      {
+        "span": 607,
+        "before": [
+          323,
+          510,
+          92,
+          23
+        ]
+      }
+    ],
+    [
+      "Position",
+      1113,
+      227,
+      "All positions",
+      "The fifth POSITION page puts work, machine, operator and distance-to-go coordinates in one table.",
+      150,
+      81,
+      {
+        "span": 427,
+        "before": [
+          1113,
+          227,
+          147,
+          81
+        ]
+      }
+    ],
+    [
+      "Registers",
+      1110,
+      226,
+      "Macro registers",
+      "CURRENT COMMANDS now shows editable variables and the current local scope during a G65 call.",
+      150,
+      81,
+      {
+        "span": 427,
+        "before": [
+          1113,
+          227,
+          148,
+          81
+        ]
+      }
+    ],
+    [
+      "Alarm",
+      1113,
+      220,
+      "Alarm details",
+      "A Z overtravel now identifies the source, tool and work offset and links to the recorded stop.",
+      145,
+      75,
+      {
+        "span": 422,
+        "before": [
+          1113,
+          208,
+          149,
+          60
+        ]
+      }
+    ],
+    [
+      "Inspect",
+      996,
+      327,
+      "Pocket measurement",
+      "Inspect now measures between wall faces and matches the 112 × 48 mm programmed pocket.",
+      107,
+      16,
+      {
+        "span": 365,
+        "before": [
+          908,
+          377,
+          105,
+          16
+        ]
+      }
+    ]
+  ],
+  "details": [
+    [
+      "Fusion",
+      630,
+      422,
+      142,
+      72,
+      "A paired CAM import",
+      "The tapping example loads one pilot drill and two opposite-hand taps alongside the posted NC.",
+      [
+        312,
+        89,
+        834,
+        475
+      ]
+    ],
+    [
+      "Fixture",
+      540,
+      336,
+      91,
+      103,
+      "STEP accessory",
+      "The teal footprint places a bored plate on the left of the single vise, clear of the rear-slot setter.",
+      [
+        312,
+        89,
+        834,
+        475
+      ]
+    ],
+    [
+      "Verify",
+      526,
+      269,
+      205,
+      38,
+      "A test run on copied stock",
+      "Verify checks the current program against a copy of the setup and stops at the first blocking fault.",
+      [
+        312,
+        89,
+        834,
+        528
+      ]
+    ],
+    [
+      "Report",
+      588,
+      358,
+      60,
+      50,
+      "A load trace tied to NC lines",
+      "Scrubbing the curve identifies the tool, program line, elapsed time and estimated spindle load.",
+      [
+        312,
+        89,
+        834,
+        528
+      ]
+    ],
+    [
+      "Touch",
+      686,
+      746,
+      111,
+      18,
+      "Pocket center into G56",
+      "The probe also reads 112 × 48 mm and updates G56 after the spindle returns.",
+      [
+        312,
+        205,
+        834,
+        570
+      ]
+    ],
+    [
+      "Flip",
+      625,
+      313,
+      128,
+      105,
+      "Turn the part over",
+      "Amber marks the pocket under the part after a flip about X, before clamping with a new G55 datum.",
+      [
+        312,
+        125,
+        834,
+        570
+      ]
+    ],
+    [
+      "Op2",
+      611,
+      609,
+      241,
+      57,
+      "The second side",
+      "The section shows the original pocket underneath and 27 mm of material left at the center.",
+      [
+        312,
+        101,
+        834,
+        606
+      ]
+    ],
+    [
+      "Calibrate",
+      918,
+      291,
+      55,
+      24,
+      "Adjustable machine dimensions",
+      "The nominal 101.75 mm contact height and other calibration values travel with a saved setup.",
+      [
+        312,
+        85,
+        834,
+        606
+      ]
+    ],
+    [
+      "LowAir",
+      454,
+      264,
+      130,
+      61,
+      "Service and recovery",
+      "Low air can stop a simulated cycle until the supply is restored and the alarm is reset.",
+      [
+        312,
+        89,
+        834,
+        546
+      ]
+    ],
+    [
+      "Practice",
+      993,
+      305,
+      141,
+      85,
+      "Six practice jobs",
+      "Each exercise checks a specific repair or measurement and returns you to your original setup when you finish.",
+      [
+        312,
+        89,
+        834,
+        546
+      ]
+    ]
+  ]
+}
