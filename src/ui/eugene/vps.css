@@ -1,0 +1,67 @@
+.eugene-vps {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+  color: #192330;
+}
+.eugene-vps .vps-screen {
+  height: 570px;
+  min-height: 300px;
+  container-type: inline-size;
+  position: relative;
+  background: #f3f4f6;
+  overflow: auto;
+}
+.eugene-vps.in-pendant {
+  height: 100%;
+  gap: 0;
+}
+.eugene-vps.in-pendant .vps-screen {
+  height: 100%;
+  min-height: 0;
+}
+.eugene-vps .vps-toolbar,
+.eugene-vps .vps-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.eugene-vps .vps-input input {
+  min-width: 80px;
+  flex: 1;
+  padding: 9px;
+  border: 1px solid #9faec1;
+  border-radius: 5px;
+}
+.eugene-vps .vps-message {
+  font-size: 12px;
+}
+.eugene-vps.in-pendant .vps-message {
+  display: none;
+}
+.eugene-vps table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.eugene-vps button {
+  cursor: pointer;
+}
+.eugene-vps .ngc-k {
+  background: #e8edf2;
+  border: 1px solid #8a96a5;
+  padding: 0 0.4cqw;
+}
+.eugene-vps .ngc-foot {
+  font-size: 1.5cqw;
+}
+@media (max-width: 600px) {
+  .eugene-vps .vps-screen {
+    min-width: 0;
+    height: 490px;
+  }
+  .eugene-vps .vps-input button {
+    padding: 8px;
+  }
+}

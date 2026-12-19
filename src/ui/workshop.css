@@ -39,6 +39,10 @@
 .workshop p {
   margin: 0;
 }
+.workshop-pane select {
+  min-width: 0;
+  max-width: 100%;
+}
 .practice-card {
   display: flex;
   flex-direction: column;

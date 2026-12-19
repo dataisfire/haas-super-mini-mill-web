@@ -1,5 +1,11 @@
 # Haas Super Mini Mill simulator
 
+[Assembly, coolant and finish comparison](docs/changes/polish.png)
+
+[Door clearance and pendant visibility comparison](docs/changes/clearance.png)
+
+**[2024 CAD and Eugene integration comparison](docs/changes/eugene-integration.png)** · [Integration and verification notes](docs/eugene-integration.md). The current local review build is `release/Super-Mini-Mill-Simulator.html` on branch `eugene-collab-integration`.
+
 **[Annotated comparison](docs/changes/proveout.png)** · **[Ten Workshop views](docs/changes/proveout-details.png)** · [Run a complete setup](docs/operation.md#workshop) · [Test results](docs/verification.md)
 
 **[Open the simulator on GitHub Pages](https://dataisfire.github.io/haas-super-mini-mill-web/)** and try **Workshop → Verify → Verify program** to check the sample on a copy of the stock.

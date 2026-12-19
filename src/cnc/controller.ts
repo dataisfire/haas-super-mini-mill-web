@@ -840,6 +840,14 @@ export class Controller {
   }
   private enterBlock() {
     const b = this.block!
+    if (b.probe?.begin && !this.isGraphics) {
+      this.routine = b.probe.routine
+      this.probeOptions = { ...b.probe.options, x: b.probe.options.x ?? 0, y: b.probe.options.y ?? 0 }
+      this.touches = b.probe.touches
+      this.expectedZ = b.probe.expected
+      this.triggerZ = undefined
+      this.contacts = []
+    }
     if (!this.isGraphics) {
       if (b.write && (!b.frame || b.write.id >= 10000)) {
         if (b.write.value === undefined) delete this.variables[b.write.id]
@@ -867,7 +875,7 @@ export class Controller {
     this.blockStarted = true
   }
   get probing() {
-    return this.active && this.runKind === 'probe'
+    return this.active && (this.runKind === 'probe' || !!this.block?.probe)
   }
   get stylusTravel() {
     const tool = this.cutter
@@ -1007,6 +1015,32 @@ export class Controller {
       const round = this.routine === 'bore' || this.routine === 'boss'
       if (round && spans.length && Math.abs(spans[0] - spans[1]) > 0.6)
         return this.fault('Opposing spans differ. Check feature center and shape.')
+      if (this.probeOptions.corner) {
+        const corner = this.probeOptions.corner
+        for (const axis of ['x', 'y'] as const) {
+          const ends = this.touches.flatMap((t, i) =>
+            t.axis === axis ? [this.contacts[i] + (t.sign * this.stock.twin.ball) / 2] : [],
+          )
+          if (ends.length) {
+            const high = axis === 'x' ? [2, 3].includes(corner) : [1, 2].includes(corner)
+            result[axis] = high ? Math.max(...ends) : Math.min(...ends)
+          }
+        }
+      }
+      if (this.routine === 'sensorDiameter') {
+        const standard = this.probeOptions.standardDiameter
+        if (!standard || !Number.isFinite(standard))
+          return this.fault('Enter the known calibration bore diameter.')
+        const span = Math.abs(this.contacts[1] - this.contacts[0])
+        const ball = standard - span
+        if (ball < 4 || ball > 8)
+          return this.fault('Calibration diameter does not match this bore and stylus.')
+        this.stock.twin = { ...this.stock.twin, ball }
+        this.probeResult = 'Spindle probe calibrated · ruby diameter ' + format(ball)
+        return true
+      }
+      for (const axis of ['x', 'y', 'z'] as const)
+        if (result[axis] !== undefined) result[axis]! += this.probeOptions.shift?.[axis] ?? 0
       if (target) Object.assign(target, result)
       this.probeResult =
         label +
@@ -1023,17 +1057,23 @@ export class Controller {
     }
     if (this.triggerZ === undefined) return this.fault('Probe did not trigger')
     const length = rounded(this.triggerZ - TABLE_CENTER.z - this.probeHeight)
-    if (this.routine === 'surface') {
+    if (this.routine === 'sensorLength') {
+      this.offsets.tools[30].length = rounded(this.triggerZ - TABLE_CENTER.z - this.probeHeight)
+      this.offsets.tools[30].wear = 0
+      this.probeResult = 'Spindle probe calibrated · length ' + format(this.offsets.tools[30].length)
+    } else if (this.routine === 'surface') {
       const z = rounded(this.triggerZ - this.stock.twin.sensorLength)
-      if (target) target.z = z
+      if (target) target.z = z + (this.probeOptions.shift?.z ?? 0)
       this.probeResult = label + ' Z · ' + format(z)
     } else if (this.routine === 'calibrate') {
-      this.probeHeight = rounded(this.triggerZ - TABLE_CENTER.z - TOOLS[this.modal.tool - 1].length)
+      this.probeHeight = rounded(
+        this.triggerZ - TABLE_CENTER.z - (this.probeOptions.knownLength || TOOLS[this.modal.tool - 1].length),
+      )
       this.probeResult = 'OTS height · ' + format(this.probeHeight)
     } else if (this.routine === 'check') {
       if (this.dynamics.rack[this.modal.tool - 1].broken)
         return this.fault('OTS detects broken tool · length loss ' + format(offset.length - length))
-      if (Math.abs(length - offset.length - offset.wear) > 0.1)
+      if (Math.abs(length - offset.length - offset.wear) > (this.probeOptions.tolerance ?? 0.1))
         return this.fault('Tool length outside 0.1 mm tolerance')
       this.probeResult = prefix + 'Length within tolerance'
     } else {
@@ -1045,6 +1085,17 @@ export class Controller {
   }
   private finishBlock() {
     const stop = this.block!.stop
+    if (this.block?.probe?.finish && !this.isGraphics) {
+      if (!this.commitProbe()) return
+      this.probeLog.unshift({
+        cycle: this.routine,
+        summary: this.probeResult,
+        contacts: this.contacts.length ? [...this.contacts] : [this.triggerZ!],
+        setup: this.stock.generation,
+        input: { ...this.probeOptions },
+      })
+      this.probeLog.length = Math.min(24, this.probeLog.length)
+    }
     if (!this.isGraphics && this.block!.m === 30 && this.settings[83] === 'ON') this.resetOverrides()
     this.blockStarted = false
     this.segmentIndex = 0

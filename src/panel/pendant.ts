@@ -1,3 +1,4 @@
+import { vpsFor } from '../cnc/vps'
 import { SETTINGS, type SettingId } from '../cnc/settings'
 import { Controller } from '../cnc/controller'
 import { register } from '../cnc/macros'
@@ -61,6 +62,7 @@ export class Pendant extends Controller {
   dialog: Dialog = null
   returnDialog: Dialog = null
   view: View = 'machine'
+  vpsOpen = false
   viewId = 0
   showPath = false
   sound = false
@@ -376,6 +378,11 @@ export class Pendant extends Controller {
     this.changed()
   }
   rotate(steps: number) {
+    if (this.vpsOpen && this.mode === 'EDIT' && this.display === 'program' && this.handle === 'scroll') {
+      this.wheel += steps
+      for (let i = 0; i < Math.min(100, Math.abs(steps)); i++) vpsFor(this).handle(steps > 0 ? 'DOWN' : 'UP')
+      return
+    }
     if (!this.powered || this.emergency) return
     if (this.handle === 'scroll' || (this.handle === 'axis' && this.mode !== 'JOG')) {
       this.wheel += steps
@@ -520,6 +527,14 @@ export class Pendant extends Controller {
       return
     }
     if (key === 'FEED HOLD') return this.hold()
+    if (
+      this.vpsOpen &&
+      this.mode === 'EDIT' &&
+      this.display === 'program' &&
+      !['RESET', 'EMERGENCY STOP', 'POWER OFF', 'POWER ON'].includes(key) &&
+      vpsFor(this).handle(key)
+    )
+      return
     if (key === 'CYCLE START') return this.cycle()
     if (key === 'POWER UP') return this.home(undefined, true)
     if (key === 'RECOVER' || key === 'ALARMS') {
@@ -670,6 +685,9 @@ export class Pendant extends Controller {
     if (key === 'HANDLE SPINDLE') return this.handle === 'spindle'
     if (key === 'CHIP FWD') return this.auger === 1
     if (key === 'CHIP REV') return this.auger === -1
+    if (key.endsWith('% RAPID')) return this.rapidOverride === parseInt(key)
+    if (key === '100% SPINDLE') return this.spindleOverride === 100
+    if (key === '100% FEEDRATE') return this.feedOverride === 100
     if (key === 'FWD') return this.modal.spindle === 1
     if (key === 'REV') return this.modal.spindle === -1
     if (

@@ -17,6 +17,7 @@ import {
   type Offsets,
   type Axis,
 } from './machine'
+import { readVPS, planVPS } from './vpsExecution'
 import { initialSettings, integerScale, type MachineSettings } from './settings'
 import { compensate, type ArcGeometry } from './compensation'
 
@@ -64,6 +65,7 @@ export function rapidMotion(segment: Segment, fraction: number) {
 export type Block = {
   line: number
   file?: string
+  probe?: import('./vpsExecution').ProbeStep
   write?: MacroWrite
   frame?: Registers
   modal: Modal
@@ -220,6 +222,8 @@ function arc(
 }
 
 export function planProgram(text: string, start: StartState): Plan {
+  const vps = readVPS(text)
+  if (vps) return planVPS(vps, start)
   if (text.length > MAX_CHARS) throw new ProgramError(0, 'Program exceeds 512 Ki characters.')
   const blocks: Block[] = []
   const acceleration = ((SMM.rapid / 60) * 1000) / (start.stock?.twin.ramp ?? 100)

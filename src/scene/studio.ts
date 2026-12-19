@@ -87,7 +87,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
         'float grid(vec2 p) { vec2 a=abs(fract(p-0.5)-0.5)/max(fwidth(p),vec2(.001)); return 1.-min(min(a.x,a.y),1.); }',
         'void main(){',
         'float fade=1.-smoothstep(850.,4200.,length(world));',
-        'float line=grid(world/225.)*.165+grid(world/1125.)*.075;',
+        'float line=grid(world/225.)*.09+grid(world/1125.)*.05;',
         'gl_FragColor=vec4(.32,.40,.48,fade*line);}',
       ].join('\n'),
     }),
@@ -117,10 +117,10 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     if (inside) key.position.set(-3090, 3630, 2040)
     else key.position.set(-2250, 4770, 3030)
     key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55
-    fill.intensity = inside ? 0.31 : 0.57
+    fill.intensity = inside ? 0.27 : 0.41
     rim.intensity = inside ? (lit ? 0.78 : 0.28) : 1.15
-    lamp.intensity = inside ? 438000 : 245000
-    otherLamp.intensity = inside ? 505000 : 270000
+    lamp.intensity = inside ? 395000 : 310000
+    otherLamp.intensity = inside ? 460000 : 335000
     for (const light of lights) light.visible = lit
     scene.environmentIntensity = (inside ? (lit ? 0.58 : 0.29) : 0.71) * (cinematic ? 1.22 : 1)
     key.shadow.needsUpdate = true

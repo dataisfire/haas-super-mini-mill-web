@@ -4,7 +4,7 @@ Audit date is December 18, 2026 Pacific time. This report covers the implemented
 
 ## Automated coverage
 
-The unit suite contains 180 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement and conversational programs in both units. The production browser suite exercises desktop controls and touch layouts. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 191 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |

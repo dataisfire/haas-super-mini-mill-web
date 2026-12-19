@@ -1,0 +1,78 @@
+{
+  "before": "CLEARANCE BUILD",
+  "after": "ASSEMBLY AND FINISH",
+  "rows": [
+    [
+      "Machine",
+      343,
+      228,
+      "Moving cable carrier",
+      "The carrier bends with Z travel and connects the head to the rear support.",
+      96,
+      80,
+      {
+        "span": 475
+      }
+    ],
+    [
+      "Machine",
+      224,
+      410,
+      "Enclosure finish",
+      "The model badge, dark sill and window surround distinguish the sliding door from the fixed body.",
+      137,
+      116,
+      {
+        "span": 610
+      }
+    ],
+    [
+      "Inside",
+      663,
+      310,
+      "Spindle and coolant hardware",
+      "The moving head carries a warning plate and five hose outlets aligned with the simulated streams.",
+      139,
+      114,
+      {
+        "span": 585
+      }
+    ],
+    [
+      "Inside",
+      514,
+      596,
+      "Tray and fixture",
+      "Drain ribs follow the tray slope, and a contact shadow seats the vise on the table.",
+      159,
+      80,
+      {
+        "span": 590
+      }
+    ],
+    [
+      "SMTC",
+      580,
+      314,
+      "Magazine indexing",
+      "Numbered pockets, fasteners and concentric rings move with the magazine disk.",
+      140,
+      157,
+      {
+        "span": 750
+      }
+    ],
+    [
+      "Cut",
+      640,
+      401,
+      "Cutting view",
+      "The wider view leaves more room around the tool and the clamped stock.",
+      263,
+      163,
+      {
+        "span": 820
+      }
+    ]
+  ]
+}

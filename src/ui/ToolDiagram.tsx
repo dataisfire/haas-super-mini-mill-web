@@ -42,6 +42,16 @@ function outline(mesh: typeof ct40.body) {
   outlines.set(mesh, points)
   return points
 }
+function referenceOutline(t: Tool) {
+  let x = projection(t)
+  const points: [number, number][] = []
+  for (const [height, lower, upper] of t.holderSteps ?? []) {
+    points.push([x, lower / 2])
+    x -= height
+    points.push([x, upper / 2])
+  }
+  return [...points.map(([x, r]) => [x, -r]), ...points.reverse()].map((p) => p.join(',')).join(' ')
+}
 const shapes = { ER32: [ct40.nut, ct40.body], ER25: short, ER25L: long }
 export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
   const key = useId()
@@ -107,14 +117,18 @@ export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
           </clipPath>
         </defs>
         <g transform={'translate(' + x + ',81) scale(' + scale + ')'} strokeWidth=".55">
-          {[ct40.stud, body, nut].map((m, i) => (
-            <polygon
-              key={i}
-              fill={'url(#' + key + (i === 1 ? 0 : 1) + ')'}
-              stroke="#a6c2dc"
-              points={outline(m)}
-            />
-          ))}
+          {t.holderSteps ? (
+            <polygon fill={'url(#' + key + '0)'} stroke="#a6c2dc" points={referenceOutline(t)} />
+          ) : (
+            [ct40.stud, body, nut].map((m, i) => (
+              <polygon
+                key={i}
+                fill={'url(#' + key + (i === 1 ? 0 : 1) + ')'}
+                stroke="#a6c2dc"
+                points={outline(m)}
+              />
+            ))
+          )}
           <rect
             x={nose}
             y={-neck}
@@ -170,7 +184,11 @@ export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
         </g>
       </svg>
       <div>
-        <strong>CT40 · {t.holder ?? 'ER32'}</strong>
+        <strong>
+          {t.reference === undefined
+            ? 'CT40 · ' + (t.holder ?? 'ER32')
+            : 'CT40 · Eugene library ' + (t.reference + 1)}
+        </strong>
         <span>
           Gauge length <b>{fmt(l, 2)}</b>
         </span>

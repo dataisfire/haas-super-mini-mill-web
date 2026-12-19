@@ -1,0 +1,58 @@
+/* Pendant finish adapted to Eugene's supplied NGC reference. */
+.case.eugene-pendant .metal-face {
+  --engrave: #eef2f5;
+  background:
+    repeating-conic-gradient(#ffffff07 0 25%, #00000035 0 50%) 0 0/5px 5px,
+    repeating-linear-gradient(45deg, #2e3235 0 2px, #1b1f22 2px 4px);
+  box-shadow:
+    inset 0 1px 2px 1px #b7c0c6,
+    inset 0 -0.32cqw 0.3cqw #0b0f12,
+    inset 0 0 0 1px #393f46;
+}
+.case.eugene-pendant .badge {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.case.eugene-pendant .badge > div {
+  display: none;
+}
+.case.eugene-pendant .badge svg {
+  color: white;
+  filter: drop-shadow(0 2px 1px #0008);
+}
+.case.eugene-pendant .wheel-readout:not(.engaged) {
+  color: #eef2f5;
+  text-shadow: 0 1px 2px black;
+}
+.case.eugene-pendant .wheel-area {
+  color: #eef2f5;
+}
+.case.eugene-pendant .wheel-area .mpg-face {
+  color: #172129;
+}
+.case.eugene-pendant .key {
+  color: #13202b;
+}
+.case.eugene-pendant .key.selected {
+  box-shadow:
+    inset 0 0 0 2px #fff9,
+    0 0 0 1px #0876c9;
+  background: linear-gradient(#78d6ff, #2389c4);
+}
+.case.eugene-pendant :is(.engraved, .key-label, .key-caption) {
+  text-shadow: 0 1px 2px #000;
+  color: #eef2f5;
+}
+.eugene-catalog {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 15px;
+  font-size: 13px;
+}
+.eugene-catalog select {
+  max-width: 100%;
+  padding: 9px;
+  border: 1px solid #a5b6c9;
+  border-radius: 5px;
+}

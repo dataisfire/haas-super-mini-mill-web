@@ -1,3 +1,5 @@
+import { referenceTool } from './eugeneTool'
+import { sourceAssembly } from '../cnc/toolLibrary'
 import short from './cad/04-0008.json'
 import long from './cad/04-0009.json'
 import { shankDiameter, type Tool } from '../cnc/machine'
@@ -44,11 +46,28 @@ function face(radius: number) {
 }
 const models = { ER32: [nut, body], ER25: short.map(geometry), ER25L: long.map(geometry) }
 export function holder(g: T.Group) {
+  const normal = new T.Group()
+  g.add(normal)
+  const owner = g
+  g = normal
+  let custom: T.Group | undefined, prior: string | undefined
   const shell = mesh(g, m.steel, body)
   const outer = mesh(g, m.gunmetal, nut)
   mesh(g, m.chrome, stud)
   const collet = mesh(g, m.satin, face(6))
   return (tool: Tool) => {
+    const signature = JSON.stringify(tool)
+    if (prior !== signature) {
+      if (custom) {
+        custom.removeFromParent()
+        custom = undefined
+      }
+      const src = sourceAssembly(tool)
+      if (src) custom = referenceTool(owner, src)
+      normal.visible = !src
+      prior = signature
+    }
+    if (custom) return
     const holder = tool.holder ?? 'ER32'
     const [n, b] = models[holder]
     shell.geometry = b

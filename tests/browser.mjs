@@ -71,6 +71,7 @@ async function open(options) {
   if (offline) await page.context().setOffline(true)
   await page.goto(url, { waitUntil: 'networkidle' })
   await waitStatus(page, 'Ready')
+  await page.locator('.world[data-machine-cad="ready"]').waitFor({ timeout: 30000 })
   await page.evaluate(() => document.fonts.ready)
   assert.ok(await page.locator('.world canvas').evaluate((el) => !!el.getContext('webgl2')))
   assert.equal(await page.locator('.view-error').count(), 0)
@@ -554,9 +555,32 @@ async function workshop() {
   assert.ok(await page.evaluate(() => window.voices > 3), 'Expected spindle and exchange audio voices')
   await page.close()
 }
+async function vpsIntegration() {
+  const page = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+  try {
+    await button(page, 'Workshop')
+    await page.locator('.workshop nav').getByRole('button', { name: 'VPS', exact: true }).click()
+    await page.locator('.vd-list tr').filter({ hasText: /^VPS/ }).dblclick()
+    await page
+      .locator('.vd-list tr')
+      .filter({ hasText: /Face Milling/i })
+      .dblclick()
+    await page.getByRole('button', { name: /Generate Gcode/ }).click()
+    await button(page, 'Output to MDI')
+    await page.locator('.vps-message').filter({ hasText: 'VPS code is in MDI' }).waitFor()
+    await button(page, 'Close')
+    assert.match(await screen(page).innerText(), /FACE MILLING/)
+    await shot(page, 'vps-mdi')
+    console.log('VPS directory, face-milling form and generated MDI program passed')
+  } finally {
+    await page.close()
+  }
+}
 try {
-  if (process.argv.includes('--advanced')) await advanced(open, shot)
+  if (process.argv.includes('--vps')) await vpsIntegration()
+  else if (process.argv.includes('--advanced')) await advanced(open, shot)
   else {
+    await vpsIntegration()
     await workshop()
     await desktop()
     if (!offline) await mobile()

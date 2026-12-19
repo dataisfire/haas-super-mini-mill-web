@@ -1,3 +1,4 @@
+import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { toolSetter } from './toolSetter'
 import { coolantFilm, surface as finishMaterial } from './surfaces'
 import { layerGeometry } from './solid'
@@ -306,6 +307,18 @@ export function table(parent: T.Group, stock: Stock) {
   const cross = group(parent, 0, SMM.tableHeight, 0)
   const slide = group(cross)
   const body = group(slide)
+  const cad = cadAssembly(
+    slide,
+    (_, i) => i === 65,
+    new T.Vector3(-CAD_DATUM.tableX, -CAD_DATUM.tableY, -CAD_DATUM.tableZ),
+  )
+  cad.ready
+    .then(() => {
+      body.visible = false
+    })
+    .catch(() => {
+      cad.group.visible = false
+    })
   // MLD page 6, section B-B. The visible T-slots have a narrow throat
   // and a wider cavity underneath. The last 20 mm at either end are caps.
   const { width: w, depth: d, undercut, throat, slot, undercutDepth, railLength } = SMM.table
@@ -396,7 +409,7 @@ export function table(parent: T.Group, stock: Stock) {
   )
   batch(saddle)
   batch(body)
-  contact(slide, 191, 490, 0, 0.25, 74, 0.67, 0.32)
+  contact(slide, 219, 512, 0, 0.6, 74, 0.78, 0.32)
   for (const x of VISE.mountCenters) contact(slide, 65, 85, x, 0.28, 0, 0.58, 0.45)
   const setterShadow = group(slide)
   contact(setterShadow, 82, 82, PROBE.baseX, 0.25, -PROBE.baseY, 0.72, 0.34)
@@ -473,6 +486,14 @@ export function interior(parent: T.Group) {
     )
     const slope = box(base, m.steel, sign > 0 ? 381 : 620, 25, 890, sign > 0 ? 597 : -692, 576, 45, 2)
     slope.rotation.z = sign * 0.22
+    for (let j = 0; j < 7; j++) {
+      const rib = box(base, m.gunmetal, 6, 5, 722, 0, 0, 0, 1)
+      rib.rotation.copy(slope.rotation)
+      rib.position
+        .set(sign * (j - 3) * 34, 13, 0)
+        .applyQuaternion(slope.quaternion)
+        .add(slope.position)
+    }
     box(base, m.dark, 70, 1290, 83, sign * 341, 1131, -437, 3)
     box(base, m.chrome, 22, 1286, 6, sign * 317, 1130, -393, 2)
     for (let i = 0; i < 16; i++) bolt(base, sign * 336, 572 + i * 78, -394, 5)
@@ -492,6 +513,7 @@ export function interior(parent: T.Group) {
     box(base, m.gunmetal, 345, 44, 49, sign * 572, y, -403, 6)
     box(base, lens, 324, 35, 23, sign * 572, y - 4, -376, 7)
   }
+
   batch(base)
   const auger = group(parent, -135, 452, 455)
   cylinder(auger, m.gunmetal, 30, 1700).rotation.z = Math.PI / 2
@@ -502,5 +524,5 @@ export function interior(parent: T.Group) {
     ),
   )
   mesh(auger, m.steel, new T.TubeGeometry(helix, 520, 8, 7))
-  return { auger, lens }
+  return { auger, lens, base }
 }

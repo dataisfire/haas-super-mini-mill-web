@@ -1,0 +1,30 @@
+{
+  "before": "CAD INTEGRATION",
+  "after": "DOOR CLEARANCE",
+  "rows": [
+    [
+      "Machine",
+      300,
+      396,
+      "Door and enclosure",
+      "The door now clears the front panels and the old interior no longer protrudes through the shell.",
+      144,
+      110,
+      {
+        "span": 600
+      }
+    ],
+    [
+      "Machine",
+      746,
+      376,
+      "Pendant lettering",
+      "White lettering makes the emergency stop and power labels readable against the dark face.",
+      65,
+      49,
+      {
+        "span": 360
+      }
+    ]
+  ]
+}

@@ -8,13 +8,32 @@ import { checkedProfile, nominal } from './twin'
 export function toolError(t: Tool) {
   if (
     !['ER25', 'ER25L', 'ER32'].includes(t.holder ?? 'ER32') ||
-    !['End Mill', 'Ball Mill', 'Drill', 'Slot Mill', 'Tap'].includes(t.kind)
+    ![
+      'End Mill',
+      'Ball Mill',
+      'Drill',
+      'Slot Mill',
+      'Tap',
+      'Face Mill',
+      'Chamfer Mill',
+      'Spot Drill',
+      'Reamer',
+    ].includes(t.kind)
   )
     return 'Unknown tool type.'
-  const limit = t.holder && t.holder !== 'ER32' ? 16 : 20
+  if (
+    t.reference !== undefined &&
+    (!Number.isInteger(t.reference) || t.reference < 0 || t.reference > 18 || !t.holderSteps || !t.gauge)
+  )
+    return 'Invalid reference assembly.'
+  const limit = t.reference !== undefined ? 63.5 : t.holder && t.holder !== 'ER32' ? 16 : 20
   if (t.shankDiameter !== undefined && !(t.shankDiameter >= 1 && t.shankDiameter <= limit))
     return 'Shank is outside the collet range.'
-  if (t.pointAngle !== undefined && (t.kind !== 'Drill' || !(t.pointAngle >= 60 && t.pointAngle <= 180)))
+  if (
+    t.pointAngle !== undefined &&
+    (!['Drill', 'Spot Drill', 'Chamfer Mill'].includes(t.kind) ||
+      !(t.pointAngle >= 60 && t.pointAngle <= 180))
+  )
     return 'Unsupported drill point angle.'
   if (t.kind === 'Slot Mill' && (t.cutLength !== undefined || t.shankDiameter !== undefined))
     return 'The slot mill uses a fixed 4 mm head and a proportional neck.'
@@ -29,7 +48,14 @@ export function toolError(t: Tool) {
   if (!(t.diameter >= 2 && t.diameter <= limit) || (t.kind === 'Slot Mill' && t.diameter < 8))
     return 'Choose a diameter from ' + (t.kind === 'Slot Mill' ? 8 : 2) + ' to ' + limit + ' mm.'
   if (!Number.isInteger(t.flutes) || t.flutes < 1 || t.flutes > 8) return 'Choose 1 to 8 cutting edges.'
-  if (!(t.length >= projection(t) + Math.max(12, t.diameter) && t.length <= 177.8))
+  if (!(
+    t.length >=
+      projection(t) +
+        Math.max(
+          12,
+          t.reference !== undefined ? Math.min(t.diameter, t.cutLength ?? t.diameter) : t.diameter,
+        ) && t.length <= 177.8
+  ))
     return 'Check stickout and the 177.8 mm overall limit.'
   return ''
 }

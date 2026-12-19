@@ -1,3 +1,4 @@
+import { VPS } from '../ui/eugene/VPS'
 import { Alarms, Macros, Tabs } from './Registers'
 import { SETTINGS } from '../cnc/settings'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -706,7 +707,11 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
         </div>
         <Program s={s} />
         <div className={'display-content ' + s.display}>
-          <PaneContent s={s} />
+          {s.vpsOpen && s.mode === 'EDIT' && s.display === 'program' ? (
+            <VPS s={s} pendant />
+          ) : (
+            <PaneContent s={s} />
+          )}
         </div>
         <Monitor s={s} />
         <div className="lcd-icons">

@@ -1,6 +1,8 @@
+import { referenceCoolant } from './referenceCoolant'
+import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
-import { group, box, bolt, profile, batch, cylinder, m, metal, tube, decal, mesh, canvasMap } from './parts'
+import { group, box, bolt, profile, batch, cylinder, m, metal, decal, mesh } from './parts'
 import { towerBadge, warnings } from './labels'
 import { sideMountChanger } from './smtc'
 import {
@@ -19,7 +21,7 @@ import { holder, shank } from './tooling'
 function cutter(parent: T.Group, index: number) {
   const g = group(parent)
   const tool = TOOLS[index - 1]
-  if (!tool) return g
+  if (!tool || tool.reference !== undefined) return g
   const r = tool.diameter / 2
   const start = projection(tool) - 1.5
   const length = tool.length - start
@@ -181,6 +183,14 @@ function cartridge(parent: T.Group) {
   batch(g)
   return g
 }
+// Gauge-plane coordinates shared by the hose tips and coolant jets.
+const outlets = [
+  [55, -54, -51],
+  [-55, -54, -51],
+  [96, 24, 24],
+  [-96, 24, 24],
+  [-46, 24, 88],
+]
 function nose(parent: T.Group) {
   const g = group(parent)
   sleeve(g, m.satin, 110, 13, 48, 110)
@@ -195,33 +205,37 @@ function nose(parent: T.Group) {
     plate.rotation.y = a
     box(plate, m.rubber, 2, 4, 3, 0, 5, 66)
   }
-  // Loc-Line style segmented coolant hoses.
-  for (const sign of [-1, 1]) {
-    const path = new T.CatmullRomCurve3([
-      new T.Vector3(121 * sign, 54, -82),
-      new T.Vector3(119 * sign, 17, -91),
-      new T.Vector3(101 * sign, -14, -91),
-      new T.Vector3(73 * sign, -37, -68),
-    ])
-    cylinder(g, m.brass, 13, 22, 121 * sign, 38, -82, 13, 6)
-    for (let j = 0; j < 10; j++) {
-      const t = (j + 2) / 12
-      const o = cylinder(g, m.blue, 12, 12, 0, 0, 0, 8, 14)
-      o.position.copy(path.getPointAt(t))
-      o.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), path.getTangentAt(t))
+  for (const [x, y, z] of outlets) {
+    const tip = new T.Vector3(x, y, z)
+    const axis = new T.Vector3(x, 100 + y, z).normalize()
+    const root = tip.clone().addScaledVector(axis, 23)
+    const stem = new T.Vector3(x, 0, z).normalize().multiplyScalar(106)
+    stem.y = 77
+    const path =
+      z < 0
+        ? new T.CatmullRomCurve3([
+            stem,
+            new T.Vector3(Math.sign(x) * 118, 0, -91),
+            new T.Vector3(Math.sign(x) * 102, -27, -91),
+            root,
+          ])
+        : new T.QuadraticBezierCurve3(stem, new T.Vector3(x * 1.48, 28, z * 1.48), root)
+    cylinder(g, m.brass, 10, 16, stem.x, 77, stem.z, 10, 6)
+    const links = Math.ceil(path.getLength() / 10)
+    for (let j = 0; j < links; j++) {
+      const t = (j + 0.5) / links
+      const link = cylinder(g, m.blue, 10, 13, 0, 0, 0, 7, 16)
+      link.position.copy(path.getPointAt(t))
+      link.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), path.getTangentAt(t))
     }
-    const nozzle = cylinder(g, m.orange, 11, 29, 64 * sign, -43, -60, 5, 16)
-    nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(sign, 0.7, -1).normalize())
-    const orifice = cylinder(g, m.black, 3.45, 0.16, 0, 0, 0, 3.45, 20)
-    orifice.quaternion.copy(nozzle.quaternion)
-    orifice.position.set(0, -14.54, 0).applyQuaternion(nozzle.quaternion).add(nozzle.position)
-    tube(g, m.rubber, 10, [
-      [sign * 86, 142, -38],
-      [sign * 118, 155, -165],
-      [sign * 105, 204, -300],
-      [sign * 94, 225, -386],
-    ])
+    const nozzle = cylinder(g, m.orange, 9, 23, 0, 0, 0, 4.6, 20)
+    nozzle.position.lerpVectors(tip, root, 0.5)
+    nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis)
+    const bore = cylinder(g, m.black, 3.4, 0.2)
+    bore.position.copy(tip)
+    bore.quaternion.copy(nozzle.quaternion)
   }
+  cylinder(g, m.cast, 82, 40, 0, 69, 0, 82, 64)
   batch(g)
   return g
 }
@@ -257,104 +271,25 @@ function energyChain(parent: T.Group) {
   }
 }
 
-function coolant(parent: T.Group) {
-  const g = group(parent)
-  const pos = new T.BufferAttribute(new Float32Array(840 * 3), 3)
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', pos)
-  const dot = canvasMap(32, 32, (c) => {
-    const grad = c.createRadialGradient(16, 16, 1, 16, 16, 15)
-    grad.addColorStop(0, '#fff')
-    grad.addColorStop(1, '#fff0')
-    c.fillStyle = grad
-    c.fillRect(0, 0, 32, 32)
-  })
-  const mat = new T.PointsMaterial({
-    color: 0xd1f2ff,
-    size: 6,
-    opacity: 0.85,
-    transparent: true,
-    depthWrite: false,
-    map: dot,
-  })
-  const stream = new T.Points(geo, mat)
-  stream.frustumCulled = false
-  g.add(stream)
-  const water = new T.MeshStandardMaterial({
-    color: 0xa9dcfa,
-    metalness: 0.34,
-    roughness: 0.1,
-    transparent: true,
-    opacity: 0.36,
-    depthWrite: false,
-  })
-  const jets = [-1, 1].map((sign) => {
-    const nozzle = group(g, sign * 56, -48, -51)
-    tube(
-      nozzle,
-      water,
-      3.1,
-      [
-        [0, 0, 0],
-        [-22 * sign, -16, 20],
-        [-47 * sign, -42, 43],
-        [-56 * sign, -57, 51],
-      ],
-      14,
-    )
-    return nozzle
-  })
-  const seeds = Array.from({ length: pos.count }, (_, i) => Math.abs(Math.sin(i * 13.257) * 635.2) % 1)
-  let clock = 0
-  return (s: Controller, dt: number) => {
-    g.visible = s.modal.coolant
-    if (!g.visible) return
-    clock += dt
-    const length = s.workProbeMounted ? s.stock.twin.sensorLength : (s.cutter?.length ?? 0)
-    const p = s.physical
-    const impact = s.stock.sample(p.x, p.y)
-    const height = Math.max(1, length - 48 + p.z - (impact?.z ?? -s.stock.top))
-    for (const jet of jets) jet.scale.y = height / 57
-    for (let i = 0; i < pos.count; i++) {
-      const sign = i % 2 ? 1 : -1
-      const seed = seeds[i]
-      const f = (i * 0.618 + clock * (3 + seed)) % 1
-      const a = i * 31.49
-      let x, y, z
-      if (f < 0.65) {
-        const v = f / 0.65
-        const spread = (1.5 + v * 5) * seed
-        x = 56 * sign * (1 - v) + Math.sin(a) * spread
-        z = -51 * (1 - v) + Math.cos(a) * spread
-        y = -48 - height * (0.67 * v + 0.33 * v * v)
-      } else {
-        const v = (f - 0.65) / 0.35
-        const radius = 5 + v * (22 + seed * 32)
-        x = radius * Math.sin(a)
-        z = radius * Math.cos(a)
-        const air = !impact
-        y = -48 - height + (air ? -v * 110 : v * (1 - v) * (7 + seed * 34) - v * v * 8)
-      }
-      if (i % 4 === 0 && impact) {
-        // Carry the fluid film across the sampled surface and drop it past the free edge.
-        const side = i % 8 === 0 ? 1 : -1
-        const reach = s.stock.halfX - side * p.x
-        const distance = f * (reach + 38)
-        x = side * distance
-        z = Math.sin(a) * Math.min(28, distance * 0.35)
-        const surface = s.stock.sample(p.x + x, p.y - z)
-        const fall = Math.max(0, distance - reach) / 190
-        y = -length - p.z + (surface ? surface.z + 0.4 + seed * 0.55 : -4905 * fall * fall)
-      }
-      pos.setXYZ(i, x, y, z)
-    }
-    pos.needsUpdate = true
-  }
-}
-
 export function spindle(parent: T.Group) {
   const moving = group(parent)
   const housing = head(moving)
+  const cadHead = cadAssembly(
+    moving,
+    (_, i) => i >= 79 && i <= 135 && !(i >= 89 && i <= 91) && !(i >= 104 && i <= 124),
+    new T.Vector3(0, -781.1, -CAD_DATUM.spindleZ),
+  )
+  let cadReady = false
+  cadHead.ready
+    .then(() => {
+      cadReady = true
+      housing.visible = false
+      trim.visible = !inner.visible
+      cadHead.group.visible = !inner.visible
+    })
+    .catch(() => {
+      cadHead.group.visible = false
+    })
   const inner = cartridge(moving)
   const tipAssembly = nose(moving)
   // Reuse the same 31 cutter meshes during a transfer. Only the two
@@ -373,24 +308,34 @@ export function spindle(parent: T.Group) {
   const fitted = TOOLS.slice()
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
   const chain = energyChain(parent)
+  const trim = group(moving)
+  trim.visible = false
+  decal(trim, warnings(), 127, 110, 0, 242, 118)
+  decal(trim, towerBadge(), 175, 172, 0, 753, 118)
+  box(trim, m.carbon, 206, 50, 200, 0, 936, -175, 6)
+  box(parent, m.carbon, 210, 165, 195, 0, 1970, -692, 6)
   const changer = sideMountChanger(parent)
   let startYaw = 0
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
-  const updateWater = coolant(moving)
+  const updateWater = referenceCoolant(moving, outlets)
   return {
     moving,
     cutaway(open: boolean) {
-      housing.visible = changer.shroud.visible = !open
+      housing.visible = !cadReady && !open
+      cadHead.group.visible = cadReady && !open
+      changer.shroud.visible = !open
       inner.visible = open
+      trim.visible = !open && cadReady
     },
     update(s: Controller, dt: number) {
       const pose = changer.update(s, dt)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
-      chain(s.machine.z, moving.visible && housing.visible)
+      chain(s.machine.z, moving.visible && !inner.visible)
       if (s.toolChange > 0) shaft.rotation.y = startYaw * (1 - T.MathUtils.smoothstep(s.toolChange, 0, 0.23))
       else {
-        shaft.rotation.y -= Math.sign(s.actualRpm) * dt * Math.min(38, (Math.abs(s.actualRpm) * Math.PI) / 30)
+        shaft.rotation.y -= (s.actualRpm * dt * s.speed * Math.PI) / 30
+        shaft.rotation.y = T.MathUtils.euclideanModulo(shaft.rotation.y, Math.PI * 2)
         startYaw = Math.atan2(Math.sin(shaft.rotation.y), Math.cos(shaft.rotation.y))
       }
       const target = s.segment?.tool ?? s.modal.tool

@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { enclosure } from './enclosure'
+import { enclosure, windowSplash, machinePanel } from './enclosure'
+import { cadShell } from './machineCAD'
 import { interior, table } from './table'
 import { spindle } from './spindle'
 import { studio } from './studio'
 import { previewLines } from './toolpath'
 import { chips } from './chips'
+import { enclosureDebris } from './enclosureDebris'
 import { group, ring } from './parts'
 import { projection, SMM, TOOLS, clamp, type Point } from '../cnc/machine'
 import type { MachineState } from './monitor'
@@ -55,12 +57,30 @@ export function createWorld(
   const studioScene = studio(scene, renderer, software)
   const body = group(scene)
   const outer = enclosure(body)
+  host.dataset.machineCad = 'loading'
+  const cad = cadShell(body)
+  let cadReady = false
+  cad.outer.visible = cad.fixed.visible = false
+  const updateCADPanel = machinePanel(cad.outer)
+  const updateCADGlass = windowSplash(cad.door, [510, 815, -70.7, 1282.7, 557.8])
+  cad.ready
+    .then(() => {
+      cadReady = true
+      host.dataset.machineCad = 'ready'
+      dirty = true
+    })
+    .catch((error: unknown) => {
+      console.error('Machine CAD could not be loaded', error)
+      cad.outer.visible = cad.fixed.visible = false
+      host.dataset.machineCad = 'error'
+    })
   const inside = group(body)
-  const { auger, lens } = interior(inside)
+  const { auger, lens, base } = interior(inside)
   const work = table(inside, s.stock)
   const head = spindle(inside)
   const path = previewLines(work.trace)
   const updateChips = chips(work.part)
+  const updateDebris = enclosureDebris(body, work.part)
   const warning = new T.Mesh(
     new T.SphereGeometry(1, 32, 20),
     new T.MeshBasicMaterial({
@@ -161,6 +181,7 @@ export function createWorld(
     })
   }
   controls.addEventListener('change', setDirty)
+  window.addEventListener('smm-scene-update', setDirty)
   controls.addEventListener('start', () => {
     transition = 0
     s.cinematic = false
@@ -188,18 +209,18 @@ export function createWorld(
     } else if (view === 'inside') {
       offset.set(0.46, 0.37, 1)
       target.set(-56, 1070, 0)
-      v = 995
-      h = 1490
+      v = 1100
+      h = 1640
     } else if (view === 'tool' && s.probing && !s.workCycle) {
       offset.set(0.25, 0.2, 1)
       target.set(38, SMM.tableHeight + s.stock.twin.setterZ - 37, 0)
       v = 200
       h = 200
     } else if (view === 'tool') {
-      offset.set(0.4, 0.51, 1)
-      target.set(-p.x * 0.57, stockY + 23, p.y * 0.57)
-      v = Math.max(240, 160 + s.stock.blank.height + (s.stock.blank.depth - 100) / 2)
-      h = Math.max(322, s.stock.blank.width + 135)
+      offset.set(0.48, 0.65, 1)
+      target.set(-p.x * 0.57, stockY + 8, p.y * 0.57)
+      v = Math.max(272, 180 + s.stock.blank.height + (s.stock.blank.depth - 100) / 2)
+      h = Math.max(365, s.stock.blank.width + 135)
     } else {
       offset.set(0, 1, 0.00001)
       target.set(-p.x, stockY, p.y)
@@ -229,7 +250,9 @@ export function createWorld(
     elapsed = 0
     dirty = true
     lastWork.set(s.physical.x, 0, s.physical.y)
-    outer.group.visible = view === 'machine'
+    outer.group.visible = !cadReady && view === 'machine'
+    cad.outer.visible = cadReady && view === 'machine'
+    cad.fixed.visible = cadReady
     head.cutaway(view === 'changer')
     head.moving.visible = view !== 'top'
     indicator.visible = view === 'top'
@@ -291,7 +314,7 @@ export function createWorld(
       return
     }
     if (view !== 'machine') return
-    const selection = hit.intersectObject(outer.group)[0]
+    const selection = hit.intersectObject(cadReady ? cad.outer : outer.group)[0]
     let obj: T.Object3D | null | undefined = selection?.object
     while (obj && !obj.userData.action) obj = obj.parent
     if (obj?.userData.action === 'panel') {
@@ -390,10 +413,18 @@ export function createWorld(
         coolant ? 65 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
       )
     }
-    renderer.toneMappingExposure = s.cinematic ? 1.08 : 1.03
-    const glass = outer.update(s)
+    renderer.toneMappingExposure = s.cinematic ? 1.03 : view === 'machine' ? 0.91 : 0.99
+    outer.group.visible = !cadReady && view === 'machine'
+    cad.outer.visible = cadReady && view === 'machine'
+    cad.fixed.visible = cadReady
+    base.visible = !cad.outer.visible
+    auger.visible = !cad.outer.visible
+    cad.update(s.door * s.door * (3 - 2 * s.door))
+    if (cad.outer.visible) updateCADPanel(s)
+    const glass = cadReady ? updateCADGlass(s) && cad.outer.visible : outer.update(s)
     const drying = work.update(s)
-    drifting = updateChips(s, interval, view === 'top' && !!points) || drying || glass
+    const debris = updateDebris(s, interval)
+    drifting = updateChips(s, interval, view === 'top' && !!points) || debris || drying || glass
     head.update(s, dt)
     auger.rotation.x += s.auger * dt * 2.5
     path(s.plan ?? planned, trace)
@@ -435,6 +466,7 @@ export function createWorld(
     dispose() {
       if (fence) gl.deleteSync(fence)
       unsubscribe()
+      window.removeEventListener('smm-scene-update', setDirty)
       observer.disconnect()
       controls.dispose()
       canvas.removeEventListener('pointerdown', press)

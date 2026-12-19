@@ -403,7 +403,7 @@ function makeDoor(parent: T.Group) {
   return d
 }
 
-function windowSplash(door: T.Group) {
+export function windowSplash(door: T.Group, frame?: [number, number, number, number, number]) {
   // Accumulated spray moves with the door. Generate the droplet mask once,
   // then change its opacity without uploading textures at every frame.
   const map = canvasMap(512, 768, (c) => {
@@ -432,7 +432,8 @@ function windowSplash(door: T.Group) {
       c.fill()
     }
   })
-  const drops = decal(door, map, 458, 705, (doorL + doorR) / 2, 1292, front - 73, false)
+  const f = frame ?? [458, 705, (doorL + doorR) / 2, 1292, front - 73]
+  const drops = decal(door, map, f[0], f[1], f[2], f[3], f[4], false)
   drops.renderOrder = 1
   let wet = 0,
     clean = 0,
@@ -452,7 +453,7 @@ function windowSplash(door: T.Group) {
   }
 }
 
-function machinePanel(parent: T.Group) {
+export function machinePanel(parent: T.Group) {
   const g = group(parent, 540, 1468, 810)
   g.rotation.y = -0.07
   g.scale.setScalar(0.98)

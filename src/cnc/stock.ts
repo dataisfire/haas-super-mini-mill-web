@@ -8,6 +8,7 @@ import {
   AXES,
   DEFAULT_BLANK,
   drillSlope,
+  projection,
   fluteLength,
   HOLDER,
   MATERIALS,
@@ -88,8 +89,20 @@ const assemblies = {
     HOLDER.nose,
   ],
 }
-export const holderSections = (tool: Tool | undefined) =>
-  tool ? assemblies[tool.holder ?? 'ER32'] : noseOnly
+export const holderSections = (tool: Tool | undefined) => {
+  if (tool?.holderSteps) {
+    let y = -projection(tool)
+    return [
+      ...tool.holderSteps.flatMap(([height, lo, hi]) => {
+        const lower = -y
+        y += height
+        return lower > 0 ? [{ radius: Math.max(lo, hi) / 2, projection: lower }] : []
+      }),
+      HOLDER.nose,
+    ]
+  }
+  return tool ? assemblies[tool.holder ?? 'ER32'] : noseOnly
+}
 
 function sections(tool: Tool | undefined) {
   const holder = holderSections(tool)
@@ -107,6 +120,15 @@ const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
   [0, 0, -28, 85, 'Spindle housing'],
   [0, 0, -41, 110, 'Spindle skirt'],
+  ...[
+    [96, -24],
+    [-96, -24],
+    [-46, -88],
+  ].flatMap(([x, y]) => [
+    [x, y, -20, 6, 'Coolant tip'] as const,
+    [x * 1.1, y * 1.1, -27, 10, 'Coolant nozzle'] as const,
+    [x * 1.18, y * 1.18, -38, 12, 'Coolant hose'] as const,
+  ]),
   ...([-1, 1] as const).flatMap((side) => [
     [55 * side, 51, 54, 6, 'Coolant tip'] as const,
     [65 * side, 60, 49, 11, 'Coolant nozzle'] as const,
@@ -437,7 +459,8 @@ export class Stock {
     const len2 = dx * dx + dy * dy,
       len = Math.sqrt(len2)
     const slope = len > 0 ? dz / len : 0
-    const DRILL_SLOPE = cutter?.kind === 'Drill' ? drillSlope(cutter) : 0
+    const DRILL_SLOPE =
+      cutter && ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(cutter.kind) ? drillSlope(cutter) : 0
     const { halfX, halfY, cols, rows, pitchX, pitchY } = this
     const endX = from.x + dx * limit,
       endY = from.y + dy * limit
@@ -471,7 +494,8 @@ export class Stock {
         }
         const d2 = normal2 + len2 * (t - projected) ** 2
         let depth = from.z + dz * t
-        if (cutter?.kind === 'Drill') depth += Math.sqrt(d2) * DRILL_SLOPE
+        if (cutter && ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(cutter.kind))
+          depth += Math.sqrt(d2) * DRILL_SLOPE
         if (cutter?.kind === 'Ball Mill') depth += r - Math.sqrt(Math.max(0, r * r - d2))
         // A wide part may overhang the vise. No material exists below its base.
         depth = Math.fround(Math.max(-this.blank.height, depth))

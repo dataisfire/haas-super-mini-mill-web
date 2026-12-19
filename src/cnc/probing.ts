@@ -16,6 +16,7 @@ export type SideMode =
   | 'channelX'
   | 'channelY'
   | 'align'
+  | 'sensorDiameter'
   | 'bore'
   | 'boss'
   | 'corner'
@@ -30,6 +31,8 @@ export const usesSensor = (mode?: Routine) =>
   !!mode &&
   [
     'surface',
+    'sensorLength',
+    'sensorDiameter',
     'rectPocket',
     'rectBoss',
     'webX',
@@ -49,8 +52,20 @@ export const usesSensor = (mode?: Routine) =>
     'rear',
   ].includes(mode)
 export type Touch = { axis: 'x' | 'y'; center: number; sign: number; across: number }
-export type ProbeOptions = { wcs?: number; depth?: number; span?: number; align?: boolean }
-export type Routine = SideMode | 'length' | 'calibrate' | 'diameter' | 'check' | 'surface'
+export type ProbeOptions = {
+  wcs?: number
+  depth?: number
+  span?: number
+  align?: boolean
+  shift?: Partial<Point>
+  corner?: number
+  tolerance?: number
+  knownLength?: number
+  standardDiameter?: number
+  x?: number
+  y?: number
+}
+export type Routine = SideMode | 'length' | 'calibrate' | 'diameter' | 'check' | 'surface' | 'sensorLength'
 export function probePath(
   mode: Routine,
   tool: number,
@@ -80,10 +95,10 @@ export function probePath(
   const code = ['G90 G80 G94 G00 G53 Z0.']
   let expected = z
   const touches: Touch[] = []
-  if (usesSensor(mode) && mode !== 'surface') {
+  if (usesSensor(mode) && mode !== 'surface' && mode !== 'sensorLength') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter before using T31.')
     const seed = stock.sample(x, y, true)
-    const inside = ['bore', 'rectPocket', 'channelX', 'channelY'].includes(mode)
+    const inside = ['bore', 'rectPocket', 'channelX', 'channelY', 'sensorDiameter'].includes(mode)
     const depth = options.depth ?? (inside && seed ? Math.min(r, -seed.z - r - 0.25) : r)
     const reach = depth + r
     if (
@@ -182,7 +197,7 @@ export function probePath(
       }
       // The first X pair can be a chord. Once Y is known, retouch through
       // the measured center before comparing the two round diameters.
-      if (mode === 'bore' || mode === 'boss') {
+      if (mode === 'bore' || mode === 'boss' || mode === 'sensorDiameter') {
         const centerY = (touches[2].center + touches[3].center) / 2 - base.y
         if (Math.abs(centerY - cy) > stock.pitchY / 2) for (const dir of [-1, 1]) touch('x', cx, centerY, dir)
       }
@@ -206,6 +221,17 @@ export function probePath(
       rapidZ(expected + 6),
       feedZ(expected, 120),
       rapidZ(expected + 1),
+      feedZ(expected, 30),
+      'G04 P0.35',
+      rapidZ(0),
+      'T' + tool + ' M06',
+    )
+  } else if (mode === 'sensorLength') {
+    expected = TABLE_CENTER.z + p.height + sensorLength
+    code.push(
+      'T' + WORK_SENSOR.slot + ' M06',
+      xy(mx, my),
+      rapidZ(expected + 6),
       feedZ(expected, 30),
       'G04 P0.35',
       rapidZ(0),

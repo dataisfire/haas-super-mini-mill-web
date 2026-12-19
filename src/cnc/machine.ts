@@ -156,7 +156,20 @@ export const HOLDER = {
 } as const
 export const DRILL_SLOPE = Math.tan((20 * Math.PI) / 180)
 export type Tool = {
-  kind: 'End Mill' | 'Drill' | 'Ball Mill' | 'Slot Mill' | 'Tap'
+  kind:
+    | 'End Mill'
+    | 'Drill'
+    | 'Ball Mill'
+    | 'Slot Mill'
+    | 'Tap'
+    | 'Face Mill'
+    | 'Chamfer Mill'
+    | 'Reamer'
+    | 'Spot Drill'
+  reference?: number
+  name?: string
+  gauge?: number
+  holderSteps?: number[][]
   pitch?: number
   hand?: 'left' | 'right'
   cutLength?: number
@@ -178,7 +191,7 @@ export const TOOLS: Tool[] = Array.from({ length: TOOL_COUNT }, (_, i) => {
   }
 })
 export const factoryTools = TOOLS.map((t) => ({ ...t }))
-export const projection = (t: Tool) => (t.holder === 'ER25L' ? 101.6 : 63.5)
+export const projection = (t: Tool) => t.gauge ?? (t.holder === 'ER25L' ? 101.6 : 63.5)
 export function fluteLength(t: Tool, id: number) {
   if (t.kind === 'Slot Mill') return 4
   if (t.cutLength !== undefined) return t.cutLength

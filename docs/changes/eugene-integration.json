@@ -1,0 +1,76 @@
+{
+  "before": "PREVIOUS BUILD · df8afd0",
+  "after": "2024 CAD + EUGENE INTEGRATION",
+  "rows": [
+    [
+      "Machine",
+      318,
+      403,
+      "Supplied January 2024 machine CAD",
+      "The enclosure now uses the supplied STEP assembly, including the door, side windows, base and cabinets.",
+      210,
+      255,
+      { "span": 660 }
+    ],
+    [
+      "Machine",
+      969,
+      423,
+      "Dark pendant finish",
+      "The pendant now uses Eugene's dark finish around the working display, handwheel and controls.",
+      279,
+      298,
+      { "span": 680 }
+    ],
+    [
+      "Inside",
+      681,
+      240,
+      "CAD spindle head",
+      "The moving spindle head now uses the supplied CAD housing around the retained spindle and coolant assembly.",
+      160,
+      140,
+      { "span": 580 }
+    ],
+    [
+      "Inside",
+      704,
+      597,
+      "CAD table and retained fixture",
+      "The supplied CAD table now carries the existing manufacturer vise, mounting hardware and right-hand tool setter.",
+      305,
+      115,
+      { "span": 850 }
+    ],
+    [
+      "SMTC",
+      584,
+      313,
+      "Reference magazine presentation",
+      "The magazine now uses the reference disk presentation while keeping the existing pocket assignments and SMTC cutaway.",
+      136,
+      175,
+      { "span": 540 }
+    ],
+    [
+      "Tooling",
+      679,
+      220,
+      "Reference tool catalogue",
+      "The Tooling panel now offers Eugene's cutting assemblies above the existing dimension and fit controls.",
+      275,
+      78,
+      { "span": 820 }
+    ],
+    [
+      "VPS",
+      684,
+      374,
+      "Reference VPS interface",
+      "The VPS tab now exposes the reference directory and forms for machining, probing, tool setting and calibration.",
+      285,
+      210,
+      { "span": 880 }
+    ]
+  ]
+}

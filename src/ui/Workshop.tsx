@@ -1,3 +1,4 @@
+import { eugeneTools, libraryTool } from '../cnc/toolLibrary'
 import {
   Box,
   Drill,
@@ -19,7 +20,8 @@ import {
 import { useState } from 'react'
 import type { Pendant } from '../panel/pendant'
 import { factoryTools, TOOLS, projection, fmt, type Tool, fluteLength } from '../cnc/machine'
-import { fit, generate, job, toolError } from '../cnc/jobs'
+import { fit, job, toolError } from '../cnc/jobs'
+import { VPS } from './eugene/VPS'
 import { ToolDiagram } from './ToolDiagram'
 import { Inspection } from './Inspection'
 import { actualTool } from '../cnc/dynamics'
@@ -93,6 +95,23 @@ function Tooling({ s }: Props) {
     physical = actualTool(id, s.dynamics.rack)!
   return (
     <>
+      <label className="eugene-catalog">
+        Eugene tool library
+        <select
+          aria-label="Eugene tool library"
+          value=""
+          onChange={(e) => {
+            if (e.target.value !== '') update(libraryTool(Number(e.target.value)))
+          }}
+        >
+          <option value="">Choose a reference assembly</option>
+          {eugeneTools.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.id + 1} · {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="job-fields">
         <ToolSelect id={id} select={select} />
         <label>
@@ -100,7 +119,13 @@ function Tooling({ s }: Props) {
           <select
             value={tool.holder ?? 'ER32'}
             onChange={(e) => {
-              const next = { ...tool, holder: e.target.value as Tool['holder'] }
+              const next = {
+                ...tool,
+                holder: e.target.value as Tool['holder'],
+                reference: undefined,
+                gauge: undefined,
+                holderSteps: undefined,
+              }
               update({ ...next, length: projection(next) + distance })
             }}
           >
@@ -117,6 +142,9 @@ function Tooling({ s }: Props) {
               update({
                 ...tool,
                 kind: e.target.value as Tool['kind'],
+                reference: undefined,
+                gauge: undefined,
+                holderSteps: undefined,
                 pitch: e.target.value === 'Tap' ? (tool.pitch ?? 1) : undefined,
                 hand: e.target.value === 'Tap' ? 'right' : undefined,
                 cutLength: undefined,
@@ -126,7 +154,17 @@ function Tooling({ s }: Props) {
               })
             }
           >
-            {['End Mill', 'Ball Mill', 'Drill', 'Slot Mill', 'Tap'].map((k) => (
+            {[
+              'End Mill',
+              'Ball Mill',
+              'Drill',
+              'Slot Mill',
+              'Tap',
+              'Face Mill',
+              'Chamfer Mill',
+              'Spot Drill',
+              'Reamer',
+            ].map((k) => (
               <option key={k}>{k}</option>
             ))}
           </select>
@@ -251,68 +289,6 @@ function Tooling({ s }: Props) {
         </button>
         <span role="status">{msg}</span>
       </div>
-    </>
-  )
-}
-function Templates({ s }: Props) {
-  const [kind, pick] = useState('Pocket'),
-    [id, select] = useState(1)
-  const [values, edit] = useState([60, 32, 4, 420, 3500, 6])
-  const [w, h, depth, feed, rpm, count] = values
-  let code = '',
-    error = ''
-  try {
-    code = generate(s, kind, id, w, h, depth, feed, rpm, count)
-  } catch (e) {
-    error = String(e)
-  }
-  return (
-    <>
-      <div className="job-fields">
-        <label>
-          VPS practice template
-          <select
-            value={kind}
-            onChange={(e) => {
-              pick(e.target.value)
-              select(e.target.value === 'Pocket' ? 1 : 2)
-            }}
-          >
-            {['Pocket', 'Bolt circle', 'Hole row'].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <ToolSelect id={id} select={select} />
-        {[
-          kind === 'Pocket' ? 'Width (mm)' : kind === 'Hole row' ? 'Span (mm)' : 'Pitch diameter (mm)',
-          'Height (mm)',
-          'Depth (mm)',
-          'Feed (mm/min)',
-          'Spindle RPM',
-          'Holes',
-        ].map((title, i) =>
-          (i === 1 && kind !== 'Pocket') || (i === 5 && kind === 'Pocket') ? null : (
-            <NumberField
-              key={i}
-              title={title}
-              value={values[i]}
-              change={(v) => edit(values.map((n, j) => (i === j ? v : n)))}
-            />
-          ),
-        )}
-      </div>
-      <p>
-        Centered on G54, Z zero at stock top. Output in {s.unit}. Check the tool, offsets and path in Graphics
-        before starting.
-      </p>
-      {error ? <p role="alert">{error}</p> : <pre>{code}</pre>}
-      <button
-        disabled={!code || !s.canConfigure}
-        onClick={() => s.addFile({ name: 'O07001.nc', text: code })}
-      >
-        Add to programs
-      </button>
     </>
   )
 }
@@ -455,7 +431,7 @@ export function Workshop({ s }: Props) {
         ) : tab === 'Workholding' ? (
           <Workholding s={s} />
         ) : tab === 'VPS' ? (
-          <Templates s={s} />
+          <VPS s={s} />
         ) : tab === 'Save / load' ? (
           <Store s={s} />
         ) : (

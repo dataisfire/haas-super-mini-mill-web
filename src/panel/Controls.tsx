@@ -17,6 +17,7 @@ import { type Pendant } from './pendant'
 import { type Axis, pad } from '../cnc/machine'
 import { Screen } from './Screen'
 import './controls.css'
+import './eugene.css'
 
 type Props = { s: Pendant }
 export function HMark({ className }: { className?: string }) {
@@ -299,7 +300,7 @@ const screws = [
 
 export function Controls({ s }: Props) {
   return (
-    <div className="case" aria-label="Haas NGC pendant">
+    <div className="case eugene-pendant" aria-label="Haas NGC pendant">
       <div className="metal-face">
         {screws.map(([x, y], i) => (
           <i

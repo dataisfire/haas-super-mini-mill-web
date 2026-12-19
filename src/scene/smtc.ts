@@ -1,3 +1,5 @@
+import { referenceTool } from './eugeneTool'
+import { sourceAssembly } from '../cnc/toolLibrary'
 import { workSensor } from './workSensor'
 import * as T from 'three'
 import { SMM, TOOLS, projection } from '../cnc/machine'
@@ -145,23 +147,17 @@ function doubleArm(parent: T.Group) {
 function drum(parent: T.Group) {
   const wheel = group(parent, pickupX, drumY, pickupZ)
   const disk = group(wheel)
+  // Disk and hub layout from Eugene's magazine, fitted to our measured
+  // pocket circle so the existing SMTC exchange lands on both tool axes.
   for (const [radius, depth, x, mat] of [
-    [352, 35, -71, m.gunmetal],
-    [348, 23, -45, m.steel],
-    [281, 11, -27, m.dark],
-    [259, 9, -18, m.satin],
-    [195, 12, -10, m.steel],
-    [65, 90, -6, m.gunmetal],
-    [52, 8, 42, m.satin],
-    [26, 10, 48, m.black],
+    [r + 8, 16, 92, m.ivory],
+    [r - 60, 6, 103, m.satin],
+    [80, 70, 120, m.gunmetal],
+    [34, 30, 168, m.chrome],
   ] as const)
     cylinder(disk, mat, radius, depth, x, 0, 0, radius, 96).rotation.z = Math.PI / 2
-  for (const radius of [79, 201, 255]) ring(disk, m.gunmetal, radius, 2, 0, 0, 0).rotation.y = Math.PI / 2
-  for (let i = 0; i < 8; i++) {
-    const a = (Math.PI * i) / 4
-    cylinder(disk, m.gunmetal, 22, 15, 4, 176 * Math.cos(a), 176 * Math.sin(a)).rotation.z = Math.PI / 2
-    bolt(disk, 14, 176 * Math.cos(a), 176 * Math.sin(a), 13, 'right')
-    bolt(disk, 1, 232 * Math.cos(a + 0.2), 232 * Math.sin(a + 0.2), 8, 'right')
+  for (const radius of [92, 161, 199, 254]) {
+    ring(disk, m.gunmetal, radius, 3, 106).rotation.y = Math.PI / 2
   }
   const stations = Array.from({ length: SMM.pockets }, (_, i) => {
     const a = i * pitch
@@ -206,7 +202,9 @@ function drum(parent: T.Group) {
     batch(extension)
     stored.add(extension)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
-    const pos = group(disk, 4, -244 * Math.cos(a), -244 * Math.sin(a))
+    const pos = group(disk, 108, -226 * Math.cos(a), -226 * Math.sin(a))
+    cylinder(disk, m.steel, 9, 9, 109, -184 * Math.cos(a), -184 * Math.sin(a), 9, 6).rotation.z = Math.PI / 2
+    cylinder(disk, m.carbon, 4, 2, 114, -184 * Math.cos(a), -184 * Math.sin(a), 4, 6).rotation.z = Math.PI / 2
     pos.rotation.x = a
     pos.rotation.order = 'XYZ'
     const map = canvasMap(64, 48, (c) => {
@@ -229,6 +227,7 @@ export function sideMountChanger(parent: T.Group) {
   const { wheel, stations } = drum(parent)
   const { arm, quill } = doubleArm(parent)
   const probe = workSensor(wheel)
+  const referenceModels = new Map<number, { key: string; mesh: T.Group }>()
   let index = 0
   let target = 0
   let start = 0
@@ -265,7 +264,30 @@ export function sideMountChanger(parent: T.Group) {
         const tool = TOOLS[number - 1]
         const mounted = !!tool && !(pose.carrying && i === active)
         const isProbe = number === TOOLS.length && (s.workProbeMounted || (s.probing && s.workCycle))
-        stored.visible = mounted && !isProbe
+        const descriptor = tool && sourceAssembly(tool)
+        const key = descriptor ? JSON.stringify(descriptor) : ''
+        let custom = referenceModels.get(i)
+        if (custom?.key !== key) {
+          if (custom) {
+            custom.mesh.traverse((obj) => {
+              if (obj instanceof T.Mesh) {
+                obj.geometry.dispose()
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+                mats.forEach((m) => m.dispose())
+              }
+            })
+            custom.mesh.removeFromParent()
+            referenceModels.delete(i)
+          }
+          if (descriptor) {
+            const item = referenceTool(pocket, descriptor)
+            item.position.copy(stored.position)
+            custom = { key, mesh: item }
+            referenceModels.set(i, custom)
+          }
+        }
+        if (custom) custom.mesh.visible = mounted && !isProbe
+        stored.visible = mounted && !isProbe && !descriptor
         if (mounted && isProbe) {
           if (probe.g.parent !== pocket) pocket.add(probe.g)
           probe.g.position.copy(stored.position)

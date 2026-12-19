@@ -7,6 +7,8 @@ import { download } from './Report'
 
 const routines: Record<Routine, string> = {
   surface: 'Top surface · Z',
+  sensorLength: 'Spindle probe length calibration',
+  sensorDiameter: 'Spindle probe ball calibration',
   bore: 'Bore · XY',
   boss: 'Circular boss · XY',
   rectPocket: 'Rectangular pocket · XY',
