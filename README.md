@@ -2,7 +2,7 @@
 
 **[Annotated comparison](docs/changes/proveout.png)** · **[Ten Workshop views](docs/changes/proveout-details.png)** · [Run a complete setup](docs/operation.md#workshop) · [Test results](docs/verification.md)
 
-This review build lives on `feature/setup-proveout`. Open the Windows HTML below for this version. GitHub Pages follows `main` and still serves the earlier release.
+**[Open the simulator on GitHub Pages](https://dataisfire.github.io/haas-super-mini-mill-web/)** and try **Workshop → Verify → Verify program** to check the sample on a copy of the stock.
 
 [Part verification changes](docs/changes/verification.png) · [Annotated Workshop views](docs/changes/verification-details.png) · [Workshop guide](docs/operation.md#workshop)
 
@@ -12,13 +12,11 @@ This review build lives on `feature/setup-proveout`. Open the Windows HTML below
 
 An independent Windows-local fork of [neka-nat/haasvf2-web](https://github.com/neka-nat/haasvf2-web/tree/422b43a) for the **redesigned 2024 Super Mini Mill (SMINIMILL)**. The simulator pairs a three-axis machine with a working control pendant, stock removal, a side-mount tool changer and an English guide.
 
-**[Open the public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Source on GitHub](https://github.com/dataisfire/haas-super-mini-mill-web)
-
 ![The enclosed Super Mini Mill with its operator pendant](docs/simulator.png)
 
 ## Open it on Windows
 
-Double-click **[Super-Mini-Mill-Simulator.html](release/Super-Mini-Mill-Simulator.html)** in the `release` folder. Use a modern Edge or Chrome browser with WebGL 2. The simulation runs from the file with no network, account, installer or server.
+For offline use, double-click **Super-Mini-Mill-Simulator.html** in the `release` folder. From a fresh checkout, run `npm.cmd ci` and `npm.cmd run standalone` to create it. Use a modern Edge or Chrome browser with WebGL 2. The simulation runs from the file with no network, account, installer or server.
 
 The supplied `release/references` folder holds local PDFs. Keep that folder beside the HTML for the offline links in **Machine specs → Haas sources**. The HTML alone contains the code, geometry, fonts, programs and notices. Online source links require a connection.
 

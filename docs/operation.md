@@ -1,6 +1,6 @@
 # Using the Super Mini Mill simulator
 
-Open `release/Super-Mini-Mill-Simulator.html` in Edge or Chrome. This guide covers the local setup review build. The default state is powered, homed, in millimeters and ready to run O01001.
+Open the [public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/) or the offline `release/Super-Mini-Mill-Simulator.html` file in Edge or Chrome. The default state is powered, homed, in millimeters and ready to run O01001.
 
 Use **CYCLE START** to run, **FEED HOLD** to pause, **RESET** to cancel and **Setup** to exchange stock. **Top → Measure surface** measures the pocket depth after the sample finishes. Choose **SMTC** to view a cutaway of the 30-pocket tool changer. **CURRENT COMMANDS → Tool Table** shows the spindle and numbered pockets. Enter a T number or P number in MDI and press **ATC FWD** to exchange tools.
 
