@@ -1,3 +1,4 @@
+import {validWork, WORK_COUNT, initialOffsets} from './machine'
 import { factoryTools, TOOLS, projection, type Tool, point, INCH, drillSlope, fluteLength } from './machine'
 import { Stock, setupCollision, blankError } from './stock'
 import { freshTool, freshRack } from './dynamics'
@@ -199,6 +200,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   if (
     !v ||
     blankError(v.blank) ||
+    !validWork(v.wcs) || ![6,WORK_COUNT].includes(v.offsets?.work?.length) ||
     v.tools.length !== factoryTools.length ||
     v.tools.some((t) => toolError(t)) ||
     !v.library[v.index]
@@ -228,6 +230,10 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.utilities = v.utilities ?? newService()
   s.pockets = v.pockets
   s.offsets = v.offsets
+  if (s.offsets.work.length < WORK_COUNT) {
+    s.offsets.work.push(...initialOffsets().work.slice(6))
+    if(s.offsets.angles) s.offsets.angles.push(...Array(WORK_COUNT - 6).fill(0))
+  }
   s.variables = v.variables ?? {}
   s.history = v.alarms ?? []
   s.memo = v.memo ?? ''

@@ -1,3 +1,4 @@
+import {workLabel, workId} from '../cnc/machine'
 import { VPS } from '../ui/eugene/VPS'
 import { Alarms, Macros, Tabs } from './Registers'
 import { SETTINGS } from '../cnc/settings'
@@ -197,6 +198,7 @@ function ProgramInfo({ s }: Props) {
           {t && !s.workProbeMounted && (
             <>
               <b>Ø{s.inch ? s.readout(t.diameter) : t.diameter}</b>
+              <span className="tool-life" data-low={s.dynamics.rack[m.tool-1]?.used>=.9}>Life {Math.max(0,100-Math.round(100*s.dynamics.rack[m.tool-1].used))}%</span>
               <EndMill index={m.tool} />
             </>
           )}
@@ -289,7 +291,8 @@ function Monitor({ s }: Props) {
         </Bar>
         <Data
           rows={[
-            [s.modal.spindle === -1 ? 'CCW RPM' : 'Actual', Math.round(Math.abs(s.actualRpm)) + ' RPM'],
+            [s.actualRpm<0?'CCW':s.actualRpm>0?'CW':'Stopped',Math.round(Math.abs(s.actualRpm))+' RPM'],
+            [s.rpm?'Target':'Orient',s.rpm?s.rpm+' RPM':fmt(s.spindleAngle,2)+'°'],
             ['Feedrate', s.feedReadout(s.feed)],
           ]}
         />
@@ -302,7 +305,7 @@ function Monitor({ s }: Props) {
       </div>
       <div className="pane readout">
         <Bar onClick={() => s.show('position')}>
-          Positions &nbsp; G{s.modal.wcs} {s.modal.h ? 'G43 H' + s.modal.h : ''}
+          Positions &nbsp; {workLabel(s.modal.wcs)} {s.modal.h ? 'G43 H' + s.modal.h : ''}
         </Bar>
         <div className="readout-axes">
           {AXES.map((a) => (
@@ -337,7 +340,7 @@ function Monitor({ s }: Props) {
 }
 function Positions({ s }: Props) {
   const sets: [string, Point][] = [
-    ['Work G' + s.modal.wcs, s.work],
+    ['Work ' + workLabel(s.modal.wcs), s.work],
     ['Operator', subtract(s.machine, s.operatorZero)],
     ['Machine', s.machine],
     ['Dist To Go', s.toGo],
@@ -404,7 +407,7 @@ function Positions({ s }: Props) {
 function Offsets({ s }: Props) {
   const work = s.offsetTab === 'work'
   const rows = work ? s.offsets.work : s.offsets.tools
-  const start = work ? 0 : Math.max(0, Math.min(s.row - 3, rows.length - 9))
+  const start = Math.max(0, Math.min(s.row - 3, rows.length - 9))
   return (
     <>
       <div className="lcd-tabs">
@@ -434,7 +437,7 @@ function Offsets({ s }: Props) {
               : offsetFields.map((_, col) => s.toolOffset(r, col))
             return (
               <tr key={r} className={r === s.row ? 'row-current' : ''}>
-                <th>{work ? 'G' + (54 + r) : 'T' + pad(r + 1)}</th>
+                <th>{work ? workLabel(workId(r)) : 'T' + pad(r + 1)}</th>
                 {fields.map((value, j) => (
                   <td key={j}>
                     <button
@@ -685,7 +688,7 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
                   : 'WIPS'
                 : s.toolChange
                   ? 'M06'
-                  : 'G' + s.modal.wcs}
+                  : workLabel(s.modal.wcs)}
             {s.singleBlock ? ' · SBL' : ''}
             {s.blockDelete ? ' · BDT' : ''}
             {s.optionalStop ? ' · OPT' : ''}
@@ -693,7 +696,8 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
           <Time />
         </div>
         <div className="display-header">
-          <Bar blue={s.display !== 'program'}>{titles[s.display]}</Bar>
+          <Bar blue={s.display !== 'program'} onClick={s.mode==='EDIT'&&s.display==='program'?()=>{s.vpsOpen=!s.vpsOpen;s.input='';s.changed()}:undefined}>
+          {s.mode==='EDIT'&&s.display==='program'?s.vpsOpen?'VPS · Return to editor':'Active Program · Open VPS':titles[s.display]}</Bar>
           {!expanded && (
             <button
               className="lcd-expand"
@@ -736,7 +740,8 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
             className="input-strip"
             title={s.input}
             onClick={() => {
-              if (s.mode === 'MDI' || s.mode === 'EDIT') s.open('editor')
+              if(s.vpsOpen&&s.mode==='EDIT'&&s.display==='program')s.open('workshop','VPS')
+              else if (s.mode === 'MDI' || s.mode === 'EDIT') s.open('editor')
               else if (!s.macroPage && s.display !== 'alarms') s.show('program')
             }}
           >

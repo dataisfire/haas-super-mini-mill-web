@@ -1,3 +1,4 @@
+import {workLabel, workIndex, workId} from '../cnc/machine'
 import { useEffect, useRef, useState } from 'react'
 import type { Pendant } from '../panel/pendant'
 import { fmt } from '../cnc/machine'
@@ -6,6 +7,9 @@ import { profileFields, nominal, checkedProfile, keys } from '../cnc/twin'
 import { download } from './Report'
 
 const routines: Record<Routine, string> = {
+  insideCorner: 'Inside corner · XY',
+  cornerAngle: 'Corner angle · XY',
+  sensorDisc: 'Spindle stylus on OTS',
   surface: 'Top surface · Z',
   sensorLength: 'Spindle probe length calibration',
   sensorDiameter: 'Spindle probe ball calibration',
@@ -47,7 +51,7 @@ export function Probe({ s }: { s: Pendant }) {
   const p = s.stock,
     work = usesSensor(mode),
     unit = s.unitScale
-  const angle = s.offsets.angles?.[wcs - 54] ?? 0
+  const angle = s.offsets.angles?.[workIndex(wcs)] ?? 0
   const valid = x.trim() && y.trim() && Number.isFinite(+x + +y)
   const start = valid ? p.sample(+x * unit, +y * unit) : undefined
   useEffect(() => {
@@ -146,8 +150,8 @@ export function Probe({ s }: { s: Pendant }) {
             <select value={wcs} onChange={(e) => setOffset(+e.target.value)}>
               <option value="0">Measure only</option>
               {s.offsets.work.map((_, i) => (
-                <option value={54 + i} key={i}>
-                  Update G{54 + i}
+                <option value={workId(i)} key={i}>
+                  Update {workLabel(workId(i))}
                 </option>
               ))}
             </select>
@@ -176,12 +180,12 @@ export function Probe({ s }: { s: Pendant }) {
               {mode === 'align' && field('Point spacing', span, setSpan)}
               {wcs !== 0 && (
                 <small>
-                  G{wcs} rotation {fmt(angle)}°{' '}
+                  {workLabel(wcs)} rotation {fmt(angle)}°{' '}
                   {angle !== 0 && (
                     <button
                       disabled={!s.canConfigure}
                       onClick={() => {
-                        s.offsets.angles![wcs - 54] = 0
+                        s.offsets.angles![workIndex(wcs)] = 0
                         s.changed()
                       }}
                     >

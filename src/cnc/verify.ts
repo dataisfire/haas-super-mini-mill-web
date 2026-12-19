@@ -35,6 +35,8 @@ export function shadow(s: Setup) {
   sim.pockets = [...s.pockets]
   sim.blockDelete = s.blockDelete
   sim.activePocket = s.activePocket
+  sim.probeHeight=s.probeHeight
+  sim.actualRpm=s.actualRpm
   sim.maxRpm = s.maxRpm
   sim.rapidOverride = s.rapidOverride
   sim.spindleOverride = s.spindleOverride
@@ -83,7 +85,7 @@ export async function verify(
   for (const block of plan.blocks) {
     const m = block.modal
     if (block.stop === 'pause' || block.stop === 'optional') result.stops++
-    if (block.segments.some((v) => v.kind === 'feed')) {
+    if (!block.probe && block.segments.some((v) => v.kind === 'feed')) {
       if (m.h !== m.tool)
         warn(
           'T' + m.tool + ' is feeding with H' + m.h + '. Check the length register.',
@@ -132,7 +134,7 @@ export async function verify(
     if (v.mm < 2)
       warn(label + ' margin ' + v.mm.toFixed(2) + ' mm. Check the setup envelope.', v.line, v.file)
   }
-  if (!r.volume && r.phase.feed > 0)
+  if (!r.volume && r.phase.feed > 0 && !plan.blocks.some(b=>b.probe))
     warn('No material removed. Check the work offset and tool length if a cut was intended.')
   result.finished = r.state === 'Complete'
   return result

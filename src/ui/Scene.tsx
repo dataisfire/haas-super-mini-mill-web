@@ -1,3 +1,4 @@
+import {workLabel} from '../cnc/machine'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box,
@@ -70,6 +71,7 @@ function Playback({ s }: Props) {
       >
         <Pencil size={16} />
       </button>
+      <button aria-label="Open VPS" className="vps-shortcut" title="Eugene Visual Programming System" disabled={s.active||!s.powered||s.emergency} onClick={()=>s.open('workshop','VPS')}>VPS</button>
       <span className="separator" />
       <div className="transport">
         <button
@@ -238,7 +240,7 @@ export function Scene({ s }: Props) {
       {s.showControls && (
         <div className="dro">
           <small>
-            G{s.modal.wcs} <span>{s.unit}</span>
+            {workLabel(s.modal.wcs)} <span>{s.unit}</span>
           </small>
           {AXES.map((a) => (
             <div key={a}>

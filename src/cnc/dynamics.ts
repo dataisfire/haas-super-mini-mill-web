@@ -138,7 +138,7 @@ export const newReport = (name: string, blank: Blank): Report => ({
   material: blank.material,
   state: 'Running',
   seconds: 0,
-  phase: { feed: 0, atc: 0, dwell: 0, rapid: 0 },
+  phase: { feed: 0, atc: 0, dwell: 0, rapid: 0, spindle: 0 },
   tools: [],
   volume: 0,
   peak: idleCut,

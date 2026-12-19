@@ -26,7 +26,7 @@ test('The entire reference VPS exposes five machining, thirteen spindle, seven t
     inventory = ref.inventory()
   assert.equal(inventory.length, 29)
   for (const prefix of ['p', 't', 'c']) assert.ok(inventory.some((t) => t.key.startsWith(prefix)))
-  assert.match(inventory.find((t) => t.key === 'p12')!.x!, /G68/)
+  assert.equal(inventory.find((t) => t.key === 'p12')!.n,'Angle Adjustment')
   for (const t of inventory.filter((q) => !q.x)) {
     assert.ok(t.f.length > 0)
     for (const f of t.f) assert.equal(typeof f[0], 'string')
@@ -47,7 +47,7 @@ test('VPS pocket measurement executes real contacts, preserves stock and commits
   finish(s)
   const removed = s.stock.removed,
     before = structuredClone(s.offsets.work)
-  const text = code(s, 'p2', { W: 56, X: 112, Y: 48, I: 1.5, J: -2 })
+  const text = code(s, 'p2', { W: 56, X: 112, Y: 48, H: 1.5, I: -2 })
   assert.match(text, /G65 P9812/)
   assert.ok(s.start(text), s.alarm || s.message)
   finish(s)
@@ -61,7 +61,7 @@ test('VPS pocket measurement executes real contacts, preserves stock and commits
 test('Aborting a generated probing job leaves the destination register unchanged', () => {
   const s = make(),
     before = structuredClone(s.offsets)
-  const text = code(s, 'p8', { W: 55, C: 1, Z: -3 })
+  const text = code(s, 'p8', { W: 55, D: 1, Z: -4 })
   assert.ok(s.start(text), s.alarm || s.message)
   s.tick(0.2)
   s.reset()

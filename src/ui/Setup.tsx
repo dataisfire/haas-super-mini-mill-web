@@ -1,3 +1,4 @@
+import {workLabel, workIndex} from '../cnc/machine'
 import type { Profile } from '../cnc/project'
 import { useState, useRef, useEffect } from 'react'
 import { Check, CircleAlert, Crosshair, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
@@ -152,7 +153,7 @@ export function Setup({ s }: { s: Pendant }) {
   const valid = !blankError(next)
   const viseBlock = s.setupBlock()
   const blocked = viseBlock || s.setupBlock(next)
-  const center = subtract(stockOrigin(next), s.offsets.work[s.modal.wcs - 54])
+  const center = subtract(stockOrigin(next), s.offsets.work[workIndex(s.modal.wcs)])
   const exchange = () => {
     if (!s.replaceStock(next, profile)) return
     s.close()
@@ -269,7 +270,7 @@ export function Setup({ s }: { s: Pendant }) {
         <div className="stock-center">
           <div>
             <Crosshair size={15} />
-            Top center in G{s.modal.wcs}
+            Top center in {workLabel(s.modal.wcs)}
             <code>
               {valid
                 ? 'X ' +

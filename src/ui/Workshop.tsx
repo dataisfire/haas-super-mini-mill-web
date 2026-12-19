@@ -1,3 +1,4 @@
+import {workLabel} from '../cnc/machine'
 import { eugeneTools, libraryTool } from '../cnc/toolLibrary'
 import {
   Box,
@@ -363,14 +364,14 @@ const groups = [
   },
 ] as const
 export function Workshop({ s }: Props) {
-  const [tab, select] = useState(
+  const [tab, select] = useState(s.workshopTab ?? (
     s.practice !== undefined
       ? 'Practice'
       : s.collision
         ? 'Replay'
         : s.alarm && /supply|lubricant|coolant flow|low coolant/i.test(s.alarm)
           ? 'Service'
-          : 'Inspect',
+          : 'Inspect'),
   )
   return (
     <div className="workshop">
@@ -405,7 +406,7 @@ export function Workshop({ s }: Props) {
           <h3>{tab}</h3>
           <span title={s.fileName}>{s.fileName}</span>
           <strong>
-            Op {s.stock.operations.length + 1} · G{s.modal.wcs}
+            Op {s.stock.operations.length + 1} · {workLabel(s.modal.wcs)}
           </strong>
         </div>
         {tab === 'Service' ? (

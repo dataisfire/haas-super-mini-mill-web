@@ -112,6 +112,10 @@ test('Spindle options, manual spindle, validation and override ceilings agree', 
   s.feedOverride = 200
   s.tick(0.01)
   assert.equal(s.rpm, 15000)
+  near(s.actualRpm,60)
+  near(s.feed,0)
+  s.tick(2.58)
+  near(s.actualRpm,15000)
   near(s.feed, 833 * INCH)
   s.hold()
   assert.equal(s.configureSpindle(10000), false)

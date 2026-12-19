@@ -315,7 +315,6 @@ export function spindle(parent: T.Group) {
   box(trim, m.carbon, 206, 50, 200, 0, 936, -175, 6)
   box(parent, m.carbon, 210, 165, 195, 0, 1970, -692, 6)
   const changer = sideMountChanger(parent)
-  let startYaw = 0
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
   const updateWater = referenceCoolant(moving, outlets)
@@ -329,15 +328,10 @@ export function spindle(parent: T.Group) {
       trim.visible = !open && cadReady
     },
     update(s: Controller, dt: number) {
-      const pose = changer.update(s, dt)
+      const pose = changer.update(s)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       chain(s.machine.z, moving.visible && !inner.visible)
-      if (s.toolChange > 0) shaft.rotation.y = startYaw * (1 - T.MathUtils.smoothstep(s.toolChange, 0, 0.23))
-      else {
-        shaft.rotation.y -= (s.actualRpm * dt * s.speed * Math.PI) / 30
-        shaft.rotation.y = T.MathUtils.euclideanModulo(shaft.rotation.y, Math.PI * 2)
-        startYaw = Math.atan2(Math.sin(shaft.rotation.y), Math.cos(shaft.rotation.y))
-      }
+      shaft.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
       const target = s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
       const unlock =

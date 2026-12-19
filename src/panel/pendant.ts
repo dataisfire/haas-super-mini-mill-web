@@ -1,3 +1,4 @@
+import {workIndex, workLabel, workId} from '../cnc/machine'
 import { vpsFor } from '../cnc/vps'
 import { SETTINGS, type SettingId } from '../cnc/settings'
 import { Controller } from '../cnc/controller'
@@ -148,7 +149,9 @@ export class Pendant extends Controller {
       }
     }
   }
-  open(dialog: Dialog) {
+  workshopTab?: string
+  open(dialog: Dialog,tab?:string) {
+    this.workshopTab=dialog==='workshop'?tab:undefined
     this.cancelJog()
     if (dialog && dialog !== 'screen' && dialog !== 'keypad' && this.running) this.hold()
     this.dialog = dialog
@@ -303,7 +306,7 @@ export class Pendant extends Controller {
   }
   switchOffset(tab: 'work' | 'tool') {
     this.offsetTab = tab
-    this.row = tab === 'work' ? this.modal.wcs - 54 : Math.max(0, this.modal.tool - 1)
+    this.row = tab === 'work' ? workIndex(this.modal.wcs) : Math.max(0, this.modal.tool - 1)
     this.column = 0
     this.input = ''
     this.changed()
@@ -344,12 +347,12 @@ export class Pendant extends Controller {
       }
       const a = AXES[this.column]
       this.putOffset(this.machine[a] - (a === 'z' ? toolLength(this.offsets, this.modal.h) : 0))
-      this.inform('G' + (54 + this.row) + ' ' + a.toUpperCase() + ' origin set.')
+      this.inform(workLabel(workId(this.row)) + ' ' + a.toUpperCase() + ' origin set.')
     } else {
       if (!this.modal.tool) return this.inform('No tool in spindle.')
       if (!inTable || this.offsetTab !== 'tool') this.switchOffset('tool')
       this.column = 0
-      this.putOffset(this.machine.z - this.offsets.work[this.modal.wcs - 54].z)
+      this.putOffset(this.machine.z - this.offsets.work[workIndex(this.modal.wcs)].z)
     }
   }
   moveCursor(amount: number, horizontal = false) {
@@ -367,7 +370,7 @@ export class Pendant extends Controller {
     else if (this.display === 'offset') {
       const work = this.offsetTab === 'work'
       if (horizontal) this.column = next(this.column, work ? 2 : 3)
-      else this.row = next(this.row, work ? 5 : this.offsets.tools.length - 1)
+      else this.row = next(this.row, work ? this.offsets.work.length - 1 : this.offsets.tools.length - 1)
     } else if (this.display === 'setting') {
       if (horizontal) return this.cycleSetting(this.settingIndex, Math.sign(amount))
       this.settingIndex = next(this.settingIndex, SETTINGS.length - 1)
@@ -378,12 +381,12 @@ export class Pendant extends Controller {
     this.changed()
   }
   rotate(steps: number) {
-    if (this.vpsOpen && this.mode === 'EDIT' && this.display === 'program' && this.handle === 'scroll') {
+    if (!this.powered || this.emergency || !Number.isInteger(steps) || steps===0) return
+    if (this.vpsOpen && this.mode === 'EDIT' && this.display === 'program' && (this.handle === 'scroll'||this.handle==='axis')) {
       this.wheel += steps
       for (let i = 0; i < Math.min(100, Math.abs(steps)); i++) vpsFor(this).handle(steps > 0 ? 'DOWN' : 'UP')
       return
     }
-    if (!this.powered || this.emergency) return
     if (this.handle === 'scroll' || (this.handle === 'axis' && this.mode !== 'JOG')) {
       this.wheel += steps
       this.moveCursor(steps)
@@ -527,6 +530,10 @@ export class Pendant extends Controller {
       return
     }
     if (key === 'FEED HOLD') return this.hold()
+    if(key==='EDIT'&&this.vpsOpen&&this.mode==='EDIT'){
+      this.vpsOpen=false
+      return this.setMode('EDIT')
+    }
     if (
       this.vpsOpen &&
       this.mode === 'EDIT' &&
@@ -581,7 +588,7 @@ export class Pendant extends Controller {
     if (this.viseOpen && ['TOOL RELEASE', 'JOG LOCK', 'CHIP FWD', 'CHIP REV'].includes(key))
       return this.inform('Close the vise in Setup.')
     if (key === 'TOOL RELEASE') {
-      if (this.active || this.rpm || !this.ok || !['MDI', 'JOG', 'ZERO'].includes(this.mode))
+      if (this.active || this.rpm || this.actualRpm || !this.ok || !['MDI', 'JOG', 'ZERO'].includes(this.mode))
         return this.inform('Stop the spindle in MDI, JOG or ZERO.')
       if (this.modal.tool) return this.open('release')
       if (this.input) {
@@ -663,6 +670,8 @@ export class Pendant extends Controller {
       const id = key.includes('RAPID') ? 21 : key.includes('SPINDLE') ? 20 : 19
       if (this.settings[id] === 'ON') return this.inform('Override locked by Setting ' + id + '.')
       const pct = parseInt(key)
+      if(!Number.isFinite(pct))return this.inform('Enter a valid override.')
+      if(key.includes('RAPID') && ![5,25,50,100].includes(pct))return this.inform('Choose 5, 25, 50 or 100% rapid.')
       if (key.includes('RAPID')) this.rapidOverride = pct
       else if (key.includes('SPINDLE'))
         this.spindleOverride = pct === 100 ? 100 : clamp(this.spindleOverride + pct, 1, 150)
@@ -681,6 +690,7 @@ export class Pendant extends Controller {
     if (key === 'COOLANT') return this.modal.coolant
     if (key === 'JOG LOCK') return this.jogLock
     if (key === 'HANDLE SCROLL') return this.handle === 'scroll'
+    if(/^[+-][XYZ]$/.test(key))return this.mode==='JOG' && this.axis===key[1].toLowerCase() && this.jogDir===(key[0]==='+'?1:-1)
     if (key === 'HANDLE FEED') return this.handle === 'feed'
     if (key === 'HANDLE SPINDLE') return this.handle === 'spindle'
     if (key === 'CHIP FWD') return this.auger === 1

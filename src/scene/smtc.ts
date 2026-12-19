@@ -228,30 +228,13 @@ export function sideMountChanger(parent: T.Group) {
   const { arm, quill } = doubleArm(parent)
   const probe = workSensor(wheel)
   const referenceModels = new Map<number, { key: string; mesh: T.Group }>()
-  let index = 0
-  let target = 0
-  let start = 0
-  let phase = 1
   return {
     shroud,
-    update(s: Controller, dt: number) {
+    update(s: Controller) {
       const f = s.toolChange
       const pose = exchangePose(f)
       const active = s.activePocket - 1
-      if (target !== active) {
-        target = active
-        start = index
-        phase = 0
-      }
-      // Use the shorter indexing direction. Pre-calls can occur at any
-      // point in the preceding block. Hold also freezes this animation.
-      const offset =
-        T.MathUtils.euclideanModulo(target - start + SMM.pockets / 2, SMM.pockets) - SMM.pockets / 2
-      if (s.running) phase = Math.min(1, phase + (dt * s.speed) / 0.36)
-      if (f > 0) phase = Math.max(phase, Math.min(1, f / 0.13))
-      if (!s.active) phase = 1
-      index = start + offset * smooth(0, 1, phase)
-      wheel.rotation.x = -index * pitch
+      wheel.rotation.x = -s.drumPosition * pitch
       const quillBase = pose.height + 21
       quill.position.y = (quillBase + 1400) / 2
       quill.scale.y = 1400 - quillBase

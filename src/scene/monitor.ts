@@ -1,3 +1,4 @@
+import {workLabel} from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 import { activeCodes } from '../cnc/planner'
 import { AXES, clock, pad, SMM, TOOLS } from '../cnc/machine'
@@ -112,7 +113,7 @@ export function cabinetMonitor() {
     const level = Math.round((136 * s.utilities.tank) / SMM.coolantL)
     rect(s.utilities.tank < 34 ? '#df8f15' : '#39b958', 579, 261 - level, 34, level)
     bar('Main Spindle', 4, 288, 207)
-    bar('Positions G' + s.modal.wcs, 215, 288, 246)
+    bar('Positions ' + workLabel(s.modal.wcs), 215, 288, 246)
     bar('Timers', 465, 288, 171)
     text(s.rpm + ' RPM', 16, 339, 20)
     text(s.feedReadout(s.feed), 16, 363, 17)

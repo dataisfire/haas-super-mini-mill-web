@@ -202,6 +202,7 @@ const Key = memo(function Key({
   s,
   name,
   active,
+  locked,
   kind,
   inch,
   shift,
@@ -209,6 +210,7 @@ const Key = memo(function Key({
   s: Pendant
   name: string
   active: boolean
+  locked:boolean
   kind: string
   inch: boolean
   shift: boolean
@@ -239,6 +241,7 @@ const Key = memo(function Key({
         shift && shifted[name] ? 'alternate' : '',
       ].join(' ')}
       data-name={name}
+      data-locked={locked}
       aria-label={name}
       aria-pressed={active}
       title={title === name ? undefined : title}
@@ -273,6 +276,7 @@ function Keys({ s, kind, keys }: { s: Pendant; kind: string; keys: string[] }) {
           name={name}
           s={s}
           active={s.keyActive(name)}
+          locked={name.includes('%') && s.settings[name.includes('RAPID')?21:name.includes('SPINDLE')?20:19]==='ON'}
           kind={kind}
           inch={s.inch}
           shift={s.shift}

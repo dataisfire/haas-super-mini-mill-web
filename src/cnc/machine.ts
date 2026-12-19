@@ -203,6 +203,13 @@ export const shankDiameter = (t: Tool) =>
 export const drillSlope = (t: Tool) =>
   t.pointAngle ? Math.tan(((90 - t.pointAngle / 2) * Math.PI) / 180) : DRILL_SLOPE
 export type ToolOffset = { length: number; wear: number; diameter: number; diaWear: number }
+// Extended work coordinates keep the reference VPS identifiers 15401...15499.
+// The register table is dense, with P1 immediately following G59.
+export const WORK_COUNT = 105
+export const workId = (index: number) => index < 6 ? index + 54 : index + 15395
+export const workIndex = (id: number) => id >= 15401 ? id - 15395 : id - 54
+export const validWork = (id:number) => Number.isInteger(id) && ((id >= 54 && id <= 59) || (id >= 15401 && id <= 15499))
+export const workLabel = (id: number) => id >= 15401 ? 'G154 P' + (id - 15400) : 'G' + id
 export type Offsets = { work: Point[]; tools: ToolOffset[]; angles?: number[] }
 export function rotateXY(p: Point, degrees: number) {
   if (!degrees) return { ...p }
@@ -213,8 +220,8 @@ export function rotateXY(p: Point, degrees: number) {
 }
 export function initialOffsets(): Offsets {
   return {
-    work: Array.from({ length: 6 }, () => ({ ...ORIGIN })),
-    angles: Array(6).fill(0),
+    work: Array.from({ length: WORK_COUNT }, () => ({ ...ORIGIN })),
+    angles: Array(WORK_COUNT).fill(0),
     tools: TOOLS.map(({ length, diameter }) => ({ length, diameter, wear: 0, diaWear: 0 })),
   }
 }
@@ -269,7 +276,7 @@ export function toolLength(offsets: Offsets, h: number) {
   return entry ? entry.length + entry.wear : 0
 }
 export function workOrigin(offsets: Offsets, modal: Modal) {
-  const p = offsets.work[modal.wcs - 54]
+  const p = offsets.work[workIndex(modal.wcs)]
   return { ...p, z: p.z + toolLength(offsets, modal.h) }
 }
 // Physical tool tip in a specified frame, independent of the CNC registers.
