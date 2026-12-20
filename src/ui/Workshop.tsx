@@ -1,4 +1,4 @@
-import { workLabel } from '../cnc/machine'
+import { bodyDiameter, workLabel } from '../cnc/machine'
 import { eugeneTools, libraryTool, referenceName } from '../cnc/toolLibrary'
 import {
   Box,
@@ -212,8 +212,8 @@ function Tooling({ s }: Props) {
             />
             <NumberField
               readOnly={fixed}
-              title="Shank Ø (mm)"
-              value={tool.shankDiameter}
+              title={fixed ? 'Body clearance Ø (mm)' : 'Shank Ø (mm)'}
+              value={fixed ? bodyDiameter(tool) : tool.shankDiameter}
               example={tool.diameter}
               change={(v) => dimension('shankDiameter', v)}
             />

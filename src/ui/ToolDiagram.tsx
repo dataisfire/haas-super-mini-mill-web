@@ -2,7 +2,16 @@ import { useId } from 'react'
 import ct40 from '../scene/cad/ct40.json'
 import short from '../scene/cad/04-0008.json'
 import long from '../scene/cad/04-0009.json'
-import { isConical, drillSlope, fluteLength, fmt, projection, shankDiameter, type Tool } from '../cnc/machine'
+import {
+  bodyDiameter,
+  isConical,
+  drillSlope,
+  fluteLength,
+  fmt,
+  projection,
+  shankDiameter,
+  type Tool,
+} from '../cnc/machine'
 import { holderSections } from '../cnc/stock'
 
 // Project each STEP edge onto the axial plane at quarter-millimetre
@@ -67,7 +76,7 @@ export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
     d = t.diameter,
     r = d / 2,
     flute = fluteLength(t, id),
-    neck = t.reference === 1 ? 30 : shankDiameter(t) / 2,
+    neck = (t.kind === 'Slot Mill' ? shankDiameter(t) : bodyDiameter(t)) / 2,
     base = l - flute
   const scale = Math.min(1.73, 443 / (l + 101))
   const x = 243 - ((l - 100.4) * scale) / 2

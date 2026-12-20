@@ -12,6 +12,39 @@ export async function collab(open, shot) {
   const speed = (n) => page.locator('.speed select').selectOption(String(n))
   const row = (pattern) => page.locator('.vd-list tr').filter({ hasText: pattern }).first().dblclick()
   try {
+    const display = page.locator('.metal-face .lcd')
+    const spindle = display.locator('.pane.spindle')
+    const actual = (direction, rpm) =>
+      spindle
+        .locator('.lcd-data > div')
+        .first()
+        .filter({ has: page.getByText(direction, { exact: true }) })
+        .getByText(rpm + ' RPM', { exact: true })
+        .waitFor()
+    for (const pct of [5, 25, 50, 100]) {
+      await key(pct + '% RAPID')
+      await spindle.getByText('R ' + pct + '%', { exact: true }).waitFor()
+      assert.deepEqual(
+        await page
+          .locator('.key[data-name$=" RAPID"][aria-pressed="true"]')
+          .evaluateAll((keys) => keys.map((k) => k.dataset.name)),
+        [pct + '% RAPID'],
+      )
+    }
+    await key('MDI')
+    await page.keyboard.type('S6000')
+    await key('FWD')
+    await actual('CW', 6000)
+    await key('+10% SPINDLE')
+    await actual('CW', 6600)
+    await key('REV')
+    await actual('CCW', 6600)
+    await shot(page, 'collab-reverse')
+    await key('STOP')
+    await actual('Stopped', 0)
+    await key('100% SPINDLE')
+    await key('MEMORY')
+    console.log('All four rapid lights and readouts, FWD, 110% override, REV and STOP passed')
     await button('Open VPS')
     await row(/^PROBING/)
     await row(/TOOL SETTING/)
@@ -29,7 +62,6 @@ export async function collab(open, shot) {
       .filter({ hasText: /^VPS-\d+\.nc$/ })
       .waitFor()
     await page.locator('.workshop').waitFor({ state: 'hidden' })
-    const display = page.locator('.metal-face .lcd')
     assert.match(await display.innerText(), /T2\./)
     await key('MEMORY')
     await speed(20)
@@ -48,7 +80,8 @@ export async function collab(open, shot) {
     await workshop.locator('.job-fields select').first().selectOption('11')
     assert.equal(await workshop.getByLabel('Eugene tool library').inputValue(), '1')
     assert.equal(await workshop.getByLabel('Diameter (mm)').isEditable(), false)
-    assert.match(await workshop.locator('.tool-drawing').innerText(), /Body clearance/)
+    assert.equal(await workshop.getByLabel('Body clearance Ø (mm)').inputValue(), '60')
+    assert.match(await workshop.locator('.tool-drawing').innerText(), /Body clearance\s*Ø60\.00/)
     await button('Close')
     await button('SMTC')
     await speed(0.5)

@@ -204,6 +204,8 @@ export function fluteLength(t: Tool, id: number) {
   if (!t.holder && id <= 2) return id === 1 ? 26 : 43
   return Math.min(3.7 * t.diameter, (t.length - projection(t)) * 0.84)
 }
+// The HOP shell measures Ø59.95 mm above its 45° inserts. Round up for clearance.
+export const bodyDiameter = (t: Tool) => (t.reference === 1 ? 60 : (t.shankDiameter ?? t.diameter))
 export const shankDiameter = (t: Tool) =>
   t.kind === 'Slot Mill' ? 0.4 * t.diameter : (t.shankDiameter ?? t.diameter)
 export const isConical = (t: Tool) => ['Drill', 'Spot Drill', 'Chamfer Mill'].includes(t.kind)

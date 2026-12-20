@@ -6,6 +6,7 @@ import { viseLimit, setupViseHit } from './viseBounds'
 import { fixtureContact, type Accessory } from './fixture'
 import {
   AXES,
+  bodyDiameter,
   DEFAULT_BLANK,
   drillSlope,
   isConical,
@@ -120,8 +121,7 @@ function sections(tool: Tool | undefined) {
   return [
     ...holder,
     {
-      // The HOP shell body reaches Ø59.95 above the 45° inserts.
-      radius: tool.reference === 1 ? 30 : (tool.shankDiameter ?? tool.diameter) / 2,
+      radius: bodyDiameter(tool) / 2,
       projection: tool.length - fluteLength(tool, 3),
       shank: true,
     },

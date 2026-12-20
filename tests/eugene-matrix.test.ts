@@ -1,3 +1,4 @@
+import { matrix, enterExample } from './vps-cases'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Pendant } from '../src/panel/pendant'
@@ -43,39 +44,8 @@ function feature(s: Pendant, shape: 'bore' | 'boss' | 'pocket') {
   }
 }
 const near = (x: number, y: number, tol = 0.002) => assert.ok(Math.abs(x - y) < tol, x + ' expected ' + y)
-const matrix: Record<string, Record<string, number | string>> = {
-  face: { I: 30, J: 20, Z: -1, C: 0.5, D: 1 },
-  rpkt: { I: 30, J: 20, D: 4, C: 2 },
-  cpkt: { B: 32, D: 4, C: 2 },
-  bolt: { G: 83, T: 2, N: 4, B: 36, Z: -6, R: 3, Q: 2 },
-  line: { X: -12, Y: 0, I: 12, J: 0, D: 3, C: 1 },
-  p0: { D: 32, X: 1, Y: -2 },
-  p1: { D: 32, Z: -4, X: 1, Y: -2 },
-  p2: { X: 40, Y: 28, H: 1, I: -2 },
-  p3: { X: 160, Y: 100, Z: -4, I: 1, J: -2 },
-  p4: { X: 160, Z: -4, E: 1 },
-  p5: { X: 40, E: 1 },
-  p6: { Y: 100, Z: -4, E: -2 },
-  p7: { Y: 28, E: -2 },
-  p8: { D: 1, Z: -4 },
-  p9: { D: 3, X: 20, Y: 14, Z: -4 },
-  p10: { SA: 'Z', Z: -10 },
-  p11: { C: 2, Z: -4 },
-  p12: { B: 4, X: 50, Y: 36 },
-  t0: { T: 1 },
-  t1: { T: 2, L: 120, D: 8 },
-  t2: { T: 1, L: 100, D: 12 },
-  t3: { T: 1, L: 100, D: 12, K: 3 },
-  t4: { F: 1, E: 3 },
-  t5: { N: 3, T1: 3, T2: 1, T3: 2 },
-  t6: { T: 1, H: 0.3 },
-  c0: { L: 100, D: 12, C: 1, O: 3, P: 31 },
-  c1: { L: 100, S: 12, D: 2 },
-  c2: { T: 31 },
-  c3: { D: 32 },
-}
 for (const inch of [false, true]) {
-  for (const [key, v] of Object.entries(matrix))
+  for (const key of Object.keys(matrix))
     test((inch ? 'INCH' : 'MM') + ' · Eugene VPS ' + key + ' executes and returns a measured result', () => {
       const s = make(inch)
       if (['p0', 'c3'].includes(key)) feature(s, 'bore')
@@ -88,7 +58,7 @@ for (const inch of [false, true]) {
       if (key === 't3') s.offsets.tools[0].diameter = 5
       if (key === 'c0' || key === 'c1') s.probeHeight -= 0.8
       if (key === 'c0' || key === 'c2') s.offsets.tools[30].length = 99
-      const code = generate(s, key, key.startsWith('p') ? { W: 15499, ...v } : v)
+      const code = enterExample(s, key)
       const measure = !!readVPS(code)
       assert.equal(measure, /^[ptc]\d+$/.test(key))
       run(s, code)
