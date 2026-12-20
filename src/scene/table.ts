@@ -309,15 +309,23 @@ export function table(parent: T.Group, stock: Stock) {
   const body = group(slide)
   const cad = cadAssembly(
     slide,
-    (_, i) => i === 65,
+    (_, i) => i >= 63 && i <= 76,
     new T.Vector3(-CAD_DATUM.tableX, -CAD_DATUM.tableY, -CAD_DATUM.tableZ),
   )
-  cad.ready
+  const bed = cadAssembly(
+    cross,
+    (_, i) => i === 77 || i === 78,
+    new T.Vector3(0, -CAD_DATUM.tableY, -CAD_DATUM.tableZ),
+  )
+  // Solid 77 has a fixed nut in the STEP export. The replacement nut
+  // travels with the table. Bridge the missing shaft through its bore.
+  cylinder(bed.group, m.steel, 16, 73, 27.63, 168.97, CAD_DATUM.tableZ).rotation.z = Math.PI / 2
+  Promise.all([cad.ready, bed.ready])
     .then(() => {
-      body.visible = false
+      body.visible = saddle.visible = false
     })
     .catch(() => {
-      cad.group.visible = false
+      cad.group.visible = bed.group.visible = false
     })
   // MLD page 6, section B-B. The visible T-slots have a narrow throat
   // and a wider cavity underneath. The last 20 mm at either end are caps.

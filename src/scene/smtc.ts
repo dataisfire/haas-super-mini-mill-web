@@ -1,5 +1,6 @@
 import { referenceTool, disposeReference } from './eugeneTool'
 import { sourceAssembly } from '../cnc/toolLibrary'
+import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
 import { SMM, TOOLS, projection, type Tool } from '../cnc/machine'
@@ -37,13 +38,44 @@ export function exchangePose(f: number) {
     z = -reach * Math.sin(angle)
   return {
     tip: ((1 - tip) * Math.PI) / 2,
-    yaw: angle + (Math.PI / 2) * (1 - engaged),
+    turn,
+    latch: smooth(0.35, 0.39, f) - smooth(0.75, 0.79, f),
+    yaw: angle - (Math.PI / 2) * (1 - engaged),
+    doors: smooth(0.08, 0.13, f) - smooth(0.99, 1, f),
     height: pivotY - lift * down,
     carrying: f >= 0.39 && f < 0.75,
     swapped: f >= 0.75,
     outgoing: new T.Vector3(pivotX + x, gaugeY - lift * down, pivotZ + z),
     incoming: new T.Vector3(pivotX - x, gaugeY - lift * down, pivotZ - z),
   }
+}
+
+// The gripper openings in solid 142 are not on its local Z axis.
+// Source center (-255.108,435.931), grip (-285.1,699.35), R32.5.
+export const GRIPPER = {
+  x: -255.108,
+  z: 435.931,
+  mid: 726.75,
+  dx: -29.992,
+  dz: 263.419,
+  get rotation() {
+    return Math.atan2(this.dz, this.dx)
+  },
+  get scale() {
+    return reach / Math.hypot(this.dx, this.dz)
+  },
+}
+
+export function exchangePhase(f: number) {
+  if (f <= 0 || f >= 1) return 'Ready'
+  if (f < 0.13) return 'Index'
+  if (f < 0.3) return 'Pocket down'
+  if (f < 0.39) return 'Grip'
+  if (f < 0.48) return 'Extract'
+  if (f < 0.66) return 'Exchange'
+  if (f < 0.75) return 'Seat'
+  if (f < 0.85) return 'Release'
+  return 'Pocket up'
 }
 
 function cover(parent: T.Group) {
@@ -103,10 +135,11 @@ function doubleArm(parent: T.Group) {
   const mount = group(parent, pivotX, 0, pivotZ)
   box(mount, m.dark, 139, 262, 185, 0, 1600, 0, 10)
   cylinder(mount, m.gunmetal, 64, 108, 0, 1451, 0, 55)
-  cylinder(mount, m.steel, 50, 32, 0, 1394, 0)
+  cylinder(mount, m.steel, 50, 19, 0, 1389, 0)
   batch(mount)
   const quill = cylinder(mount, m.chrome, 31, 1, 0, 0, 0)
-  const arm = group(parent, pivotX, pivotY, pivotZ)
+  const moving = group(parent, pivotX, pivotY, pivotZ)
+  const arm = group(moving)
   box(arm, m.steel, 448, 25, 76, 0, 15, 0, 6)
   cylinder(arm, m.gunmetal, 61, 41, 0, 21, 0, 60, 48)
   cylinder(arm, m.satin, 51, 7, 0, 2, 0, 51, 48)
@@ -141,50 +174,91 @@ function doubleArm(parent: T.Group) {
     box(half, m.carbon, 103, 3, 5, 133, 28, 29)
   }
   batch(arm)
-  return { arm, quill }
+  // Extend the transmission cover over the complete Rev 2 drive shaft.
+  cylinder(mount, m.cast, 43, 131, 0, 1796, 0, 43, 40)
+  const fitted = group(moving)
+  fitted.rotation.y = GRIPPER.rotation
+  fitted.scale.set(GRIPPER.scale, 1, GRIPPER.scale)
+  const groove = gaugeY - pivotY - 11.125
+  const datum = new T.Vector3(-GRIPPER.x, groove - GRIPPER.mid, -GRIPPER.z)
+  const jaw = cadAssembly(fitted, (_, i) => i === 142 || i === 144, datum)
+  const shaft = cadAssembly(
+    moving,
+    (_, i) => i === 139,
+    new T.Vector3(255.364, groove - GRIPPER.mid, -431.11),
+  )
+  const seat = cadAssembly(mount, (_, i) => i === 143, datum.clone().add(new T.Vector3(0, pivotY, 0)))
+  Promise.all([jaw.ready, shaft.ready, seat.ready])
+    .then(() => {
+      arm.visible = quill.visible = false
+    })
+    .catch(() => {
+      fitted.visible = shaft.group.visible = seat.group.visible = false
+    })
+  const clamps = [-1, 1].map((sign) => {
+    const jaw = group(moving, sign * reach, groove, 0)
+    jaw.rotation.y = sign < 0 ? Math.PI : 0
+    // Thin spring lips engage only in the flange groove. They withdraw
+    // before the arm moves away from either centerline.
+    const pad = mesh(jaw, m.chrome, new T.TorusGeometry(30.7, 1.65, 8, 24, 1.3))
+    pad.rotation.x = Math.PI / 2
+    pad.rotation.z = Math.PI * 1.5 - 0.65
+    return { sign, pad }
+  })
+  return { arm: moving, quill, clamps }
 }
 
 function drum(parent: T.Group) {
   const wheel = group(parent, pickupX, drumY, pickupZ)
-  const disk = group(wheel)
+  const disk = group(wheel, -42, 0, 0)
   // Disk and hub layout from Eugene's magazine, fitted to our measured
   // pocket circle so the existing SMTC exchange lands on both tool axes.
   for (const [radius, depth, x, mat] of [
-    [r + 8, 16, 92, m.ivory],
-    [r - 60, 6, 103, m.satin],
+    [r - 55, 16, 92, m.ivory],
+    [r - 114, 6, 103, m.satin],
     [80, 70, 120, m.gunmetal],
     [34, 30, 168, m.chrome],
   ] as const)
     cylinder(disk, mat, radius, depth, x, 0, 0, radius, 96).rotation.z = Math.PI / 2
   for (const radius of [92, 161, 199, 254]) {
-    ring(disk, m.gunmetal, radius, 3, 106).rotation.y = Math.PI / 2
+    ring(disk, m.gunmetal, radius, 3, radius > 205 ? 101 : 106).rotation.y = Math.PI / 2
   }
   const stations = Array.from({ length: SMM.pockets }, (_, i) => {
     const a = i * pitch
     const socket = group(wheel, 0, -r * Math.cos(a), -r * Math.sin(a))
     socket.rotation.x = a
-    cylinder(disk, m.carbon, 32, 50, -8, socket.position.y, socket.position.z).rotation.z = Math.PI / 2
+    // The carrier sits inboard of the circumference. A pair of narrow
+    // hinge cheeks captures the pocket without filling its taper bore.
+    const bracket = group(disk, 42, socket.position.y, socket.position.z)
+    bracket.rotation.x = a
+    box(bracket, m.steel, 15, 73, 30, 50, 35, 0, 3)
+    for (const sign of [-1, 1]) {
+      box(bracket, m.gunmetal, 52, 17, 3.5, 24, 2, sign * 30.7, 1.3)
+      cylinder(bracket, m.satin, 6, 7, 0, 0, sign * 29.1, 6, 20).rotation.x = Math.PI / 2
+    }
     const pocket = group(socket)
     // Open pocket, with clearance for the pull stud and the 7:24 shank.
     const wall = [
-      [29, -1],
+      [28, 0],
       [31, -86],
       [31, -94],
       [23, -94],
       [13, -36],
-      [13, -1],
-      [29, -1],
+      [13, 0],
+      [28, 0],
     ]
     mesh(
       pocket,
       m.gunmetal,
       new T.LatheGeometry(
-        wall.map(([x, y]) => new T.Vector2(x, y)),
+        wall.reverse().map(([x, y]) => new T.Vector2(x, y)),
         32,
       ),
     )
     ring(pocket, m.satin, 30, 1.4, 0, -92, 0).rotation.x = Math.PI / 2
-    box(pocket, m.steel, 19, 62, 41, -22, -34, 0, 3)
+    for (const y of [-16, -65]) {
+      ring(pocket, m.black, y === -16 ? 28.65 : 30.2, 1.3, 0, y, 0).rotation.x = Math.PI / 2
+    }
     batch(pocket)
     const stored = group(pocket, 0, -pivotHeight, 0)
     // Low-detail version of the 04-0010 for the thirty parked tools.
@@ -202,7 +276,7 @@ function drum(parent: T.Group) {
     batch(extension)
     stored.add(extension)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
-    const pos = group(disk, 108, -226 * Math.cos(a), -226 * Math.sin(a))
+    const pos = group(disk, 100.5, -226 * Math.cos(a), -226 * Math.sin(a))
     cylinder(disk, m.steel, 9, 9, 109, -184 * Math.cos(a), -184 * Math.sin(a), 9, 6).rotation.z = Math.PI / 2
     cylinder(disk, m.carbon, 4, 2, 114, -184 * Math.cos(a), -184 * Math.sin(a), 4, 6).rotation.z = Math.PI / 2
     pos.rotation.x = a
@@ -223,9 +297,25 @@ function drum(parent: T.Group) {
 }
 
 export function sideMountChanger(parent: T.Group) {
-  const shroud = cover(parent)
+  const shroud = group(parent)
+  const fallback = cover(shroud)
+  const datum = new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ)
+  const hood = cadAssembly(shroud, (_, i) => i === 141, datum, true)
+  const gates = [136, 137].map((id) => cadAssembly(shroud, (_, i) => i === id, datum))
+  Promise.all([hood.ready, ...gates.map((g) => g.ready)])
+    .then(() => {
+      fallback.visible = false
+    })
+    .catch(() => {
+      hood.group.visible = false
+      for (const gate of gates) gate.group.visible = false
+    })
   const { wheel, stations } = drum(parent)
-  const { arm, quill } = doubleArm(parent)
+  const { arm, quill, clamps } = doubleArm(parent)
+  const marker = group(wheel)
+  const indexLamp = new T.MeshBasicMaterial({ color: 0x059f8b })
+  const indicator = ring(marker, indexLamp, 19, 2.4, 67, -226, 0)
+  indicator.rotation.y = Math.PI / 2
   const probe = workSensor(wheel)
   const referenceModels = new Map<number, { tool: Tool; mesh: T.Group }>()
   return {
@@ -233,6 +323,8 @@ export function sideMountChanger(parent: T.Group) {
     update(s: Controller) {
       const f = s.toolChange
       const pose = exchangePose(f)
+      for (const [i, gate] of gates.entries())
+        gate.group.position.z = datum.z + (i === 0 ? -1 : 1) * 88 * pose.doors
       const active = s.activePocket - 1
       wheel.rotation.x = -s.drumPosition * pitch
       const quillBase = pose.height + 21
@@ -240,9 +332,17 @@ export function sideMountChanger(parent: T.Group) {
       quill.scale.y = 1400 - quillBase
       arm.position.y = pose.height
       arm.rotation.y = pose.yaw
+      for (const { pad } of clamps) {
+        pad.position.z = -19 * (1 - pose.latch)
+        pad.visible = pose.latch > 0
+      }
+      marker.rotation.x = active * pitch
+      indexLamp.color.setHex(s.status === 'hold' ? 0xf2a51b : 0x059f8b)
       probe.g.visible = false
       stations.forEach(({ pocket, stored, bit, extension }, i) => {
-        pocket.rotation.z = i === active ? pose.tip : Math.PI / 2
+        // The STEP stores tools to the left of the pickup centerline.
+        // Positive rotation here would drive the taper through the disk.
+        pocket.rotation.z = i === active ? -pose.tip : -Math.PI / 2
         const number = i === active && pose.swapped ? s.modal.tool : s.pockets[i]
         const tool = TOOLS[number - 1]
         const mounted = !!tool && !(pose.carrying && i === active)

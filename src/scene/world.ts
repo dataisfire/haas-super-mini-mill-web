@@ -61,7 +61,7 @@ export function createWorld(
   const cad = cadShell(body)
   let cadReady = false
   cad.outer.visible = cad.fixed.visible = false
-  const updateCADPanel = machinePanel(cad.outer)
+  const updateCADPanel = machinePanel(cad.outer, true)
   const updateCADGlass = windowSplash(cad.door, [510, 815, -70.7, 1282.7, 557.8])
   cad.ready
     .then(() => {
@@ -152,6 +152,9 @@ export function createWorld(
       s.wheel,
       s.rpm,
       s.actualRpm,
+      s.spindleAngle,
+      s.toolChange,
+      s.drumPosition,
       s.feedOverride,
       s.spindleOverride,
       s.work.x,

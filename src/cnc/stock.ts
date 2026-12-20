@@ -132,11 +132,11 @@ const headSections = [
   [0, 0, -28, 85, 'Spindle housing'],
   [0, 0, -41, 110, 'Spindle skirt'],
   ...[
-    [96, -24],
-    [-96, -24],
-    [-46, -88],
+    [79.45, 29.6],
+    [59.97, -56.6],
+    [-42.49, -80.82],
   ].flatMap(([x, y]) => [
-    [x, y, -20, 6, 'Coolant tip'] as const,
+    [x, y, -25, 6, 'Coolant tip'] as const,
     [x * 1.1, y * 1.1, -27, 10, 'Coolant nozzle'] as const,
     [x * 1.18, y * 1.18, -38, 12, 'Coolant hose'] as const,
   ]),

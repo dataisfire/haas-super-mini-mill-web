@@ -453,16 +453,24 @@ export function windowSplash(door: T.Group, frame?: [number, number, number, num
   }
 }
 
-export function machinePanel(parent: T.Group) {
+export function machinePanel(parent: T.Group, step = false) {
   const g = group(parent, 540, 1468, 810)
-  g.rotation.y = -0.07
-  g.scale.setScalar(0.98)
-  box(g, m.enamel, 456, 499, 182, 0, 0, -122, 8)
-  box(g, m.satin, 456, 492, 44, 0, 0, -20, 6)
-  box(g, m.gunmetal, 464, 499, 17, 0, 0, -49, 6)
-  box(g, m.enamel, 64, 488, 128, -180, 1, -211, 5)
+  if (step) {
+    // Rev 2 pendant shell and hinges are solids 56–58. Its front plane
+    // is Z1256.79, center X537.7 Y910.38 in the machine STEP.
+    g.position.set(537.7, 1461.64, 755.7)
+    g.scale.setScalar(1.04)
+    box(g, m.carbon, 459, 505, 4, 0, 0, 0, 2)
+  } else {
+    g.rotation.y = -0.07
+    g.scale.setScalar(0.98)
+    box(g, m.enamel, 456, 499, 182, 0, 0, -122, 8)
+    box(g, m.satin, 456, 492, 44, 0, 0, -20, 6)
+    box(g, m.gunmetal, 464, 499, 17, 0, 0, -49, 6)
+    box(g, m.enamel, 64, 488, 128, -180, 1, -211, 5)
+    box(g, m.enamel, 132, 64, 194, -175, 211, -170, 6)
+  }
   box(g, m.black, 302, 223, 16, 54, 107, 7, 6)
-  box(g, m.enamel, 132, 64, 194, -175, 211, -170, 6)
   for (const x of [-217, 217]) for (const y of [-230, -137, 97, 232]) bolt(g, x, y, 4)
   const face = canvasMap(192, 192, (c) => {
     c.beginPath()
@@ -488,10 +496,10 @@ export function machinePanel(parent: T.Group) {
   button(-161, -93, 38, m.satin)
   ring(g, m.gunmetal, 32, 3, -161, -93, 23)
   decal(g, cabinetKeys(), 307, 199, 56, -132, 5)
-  for (let i = 0; i < 3; i++) cylinder(g, m.gunmetal, 27, 13, 171, 254 + i * 13, -78)
+  for (let i = 0; i < 3; i++) cylinder(g, m.gunmetal, 27, 13, 171, 254 + i * 13, step ? -40 : -78)
   const beacon = new T.MeshStandardMaterial({ color: 0x4da778, emissive: 0x17ef80, emissiveIntensity: 0.85 })
-  cylinder(g, beacon, 27, 62, 171, 315, -78)
-  cylinder(g, m.satin, 27, 8, 171, 349, -78)
+  cylinder(g, beacon, 27, 62, 171, 315, step ? -40 : -78)
+  cylinder(g, m.satin, 27, 8, 171, 349, step ? -40 : -78)
   // Coiled cord and hook.
   const points: XYZ[] = []
   for (let j = 0; j < 134; j++) points.push([-248 + Math.cos(j) * 7, 72 - j * 3, -10 + Math.sin(j) * 7])

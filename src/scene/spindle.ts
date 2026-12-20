@@ -184,13 +184,14 @@ function cartridge(parent: T.Group) {
   batch(g)
   return g
 }
-// Gauge-plane coordinates shared by the hose tips and coolant jets.
+// Rear fittings carry the flexible low hoses checked by the stock solver.
+// The other three discharge faces come from the original Rev 2 solids.
 const outlets = [
   [55, -54, -51],
   [-55, -54, -51],
-  [96, 24, 24],
-  [-96, 24, 24],
-  [-46, 24, 88],
+  [79.45, 26.8, -29.6],
+  [59.97, 26.8, 56.6],
+  [-42.49, 26.8, 80.82],
 ]
 function nose(parent: T.Group) {
   const g = group(parent)
@@ -206,22 +207,28 @@ function nose(parent: T.Group) {
     plate.rotation.y = a
     box(plate, m.rubber, 2, 4, 3, 0, 5, 66)
   }
-  for (const [x, y, z] of outlets) {
+  cylinder(g, m.cast, 82, 40, 0, 69, 0, 82, 64)
+  batch(g)
+  const hoses = group(parent)
+  for (const [i, [x, y, z]] of outlets.entries()) {
+    const flexible = i < 2
+    const g = flexible ? hoses : group(parent)
+    if (!flexible) g.name = 'Fallback nozzle'
     const tip = new T.Vector3(x, y, z)
     const axis = new T.Vector3(x, 100 + y, z).normalize()
     const root = tip.clone().addScaledVector(axis, 23)
     const stem = new T.Vector3(x, 0, z).normalize().multiplyScalar(106)
-    stem.y = 77
-    const path =
-      z < 0
-        ? new T.CatmullRomCurve3([
-            stem,
-            new T.Vector3(Math.sign(x) * 118, 0, -91),
-            new T.Vector3(Math.sign(x) * 102, -27, -91),
-            root,
-          ])
-        : new T.QuadraticBezierCurve3(stem, new T.Vector3(x * 1.48, 28, z * 1.48), root)
-    cylinder(g, m.brass, 10, 16, stem.x, 77, stem.z, 10, 6)
+    if (flexible) stem.set(i === 0 ? 103 : -113, 66, i === 0 ? -97 : -58)
+    else stem.y = 77
+    const path = flexible
+      ? new T.CatmullRomCurve3([
+          stem,
+          new T.Vector3(Math.sign(x) * 118, 0, -91),
+          new T.Vector3(Math.sign(x) * 102, -27, -91),
+          root,
+        ])
+      : new T.QuadraticBezierCurve3(stem, new T.Vector3(x * 1.48, 28, z * 1.48), root)
+    if (!flexible) cylinder(g, m.brass, 10, 16, stem.x, 77, stem.z, 10, 6)
     const links = Math.ceil(path.getLength() / 10)
     for (let j = 0; j < links; j++) {
       const t = (j + 0.5) / links
@@ -236,8 +243,7 @@ function nose(parent: T.Group) {
     bore.position.copy(tip)
     bore.quaternion.copy(nozzle.quaternion)
   }
-  cylinder(g, m.cast, 82, 40, 0, 69, 0, 82, 64)
-  batch(g)
+  batch(hoses)
   return g
 }
 
@@ -275,24 +281,42 @@ function energyChain(parent: T.Group) {
 export function spindle(parent: T.Group) {
   const moving = group(parent)
   const housing = head(moving)
+  const tipAssembly = group(moving)
+  const fallback = nose(tipAssembly)
+  const offset = new T.Vector3(0, -CAD_DATUM.gaugeY, -CAD_DATUM.spindleZ)
   const cadHead = cadAssembly(
     moving,
-    (_, i) => i >= 79 && i <= 135 && !(i >= 89 && i <= 91) && !(i >= 104 && i <= 124),
-    new T.Vector3(0, -781.1, -CAD_DATUM.spindleZ),
+    (_, i) => i >= 79 && i <= 135 && !(i >= 86 && i <= 91) && !(i >= 104 && i <= 124),
+    offset,
   )
+  const manifold = cadAssembly(
+    tipAssembly,
+    (_, i) => (i >= 86 && i <= 91 && i !== 89) || (i >= 104 && i <= 115 && i !== 107),
+    offset,
+  )
+  const nozzleNose = cadAssembly(tipAssembly, (_, i) => i >= 116 && i <= 124 && i !== 117, offset)
+  const spindleAxis = group(tipAssembly)
+  const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
+  const inner = cartridge(moving)
   let cadReady = false
-  cadHead.ready
+  const sections = [cadHead, manifold, nozzleNose, spindleBore]
+  Promise.all(sections.map(({ ready }) => ready))
     .then(() => {
       cadReady = true
       housing.visible = false
-      trim.visible = !inner.visible
-      cadHead.group.visible = !inner.visible
+      for (const item of tipAssembly.children) if (item.name === 'Fallback nozzle') item.visible = false
+      showSection(inner.visible)
     })
     .catch(() => {
-      cadHead.group.visible = false
+      for (const section of sections) section.group.visible = false
     })
-  const inner = cartridge(moving)
-  const tipAssembly = nose(moving)
+  function showSection(open: boolean) {
+    housing.visible = !cadReady && !open
+    cadHead.group.visible = nozzleNose.group.visible = spindleAxis.visible = trim.visible = cadReady && !open
+    fallback.visible = !cadReady || open
+    changer.shroud.visible = !open
+    inner.visible = open
+  }
   // Reuse the same 31 cutter meshes during a transfer. Only the two
   // gripped holders move on the arm. The head stays at machine Z zero.
   const shaft = group(moving)
@@ -321,18 +345,14 @@ export function spindle(parent: T.Group) {
   const updateWater = referenceCoolant(moving, outlets)
   return {
     moving,
-    cutaway(open: boolean) {
-      housing.visible = !cadReady && !open
-      cadHead.group.visible = cadReady && !open
-      changer.shroud.visible = !open
-      inner.visible = open
-      trim.visible = !open && cadReady
-    },
+    cutaway: showSection,
     update(s: Controller, dt: number) {
       const pose = changer.update(s)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       chain(s.machine.z, moving.visible && !inner.visible)
-      shaft.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
+      spindleAxis.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
+      shaft.rotation.y = spindleAxis.rotation.y + (pose.carrying ? pose.turn : 0)
+      incoming.rotation.y = pose.turn - Math.PI
       const target = s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
       const unlock =

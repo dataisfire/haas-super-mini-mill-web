@@ -41,8 +41,13 @@ export function landing(s: Stock, x: number, z: number) {
     return VISE.bodyHeight
   }
   if (Math.abs(px) < 115 && Math.abs(py) < 35) return VISE.base
-  if (SLOT_CENTERS.some((y) => Math.abs(y - py) < SMM.table.slot / 2))
-    return -SMM.table.throat - SMM.table.undercutDepth
+  for (const y of SLOT_CENTERS)
+    if (Math.abs(y - py) < SMM.table.slot / 2)
+      return (
+        -SMM.table.throat -
+        SMM.table.undercutDepth -
+        (Math.abs(y - py) < SMM.table.reliefWidth / 2 ? SMM.table.relief : 0)
+      )
   return 0
 }
 export function chips(parent: T.Group) {

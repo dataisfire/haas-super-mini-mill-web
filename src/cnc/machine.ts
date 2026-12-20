@@ -30,6 +30,8 @@ export const SMM = {
     throat: 16.256,
     undercut: 26.924,
     undercutDepth: 10.668,
+    relief: 0.508, // STEP center recess below the undercut shoulders.
+    reliefWidth: 15.74,
     railLength: 874,
     maxLoadKg: 227,
   },

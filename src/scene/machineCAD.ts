@@ -2,15 +2,7 @@ import * as T from 'three'
 import { modelBadge } from './labels'
 import { m, group, mesh, box, contact, decal } from './parts'
 import { SMM } from '../cnc/machine'
-type Body = {
-  path: string
-  rgb: number[]
-  bounds: number[]
-  p: string
-  i: string
-  quantum: number
-  originalTriangles: number
-}
+import { decodeMesh, type MachineBody as Body } from './cadMesh'
 const geometryCache = new Map<number, T.BufferGeometry>()
 let pending: Promise<Body[]> | undefined
 export function machineBodies() {
@@ -28,16 +20,34 @@ export function machineBodies() {
       return JSON.parse(await new Response(decoded).text()) as Body[]
     }))
 }
-function bytes(s: string) {
-  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer
-}
-function geometry(b: Body, index: number) {
-  let g = geometryCache.get(index)
+function geometry(b: Body, index: number, hood: boolean) {
+  // The export fuses the left roof and rear wall with the SMTC cover.
+  // Only the cover remains visible when looking inside the enclosure.
+  const key = hood && index === 141 ? -141 : index
+  let g = geometryCache.get(key)
   if (!g) {
     g = new T.BufferGeometry()
-    const p = Float32Array.from(new Int32Array(bytes(b.p)), (v) => v * b.quantum)
+    const { positions: p, indices } = decodeMesh(b)
     g.setAttribute('position', new T.BufferAttribute(p, 3))
-    g.setIndex(Array.from(new Uint32Array(bytes(b.i))))
+    let length = indices.length
+    if (index === 141) {
+      length = 0
+      for (let j = 0; j < indices.length; j += 3) {
+        const a = 3 * indices[j],
+          b = 3 * indices[j + 1],
+          c = 3 * indices[j + 2]
+        const cover =
+          p[a + 1] + p[b + 1] + p[c + 1] > 3 * 800 &&
+          p[a] + p[b] + p[c] < -3 * 152 &&
+          p[a + 2] + p[b + 2] + p[c + 2] < 3 * 765
+        if (cover === hood) {
+          indices[length++] = indices[j]
+          indices[length++] = indices[j + 1]
+          indices[length++] = indices[j + 2]
+        }
+      }
+    }
+    g.setIndex(new T.BufferAttribute(indices.subarray(0, length), 1))
     g.computeVertexNormals()
     // Surface UVs use design coordinates so brushed finishes retain their scale.
     const uv = new Float32Array((p.length / 3) * 2)
@@ -46,11 +56,16 @@ function geometry(b: Body, index: number) {
       uv[i * 2 + 1] = (p[i * 3 + 1] + p[i * 3 + 2]) / 180
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2))
-    geometryCache.set(index, g)
+    geometryCache.set(key, g)
   }
   return g
 }
-export function cadAssembly(parent: T.Group, select: (b: Body, index: number) => boolean, offset: T.Vector3) {
+export function cadAssembly(
+  parent: T.Group,
+  select: (b: Body, index: number) => boolean,
+  offset: T.Vector3,
+  hood = false,
+) {
   const g = group(parent)
   g.position.copy(offset)
   g.name = 'Haas STEP · January 2024 Rev 2'
@@ -62,25 +77,54 @@ export function cadAssembly(parent: T.Group, select: (b: Body, index: number) =>
       const glass =
         (section.startsWith('DOOR') && i === 41) ||
         (section.startsWith('SIDE WINDOW') && [45, 46].includes(i))
-      const mat = [5, 6, 25, 26, 27, 28, 38, 42].includes(i)
-        ? m.carbon
-        : glass
-          ? m.glass
-          : section.startsWith('TABLES')
+      const mat =
+        i === 141
+          ? hood
+            ? m.carbon
+            : m.enamel
+          : i === 56
             ? m.satin
-            : section.startsWith('COLUMN') || section.startsWith('BASE')
+            : i === 78 || i === 85 || i === 116
               ? m.cast
-              : dark
-                ? m.gunmetal
-                : m.enamel
-      const part = mesh(g, mat, geometry(b, i))
+              : i === 117 || i === 139
+                ? m.chrome
+                : [89, 104, 107, 112, 113].includes(i)
+                  ? m.orange
+                  : [90, 105, 108, 110, 114].includes(i)
+                    ? m.brass
+                    : [91, 106, 109, 111, 115].includes(i)
+                      ? m.blue
+                      : [77, 86, 118, 136, 137, 142, 143].includes(i)
+                        ? m.steel
+                        : (i >= 119 && i <= 124) || (i >= 138 && i <= 144)
+                          ? m.gunmetal
+                          : [5, 6, 25, 26, 27, 28, 38, 42, 63, 64, 66, 69, 79, 80, 81, 82, 83].includes(i)
+                            ? m.carbon
+                            : glass
+                              ? m.glass
+                              : section.startsWith('TABLES')
+                                ? m.satin
+                                : section.startsWith('COLUMN') || section.startsWith('BASE')
+                                  ? m.cast
+                                  : dark
+                                    ? m.gunmetal
+                                    : m.enamel
+      const part = mesh(g, mat, geometry(b, i, hood))
       part.name = b.path
+      part.userData.stepSolid = i
     })
     return g
   })
   return { group: g, ready }
 }
-export const CAD_DATUM = { spindleZ: 501.167, tableX: -86.986, tableY: 303.6, tableZ: 457.2, footY: -551.259 }
+export const CAD_DATUM = {
+  spindleZ: 501.167,
+  gaugeY: 781.1,
+  tableX: -86.986,
+  tableY: 303.6,
+  tableZ: 457.2,
+  footY: -551.259,
+}
 export function cadShell(parent: T.Group) {
   const outer = group(parent),
     door = group(outer)
@@ -119,9 +163,11 @@ export function cadShell(parent: T.Group) {
   const skin = cadAssembly(
     outer,
     (b, i) =>
-      i !== 24 &&
-      i !== 32 &&
-      ['ENCLOSURE', 'SIDE WINDOW', 'CONVENIENCE'].some((n) => b.path.split('/')[2].startsWith(n)),
+      i === 141 ||
+      (i >= 56 && i <= 58) ||
+      (i !== 24 &&
+        i !== 32 &&
+        ['ENCLOSURE', 'SIDE WINDOW', 'CONVENIENCE'].some((n) => b.path.split('/')[2].startsWith(n))),
     new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ),
   )
   const ready = Promise.all([skin.ready, doorModel.ready, fixed.ready])

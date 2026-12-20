@@ -1,4 +1,4 @@
-import {workLabel} from '../cnc/machine'
+import { exchangePhase } from '../scene/smtc'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box,
@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import type { Pendant } from '../panel/pendant'
 import { createWorld, type World } from '../scene/world'
-import { clock, fmt, AXES, type Point } from '../cnc/machine'
+import { clock, fmt, pad, workLabel, AXES, type Point } from '../cnc/machine'
 import type { View } from '../cnc/types'
 import { programTitle } from '../cnc/programs'
 
@@ -71,7 +71,15 @@ function Playback({ s }: Props) {
       >
         <Pencil size={16} />
       </button>
-      <button aria-label="Open VPS" className="vps-shortcut" title="Eugene Visual Programming System" disabled={s.active||!s.powered||s.emergency} onClick={()=>s.open('workshop','VPS')}>VPS</button>
+      <button
+        aria-label="Open VPS"
+        className="vps-shortcut"
+        title="Eugene Visual Programming System"
+        disabled={s.active || !s.powered || s.emergency}
+        onClick={() => s.open('workshop', 'VPS')}
+      >
+        VPS
+      </button>
       <span className="separator" />
       <div className="transport">
         <button
@@ -175,6 +183,14 @@ export function Scene({ s }: Props) {
     world.current?.measure(points)
   }, [points])
   const [a, b] = points ?? []
+  const exchange = s.toolChange
+  const changing = s.segment?.kind === 'atc' && !s.isGraphics
+  const parked = s.pockets[s.activePocket - 1]
+  const pocket = changing && exchange >= 0.75 ? s.modal.tool : parked
+  const spindle = changing && exchange >= 0.75 ? (s.segment?.tool ?? 0) : s.modal.tool
+  const indexing = Math.abs(s.drumPosition - (s.activePocket - 1)) > 1e-4
+  const phase = changing ? exchangePhase(exchange) : indexing ? 'Index' : 'Ready'
+  const tag = (tool: number) => (tool ? 'T' + pad(tool) : 'Empty')
   return (
     <section aria-label="Machine simulator" className={'workspace view-' + s.view}>
       <div className={'world' + (points ? ' measuring' : '')} ref={host} />
@@ -248,6 +264,23 @@ export function Scene({ s }: Props) {
               <span>{s.readout(s.work[a])}</span>
             </div>
           ))}
+        </div>
+      )}
+      {s.view === 'changer' && s.showControls && (
+        <div className="changer-state soft" aria-label="Changer state" data-phase={phase}>
+          <div>
+            <b>P{pad(s.activePocket)}</b>
+            <span>{exchange >= 0.39 && exchange < 0.75 ? 'On arm' : tag(pocket)}</span>
+          </div>
+          <div>
+            <b>Spindle</b>
+            <span>{exchange >= 0.39 && exchange < 0.75 ? 'Empty' : tag(spindle)}</span>
+          </div>
+          <strong>
+            {s.emergency || s.alarm ? 'Stopped' : s.status === 'hold' ? 'Held · ' : ''}
+            {!s.emergency && !s.alarm ? phase : ''}
+          </strong>
+          {changing && <progress max="1" value={exchange} aria-label="Exchange progress" />}
         </div>
       )}
       <div className="view-tools">
