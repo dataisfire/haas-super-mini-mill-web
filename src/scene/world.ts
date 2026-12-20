@@ -24,12 +24,22 @@ export function createWorld(
   markers: SVGSVGElement,
   onProbe: (p: Point) => void,
 ) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
-  const gl = renderer.getContext() as WebGL2RenderingContext
-  const ext = gl.getExtension('WEBGL_debug_renderer_info')
+  const createRenderer = (antialias: boolean) =>
+    new T.WebGLRenderer({ antialias, alpha: true, powerPreference: 'high-performance' })
+  let renderer = createRenderer(true)
+  const initial = renderer.getContext()
+  const ext = initial.getExtension('WEBGL_debug_renderer_info')
   const software =
-    !!ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-  const resolution = Math.min(software ? 1.25 : 2, window.devicePixelRatio || 1)
+    !!ext && /swiftshader|llvmpipe|software/i.test(initial.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+  if (software && initial.getContextAttributes()?.antialias) {
+    // Multisampling is fixed at context creation. Release this empty context
+    // before building the scene. Leave GPU-backed canvases untouched.
+    renderer.dispose()
+    renderer.forceContextLoss()
+    renderer = createRenderer(false)
+  }
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const resolution = software ? 1.25 : Math.min(2, window.devicePixelRatio || 1)
   renderer.setPixelRatio(resolution)
   let fence: WebGLSync | null = null
   renderer.shadowMap.enabled = true
@@ -444,7 +454,7 @@ export function createWorld(
     path(s.plan ?? planned, trace)
     if (software) {
       const moving = s.running || !!s.jogDir || transition > 0
-      const ratio = moving ? Math.min(resolution, Math.max(0.51, 465 / Math.max(width, height))) : resolution
+      const ratio = moving ? Math.min(resolution, Math.max(0.42, 384 / Math.max(width, height))) : resolution
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
       renderer.shadowMap.enabled =
         s.cinematic || view === 'machine' || view === 'inside' || (!moving && view === 'tool')
