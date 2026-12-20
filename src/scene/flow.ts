@@ -1,17 +1,11 @@
+import nozzles from '../cnc/flood-geometry.json'
 import { SMM, clamp, PROBE, TABLE_CENTER } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 import { landing } from './chips'
 import { CHAMBER } from './debrisPhysics'
 
-// Relative to the spindle gauge line. Two extended hoses and the three
-// discharge faces measured in Rev 2, all in the renderer coordinate frame.
-export const outlets = [
-  [55, -54, -51],
-  [-55, -54, -51],
-  [79.45, 26.8, -29.6],
-  [59.97, 26.8, 56.6],
-  [-42.49, 26.8, 80.82],
-]
+// Flat-face centers from the same registered mesh as the collision bands.
+export const outlets = nozzles.map(({ tip }) => tip)
 export type Impact = { x: number; y: number; z: number; onStock: boolean }
 export function releasePlane(s: Controller) {
   return SMM.maxNose + s.machine.z

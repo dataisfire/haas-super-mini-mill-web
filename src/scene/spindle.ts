@@ -1,4 +1,4 @@
-import { outlets } from './flow'
+import { floodHardware } from './floodHardware'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
@@ -9,7 +9,6 @@ import {
   TOOLS,
   projection,
   SMM,
-  HOLDER,
   isConical,
   drillSlope,
   fluteLength as cuttingLength,
@@ -138,9 +137,6 @@ function head(parent: T.Group) {
   decal(g, warnings(), 161, 140, -14, 190, 186)
   cylinder(g, m.satin, 12, 11, 94, 151, 190).rotation.x = Math.PI / 2
   cylinder(g, m.black, 9, 13, 94, 151, 194).rotation.x = Math.PI / 2
-  box(g, m.gunmetal, 64, 117, 166, 191, 205, 20, 4)
-  box(g, m.black, 40, 82, 11, 193, 207, 104, 3)
-  for (const s of [-1, 1]) bolt(g, 192, 204 + s * 45, 109)
   batch(g)
   return g
 }
@@ -170,8 +166,8 @@ function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, ba
 }
 function cartridge(parent: T.Group) {
   const g = group(parent)
-  sleeve(g, m.cast, 98, 256, 182, 98)
-  sleeve(g, m.gunmetal, 103, 18, 70, 103)
+  sleeve(g, m.cast, 87, 210, 205, 87)
+  sleeve(g, m.gunmetal, 87, 8, 104, 87)
   cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
   cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
   cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
@@ -186,55 +182,15 @@ function cartridge(parent: T.Group) {
 }
 function nose(parent: T.Group) {
   const g = group(parent)
-  sleeve(g, m.satin, 110, 13, 48, 110)
-  sleeve(g, m.gunmetal, 85, 14, 35, 81)
-  sleeve(g, m.steel, 81, 21, 18, 66)
-  sleeve(g, m.chrome, HOLDER.nose.radius, 7, 5, HOLDER.nose.radius)
-  sleeve(g, m.rubber, 52, 2, 1)
-  for (let i = 0; i < 12; i++) {
-    const a = (Math.PI * i) / 6
-    cylinder(g, m.gunmetal, 5, 13, Math.cos(a) * 98, 41, Math.sin(a) * 98, 5, 6)
-    const plate = group(g)
-    plate.rotation.y = a
-    box(plate, m.rubber, 2, 4, 3, 0, 5, 66)
+  // Match the Rev 2 shaft and retaining ring below the flood assembly.
+  sleeve(g, m.cast, 66, 72, 64)
+  sleeve(g, m.steel, 65.8, 17, 19.5)
+  sleeve(g, m.chrome, 36.7, 11, 5.5)
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * (2 * i + 1)) / 6
+    cylinder(g, m.gunmetal, 6, 3, Math.cos(a) * 54.6, 11.5, Math.sin(a) * 54.6, 6, 6)
   }
-  cylinder(g, m.cast, 82, 40, 0, 69, 0, 82, 64)
   batch(g)
-  const hoses = group(parent)
-  for (const [i, [x, y, z]] of outlets.entries()) {
-    const flexible = i < 2
-    const g = flexible ? hoses : group(parent)
-    if (!flexible) g.name = 'Fallback nozzle'
-    const tip = new T.Vector3(x, y, z)
-    const axis = new T.Vector3(x, 100 + y, z).normalize()
-    const root = tip.clone().addScaledVector(axis, 23)
-    const stem = new T.Vector3(x, 0, z).normalize().multiplyScalar(106)
-    if (flexible) stem.set(i === 0 ? 103 : -113, 66, i === 0 ? -97 : -58)
-    else stem.y = 77
-    const path = flexible
-      ? new T.CatmullRomCurve3([
-          stem,
-          new T.Vector3(Math.sign(x) * 118, 0, -91),
-          new T.Vector3(Math.sign(x) * 102, -27, -91),
-          root,
-        ])
-      : new T.QuadraticBezierCurve3(stem, new T.Vector3(x * 1.48, 28, z * 1.48), root)
-    if (!flexible) cylinder(g, m.brass, 10, 16, stem.x, 77, stem.z, 10, 6)
-    const links = Math.ceil(path.getLength() / 10)
-    for (let j = 0; j < links; j++) {
-      const t = (j + 0.5) / links
-      const link = cylinder(g, m.blue, 10, 13, 0, 0, 0, 7, 16)
-      link.position.copy(path.getPointAt(t))
-      link.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), path.getTangentAt(t))
-    }
-    const nozzle = cylinder(g, m.orange, 9, 23, 0, 0, 0, 4.6, 20)
-    nozzle.position.lerpVectors(tip, root, 0.5)
-    nozzle.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis)
-    const bore = cylinder(g, m.black, 3.4, 0.2)
-    bore.position.copy(tip)
-    bore.quaternion.copy(nozzle.quaternion)
-  }
-  batch(hoses)
   return g
 }
 
@@ -275,14 +231,12 @@ export function spindle(parent: T.Group) {
   const tipAssembly = group(moving)
   const fallback = nose(tipAssembly)
   const offset = new T.Vector3(0, -CAD_DATUM.gaugeY, -CAD_DATUM.spindleZ)
+  // Keep the standoffs and spindle. The flood ring includes its own
+  // inlet elbow. Rev 2 body 92 and 125–135 belong to optional P-Cool.
+  floodHardware(tipAssembly)
   const cadHead = cadAssembly(
     moving,
-    (_, i) => i >= 79 && i <= 135 && !(i >= 86 && i <= 91) && !(i >= 104 && i <= 124),
-    offset,
-  )
-  const manifold = cadAssembly(
-    tipAssembly,
-    (_, i) => (i >= 86 && i <= 91 && i !== 89) || (i >= 104 && i <= 115 && i !== 107),
+    (_, i) => (i >= 79 && i <= 85) || i === 87 || i === 88 || (i >= 94 && i <= 103),
     offset,
   )
   const nozzleNose = cadAssembly(tipAssembly, (_, i) => i >= 116 && i <= 124 && i !== 117, offset)
@@ -290,12 +244,11 @@ export function spindle(parent: T.Group) {
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cartridge(moving)
   let cadReady = false
-  const sections = [cadHead, manifold, nozzleNose, spindleBore]
+  const sections = [cadHead, nozzleNose, spindleBore]
   Promise.all(sections.map(({ ready }) => ready))
     .then(() => {
       cadReady = true
       housing.visible = false
-      for (const item of tipAssembly.children) if (item.name === 'Fallback nozzle') item.visible = false
       showSection(inner.visible)
     })
     .catch(() => {
@@ -326,6 +279,10 @@ export function spindle(parent: T.Group) {
   const chain = energyChain(parent)
   const trim = group(moving)
   trim.visible = false
+  // The source meshes stop at the mounting posts (103.6) and tube crown
+  // (98.2). Bridge them with three reconstructed stainless saddles.
+  box(trim, m.satin, 14, 5.5, 29, 0, 100.85, 109, 1)
+  for (const side of [-1, 1]) box(trim, m.satin, 29, 5.5, 13, side * 96.8, 100.85, -107, 1)
   decal(trim, warnings(), 127, 110, 0, 242, 118)
   decal(trim, towerBadge(), 175, 172, 0, 753, 118)
   box(trim, m.carbon, 206, 50, 200, 0, 936, -175, 6)

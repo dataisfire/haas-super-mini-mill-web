@@ -1,3 +1,4 @@
+import nozzles from './flood-geometry.json'
 import { cutSection, subtractBand, intervals } from './volume'
 import { nominal, type Twin } from './twin'
 import { setterLimit, type SetterMotion } from './ots'
@@ -127,27 +128,30 @@ function sections(tool: Tool | undefined) {
     },
   ]
 }
+export const floodSections = [
+  // Fittings, bent ring and supply elbow on the supplied manifold.
+  [105, 79, -63, 13, 'Coolant fitting'],
+  [-106, 74, -63, 13, 'Coolant fitting'],
+  [-73, -91, -63, 13, 'Coolant fitting'],
+  [-104, 85, -77, 36, 'Coolant ring'],
+  [104, 85, -77, 36, 'Coolant ring'],
+  // Y in the mesh is height, positive Z faces the operator. Convert to
+  // CNC offsets and projection below the gauge line only here.
+  ...nozzles.flatMap(({ bands }) =>
+    bands.map(
+      ([x, z, height, r], i) => [x, -z, -height, r, i === 0 ? 'Coolant tip' : 'Coolant nozzle'] as const,
+    ),
+  ),
+  [0, 0, -77, 128, 'Coolant ring'],
+  [112, 136, -77, 34, 'Coolant inlet'],
+] as const
 const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
   [0, 0, -28, 85, 'Spindle housing'],
   [0, 0, -41, 110, 'Spindle skirt'],
-  ...[
-    [79.45, 29.6],
-    [59.97, -56.6],
-    [-42.49, -80.82],
-  ].flatMap(([x, y]) => [
-    [x, y, -25, 6, 'Coolant tip'] as const,
-    [x * 1.1, y * 1.1, -27, 10, 'Coolant nozzle'] as const,
-    [x * 1.18, y * 1.18, -38, 12, 'Coolant hose'] as const,
-  ]),
-  ...([-1, 1] as const).flatMap((side) => [
-    [55 * side, 51, 54, 6, 'Coolant tip'] as const,
-    [65 * side, 60, 49, 11, 'Coolant nozzle'] as const,
-    [80 * side, 74, 43, 14, 'Coolant hose'] as const,
-    [102 * side, 91, 27, 14, 'Coolant hose'] as const,
-    [118 * side, 91, 4, 15, 'Coolant hose'] as const,
-  ]),
+  ...floodSections,
 ] as const
+export type HeadHit = { x: number; y: number; z: number; radius: number }
 // Check the current part, the proposed blank and the space swept by the
 // jaws. No register values enter this test, even with G49 in effect.
 export function setupCollision(
@@ -356,7 +360,7 @@ export class Stock {
     this.cutting = false
     const low = Math.min(from.z, to.z)
     const extra = Math.max(0, (this.fixture?.cad.height ?? 0) - this.top)
-    if (low >= (tool ? 0 : 55) + extra) return
+    if (low >= extra) return
     if (
       (to.x - from.x) ** 2 + (to.y - from.y) ** 2 < EPS * EPS &&
       to.z > from.z &&
@@ -368,6 +372,7 @@ export class Stock {
       : (shape ?? TOOLS[tool - 1])
     let limit = 1,
       reason = ''
+    let headHit: HeadHit | undefined
     const accessory = (a: Point, b: Point, r: number, name: string) => {
       if (!this.fixture) return
       const at = fixtureContact(this.fixture, this.origin, a, b, r)
@@ -376,15 +381,16 @@ export class Stock {
         reason = name + ' contacts STEP fixture'
       }
     }
-    // Sweep the moving nose steps and the two off-axis Loc-Line assemblies.
+    // All five short outlets sit above the gauge plane.
     // Offsets are in the CNC frame, with positive Y towards the rear wall.
     const gauge = low + (cutter?.length ?? 0)
-    if (gauge < 55 + extra) {
+    if (gauge < extra) {
       for (const [x, y, z, r, label] of headSections) {
         if (gauge >= z + extra) continue
         const offset = (p: Point) => point(p.x + x, p.y + y, p.z + (cutter?.length ?? 0) - z)
         const a = offset(from),
           b = offset(to)
+        const previous = limit
         accessory(a, b, r, label)
         const fixture = Math.min(limit, fixtureLimit(a, b, r, this))
         const part = this.sweepShape(a, b, r, fixture)
@@ -392,6 +398,7 @@ export class Stock {
           limit = Math.min(fixture, part)
           reason = label + (part < fixture ? ' contacts stock' : ' contacts fixture')
         }
+        if (limit < previous) headHit = { x, y: -z, z: -y, radius: r }
       }
     }
     // Find the first obstruction before removing material. A holder must
@@ -451,7 +458,12 @@ export class Stock {
         reason = stock < fixture ? 'Stock contact without cutting' : 'Collision with vise or table'
       }
     }
-    if (limit < 1) return { at: Math.max(0, limit - EPS), reason }
+    if (limit < 1)
+      return {
+        at: Math.max(0, limit - EPS),
+        reason,
+        headHit: reason.startsWith('Coolant') ? headHit : undefined,
+      }
   }
 
   // Intersect the entire swept tool with each sample, independently of render

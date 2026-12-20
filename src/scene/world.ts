@@ -418,22 +418,18 @@ export function createWorld(
     if (warning.visible) {
       const t = TOOLS[s.modal.tool - 1],
         gauge = SMM.tableHeight + SMM.maxNose + s.machine.z
-      const holder = s.collision?.includes('Holder'),
-        coolant = s.collision?.includes('Coolant')
-      const length =
-        holder && t
-          ? projection(t)
-          : coolant
-            ? 48
-            : s.workProbeMounted
-              ? s.stock.twin.sensorLength
-              : (s.cutter?.length ?? 0)
-      warning.position.set(0, gauge - length / 2, coolant ? -48 : 0)
-      warning.scale.set(
-        coolant ? 106 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
-        Math.max(12, length * 0.56),
-        coolant ? 65 : holder ? 36 : (t?.diameter ?? 120) * 0.7,
-      )
+      if (s.headHit) {
+        const { x, y, z, radius } = s.headHit
+        warning.position.set(x, gauge + y, z)
+        warning.scale.setScalar(Math.max(15, radius))
+      } else {
+        const holder = s.collision?.includes('Holder')
+        const length =
+          holder && t ? projection(t) : s.workProbeMounted ? s.stock.twin.sensorLength : (t?.length ?? 0)
+        const width = holder ? 36 : (t?.diameter ?? 120) * 0.7
+        warning.position.set(0, gauge - length / 2, 0)
+        warning.scale.set(width, Math.max(12, length * 0.56), width)
+      }
     }
     renderer.toneMappingExposure = s.cinematic ? 1.03 : view === 'machine' ? 0.91 : 0.99
     outer.group.visible = !cadReady && view === 'machine'

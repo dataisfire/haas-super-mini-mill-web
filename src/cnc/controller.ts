@@ -43,7 +43,7 @@ import {
   type Point,
 } from './machine'
 import { planProgram, ProgramError, type Plan, type Segment } from './planner'
-import { blankError, setupCollision, Stock } from './stock'
+import { blankError, setupCollision, Stock, type HeadHit } from './stock'
 import type { Mode, Status, Handle, Display } from './types'
 
 const HOLD = {
@@ -139,6 +139,7 @@ export class Controller {
     return actualTool(this.modal.tool, this.dynamics.rack)
   }
   collision?: string
+  headHit?: HeadHit
   cinematic = false
   configuration = 0
   stock = new Stock()
@@ -409,6 +410,7 @@ export class Controller {
     this.clearRun()
     this.status = this.homed ? 'ready' : 'unhomed'
     this.collision = undefined
+    this.headHit = undefined
     this.alarm = ''
     this.elapsed = 0
     this.modal = {
@@ -857,6 +859,7 @@ export class Controller {
     )
     if (result) {
       this.collision = result.reason
+      this.headHit = result.headHit
       this.machine = { ...this.machine }
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
       onHit?.(result.at)

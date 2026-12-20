@@ -12,7 +12,6 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
   const bead = canvasMap(32, 32, (c) => {
     const gradient = c.createRadialGradient(16, 16, 1, 16, 16, 15)
     gradient.addColorStop(0, '#fff')
-    gradient.addColorStop(0.48, '#dcf3ffca')
     gradient.addColorStop(1, '#fff0')
     c.fillStyle = gradient
     c.fillRect(0, 0, 32, 32)
@@ -21,10 +20,10 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
   const points = new T.Points(
     new T.BufferGeometry().setAttribute('position', drops),
     new T.PointsMaterial({
-      color: 0xd1eaff,
-      size: 2.9,
+      color: 0xd1f2ff,
+      size: 2.4,
       map: bead,
-      opacity: 0.78,
+      opacity: 0.7,
       transparent: true,
       depthWrite: false,
     }),
@@ -41,9 +40,9 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
   shimmer.wrapS = shimmer.wrapT = T.RepeatWrapping
   shimmer.repeat.set(1, 4)
   const streams = new T.InstancedMesh(
-    new T.CylinderGeometry(0.91, 1.6, 1, 12, 1, true),
+    new T.CylinderGeometry(0.75, 1.35, 1, 10, 1, true),
     new T.MeshStandardMaterial({
-      color: 0xc2e4ff,
+      color: 0xbee8ff,
       map: shimmer,
       transparent: true,
       opacity: 0.7,
@@ -99,7 +98,7 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
       } else knee.copy(end)
       const l = start.distanceTo(knee)
       line.split = l / Math.max(0.001, l + knee.distanceTo(end))
-      segment(start, knee, 1.26)
+      segment(start, knee, 1.9)
       segment(knee, end, 0.69)
     }
     for (let i = 0; i < drops.count; i++) {
@@ -107,19 +106,19 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
       const seed = seeds[i],
         u = (i * 0.618 + t * (3 + seed)) % 1,
         a = i * 31.49
-      if (u < 0.72) {
-        const f = u / 0.72,
-          scatter = (0.65 + 4.1 * f) * seed
+      if (u < 0.68) {
+        const f = u / 0.68,
+          scatter = (0.8 + 4.2 * f) * seed
         if (f <= split) direction.lerpVectors(start, knee, f / Math.max(0.0001, split))
         else direction.lerpVectors(knee, end, (f - split) / (1 - split))
         drops.setXYZ(i, direction.x + Math.sin(a) * scatter, direction.y, direction.z + Math.cos(a) * scatter)
       } else {
-        const f = (u - 0.72) / 0.28,
-          r = f * (13 + seed * 38)
+        const f = (u - 0.68) / 0.32,
+          r = f * (20 + seed * 30)
         drops.setXYZ(
           i,
           end.x + r * Math.sin(a),
-          end.y + f * (1 - f) * (15 + seed * 52),
+          end.y + f * (1 - f) * (7 + seed * 34),
           end.z + r * Math.cos(a),
         )
       }

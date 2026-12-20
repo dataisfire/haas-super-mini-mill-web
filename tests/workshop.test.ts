@@ -62,10 +62,13 @@ test('STEP projection preserves recessed geometry and machining removes only rem
   assert.ok(s.stock.removed > 0)
   assert.throws(() => project([mesh(160, 0), mesh(160, 32)], 'large.step'))
 })
-test('Rear coolant hose stops an otherwise clear plunge before contact', () => {
-  const h = new Stock().sweep(point(-187, -185, 170), point(-187, -185, -142), 1, false)
-  assert.match(h!.reason, /Coolant hose/)
-  assert.ok(h!.at > 0 && h!.at < 1)
+test('Short rear outlet clears the retired hose path and stops a plunge at the measured tip', () => {
+  const stock = new Stock()
+  assert.equal(stock.sweep(point(-187, -185, 170), point(-187, -185, -142), 1, false), undefined)
+  const h = stock.sweep(point(-146, -122, 160), point(-146, -122, -142), 1, false)!
+  assert.match(h.reason, /Coolant tip contacts stock/)
+  assert.ok(Math.abs(160 - 302 * h.at + 125.06) < 0.001)
+  assert.ok(h.headHit && h.headHit.z < -95)
 })
 test('Current Commands cycles through codes, pockets, timers and macro variables', () => {
   const s = new Pendant([{ name: 'test.nc', text: 'M30' }])

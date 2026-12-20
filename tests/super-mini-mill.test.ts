@@ -270,8 +270,13 @@ test('Outboard stock setup and empty spindle motions check more than the cutter 
     setupCollision(machine, 1, DEFAULT_BLANK, { ...DEFAULT_BLANK, height: 40 }),
     /Holder overlaps the new stock/,
   )
-  const nozzle = new Stock().sweep(point(130, 0, 60), point(130, 0, -5), 0, true)!
+  const nose = new Stock().sweep(point(130, 0, 60), point(130, 0, -5), 0, true)!
+  assert.match(nose.reason, /Spindle nose contacts stock/)
+  near(Math.round(60 - 65 * nose.at), 0)
+  const nozzle = new Stock().sweep(point(161, -65, 60), point(161, -65, -38), 0, true)!
   assert.match(nozzle.reason, /Coolant tip contacts stock/)
+  assert.ok(Math.abs(60 - 98 * nozzle.at + 25.04) < 0.001)
+  assert.ok(nozzle.headHit && nozzle.headHit.x < -90)
   const empty = new Stock().sweep(point(0, 75, 1), point(0, 75, -5), 0, true)!
   assert.match(empty.reason, /Spindle nose contacts stock/)
   assert.ok(Math.abs(empty.at - 1 / 6) < 1e-6)
