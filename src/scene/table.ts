@@ -1,4 +1,5 @@
 import { cadAssembly, CAD_DATUM } from './machineCAD'
+import type { Impact } from './flow'
 import { toolSetter } from './toolSetter'
 import { coolantFilm, surface as finishMaterial } from './surfaces'
 import { layerGeometry } from './solid'
@@ -442,7 +443,7 @@ export function table(parent: T.Group, stock: Stock) {
     dispose() {
       sync.dispose()
     },
-    update(s: Controller) {
+    update(s: Controller, hits: Impact[]) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
       for (const update of leaves) update()
       slide.position.x = TABLE_CENTER.x - s.machine.x
@@ -468,7 +469,7 @@ export function table(parent: T.Group, stock: Stock) {
         sync = stockMesh(part, s.stock)
       }
       sync.update()
-      return sync.coolant(s)
+      return sync.coolant(s, hits)
     },
   }
 }

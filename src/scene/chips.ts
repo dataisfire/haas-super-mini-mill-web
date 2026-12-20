@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { chipLaunch } from './debrisPhysics'
 import type { Controller } from '../cnc/controller'
 import { SMM, TABLE_CENTER, clamp, VISE, SLOT_CENTERS } from '../cnc/machine'
 import type { Stock } from '../cnc/stock'
@@ -93,26 +94,36 @@ export function chips(parent: T.Group) {
     const amount = stock.removed - seen,
       path = stock.lastCut
     seen = stock.removed
-    if (amount > 0 && path) {
+    if (amount > 0 && path && !s.isGraphics && !s.probing) {
+      const feed = Math.atan2(path.from.y - path.to.y, path.to.x - path.from.x)
       const count = clamp(Math.round(amount / 9), 1, 34)
       for (let i = 0; i < count; i++) {
         const chip = particles[next]
         next = (next + 1) % capacity
-        const seed = sequence++,
-          a = seed * 2.39996323
+        const seed = sequence++
+        const launch = chipLaunch(
+          seed,
+          feed,
+          path.rpm ?? s.actualRpm,
+          path.radius,
+          path.feedPerTooth ?? 0,
+          stock.blank.material,
+          s.modal.coolant,
+        )
+        const a = launch.contact
         const t = (i + 0.5) / count
         const x = T.MathUtils.lerp(path.from.x, path.to.x, t) + Math.cos(a) * path.radius
         const z = -T.MathUtils.lerp(path.from.y, path.to.y, t) + Math.sin(a) * path.radius
-        const speed = 180 + 140 * Math.cos(a * 3.9)
+        const speed = clamp(launch.speed * 0.13, 65, 420)
         chip.x = x
         chip.y = Math.max(landing(stock, x, z), stock.top + Math.max(-6, Math.min(0, path.to.z))) + 0.8
         chip.z = z
-        chip.dx = speed * Math.cos(a + 0.55)
-        chip.dz = speed * Math.sin(a + 0.55)
-        chip.dy = 290 + 220 * Math.cos(a * 4)
+        chip.dx = speed * Math.cos(launch.direction)
+        chip.dz = speed * Math.sin(launch.direction)
+        chip.dy = clamp(launch.vy * 0.28, 140, 530)
         chip.age = -0.03 * t
         chip.spin = seed * 9.87
-        chip.size = 0.88 + Math.sin(a * 23) * 0.34
+        chip.size = launch.size * (0.88 + Math.sin(a * 23) * 0.34)
         chip.rest = chip.swept = false
       }
       active = true

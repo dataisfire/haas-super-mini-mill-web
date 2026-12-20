@@ -6,6 +6,8 @@ import { interior, table } from './table'
 import { spindle } from './spindle'
 import { studio } from './studio'
 import { previewLines } from './toolpath'
+import { jetImpacts } from './flow'
+import { referenceCoolant } from './referenceCoolant'
 import { chips } from './chips'
 import { enclosureDebris } from './enclosureDebris'
 import { group, ring } from './parts'
@@ -32,6 +34,8 @@ export function createWorld(
   let fence: WebGLSync | null = null
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  let shadowPose = ''
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.03
@@ -80,6 +84,7 @@ export function createWorld(
   const head = spindle(inside)
   const path = previewLines(work.trace)
   const updateChips = chips(work.part)
+  const updateFlow = referenceCoolant(head.moving, work.part)
   const updateDebris = enclosureDebris(body, work.part)
   const warning = new T.Mesh(
     new T.SphereGeometry(1, 32, 20),
@@ -115,6 +120,10 @@ export function createWorld(
   let planned: Plan | null = null,
     trace = false
   const setDirty = () => {
+    dirty = true
+  }
+  const invalidateAssets = () => {
+    shadowPose = ''
     dirty = true
   }
   let renderedState = '',
@@ -184,7 +193,7 @@ export function createWorld(
     })
   }
   controls.addEventListener('change', setDirty)
-  window.addEventListener('smm-scene-update', setDirty)
+  window.addEventListener('smm-scene-update', invalidateAssets)
   controls.addEventListener('start', () => {
     transition = 0
     s.cinematic = false
@@ -425,10 +434,12 @@ export function createWorld(
     cad.update(s.door * s.door * (3 - 2 * s.door))
     if (cad.outer.visible) updateCADPanel(s)
     const glass = cadReady ? updateCADGlass(s) && cad.outer.visible : outer.update(s)
-    const drying = work.update(s)
-    const debris = updateDebris(s, interval)
-    drifting = updateChips(s, interval, view === 'top' && !!points) || debris || drying || glass
-    head.update(s, dt)
+    const hits = jetImpacts(s)
+    const drying = work.update(s, hits)
+    head.update(s)
+    const flow = updateFlow(s, interval, hits)
+    const debris = updateDebris(s, interval, view === 'machine', view === 'top' && !!points)
+    drifting = updateChips(s, interval, view === 'top' && !!points) || debris || drying || glass || flow
     auger.rotation.x += s.auger * dt * 2.5
     path(s.plan ?? planned, trace)
     if (software) {
@@ -438,6 +449,39 @@ export function createWorld(
       renderer.shadowMap.enabled =
         s.cinematic || view === 'machine' || view === 'inside' || (!moving && view === 'tool')
     }
+    // A changing camera, a ticking clock and airborne drops do not move
+    // any shadow casters. Reuse the light map until geometry moves.
+    if (renderer.shadowMap.enabled) {
+      const key = [
+        cadReady,
+        view,
+        s.configuration,
+        s.light,
+        s.powered,
+        s.cinematic,
+        s.machine.x,
+        s.machine.y,
+        s.machine.z,
+        s.modal.tool,
+        s.stock.generation,
+        s.stock.revision,
+        s.viseOpen,
+        s.jawGap,
+        s.wheel,
+        s.emergency,
+        s.door,
+        s.probeTriggered,
+        s.workProbeMounted,
+        s.drumPosition,
+        s.toolChange,
+        s.spindleAngle,
+        auger.rotation.x,
+      ].join()
+      if (key !== shadowPose) {
+        renderer.shadowMap.needsUpdate = true
+        shadowPose = key
+      }
+    } else shadowPose = ''
     renderer.render(scene, displayCamera)
     projectPins()
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
@@ -469,7 +513,7 @@ export function createWorld(
     dispose() {
       if (fence) gl.deleteSync(fence)
       unsubscribe()
-      window.removeEventListener('smm-scene-update', setDirty)
+      window.removeEventListener('smm-scene-update', invalidateAssets)
       observer.disconnect()
       controls.dispose()
       canvas.removeEventListener('pointerdown', press)

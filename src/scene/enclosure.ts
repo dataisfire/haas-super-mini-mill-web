@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowWetness } from './flow'
 import { SMM } from '../cnc/machine'
 import {
   group,
@@ -435,6 +436,42 @@ export function windowSplash(door: T.Group, frame?: [number, number, number, num
   const f = frame ?? [458, 705, (doorL + doorR) / 2, 1292, front - 73]
   const drops = decal(door, map, f[0], f[1], f[2], f[3], f[4], false)
   drops.renderOrder = 1
+  const streak = canvasMap(24, 128, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 119)
+    g.addColorStop(0, '#d3e9ff00')
+    g.addColorStop(0.85, '#c7e7ff8a')
+    g.addColorStop(1, '#91bcdfda')
+    c.fillStyle = g
+    c.beginPath()
+    c.moveTo(11, 0)
+    c.quadraticCurveTo(13, 66, 6, 119)
+    c.lineTo(17, 119)
+    c.closePath()
+    c.fill()
+    const head = c.createRadialGradient(9, 115, 0.5, 12, 119, 9)
+    head.addColorStop(0, '#ffffff')
+    head.addColorStop(0.56, '#bfdef9ee')
+    head.addColorStop(0.89, '#25465ea5')
+    head.addColorStop(1, '#a4d1f000')
+    c.fillStyle = head
+    c.fillRect(2, 110, 20, 18)
+  })
+  const trails = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({
+      map: streak,
+      transparent: true,
+      depthWrite: false,
+    }),
+    46,
+  )
+  trails.visible = false
+  trails.renderOrder = 2
+  trails.frustumCulled = false
+  trails.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  door.add(trails)
+  const drop = new T.Object3D()
+  let drain = 0
   let wet = 0,
     clean = 0,
     last = performance.now()
@@ -444,9 +481,29 @@ export function windowSplash(door: T.Group, frame?: [number, number, number, num
     last = now
     if (s.cleanup !== clean) {
       clean = s.cleanup
-      wet = 0
+      wet = drain = 0
     }
-    wet = T.MathUtils.clamp(wet + dt * (s.modal.coolant && !s.doorOpen ? 0.28 : -0.015), 0, 0.57)
+    const flow = s.modal.coolant && !s.isGraphics && s.powered && !s.emergency && !s.doorOpen
+    wet = windowWetness(wet, flow, dt)
+    trails.visible = wet > 0.02
+    if (trails.visible) {
+      drain += dt * wet
+      trails.material.opacity = wet * 1.45
+      for (let i = 0; i < 46; i++) {
+        const seed = (i * 0.618034) % 1
+        const phase = (i * 0.396 + drain * (0.1 + seed * 0.21)) % 1
+        const w = (0.6 + Math.sin(phase * Math.PI) * 0.7) * (0.7 + seed)
+        drop.position.set(
+          f[2] + (seed - 0.5) * (f[0] - 16) + Math.sin(phase * 9 + i) * 1.1,
+          f[3] + (0.5 - phase) * (f[1] - 108),
+          f[4] + 0.12,
+        )
+        drop.scale.set(5 * w, Math.min(100, 45 * w), 1)
+        drop.updateMatrix()
+        trails.setMatrixAt(i, drop.matrix)
+      }
+      trails.instanceMatrix.needsUpdate = true
+    }
     drops.visible = wet > 0
     drops.material.opacity = wet
     return wet > 0

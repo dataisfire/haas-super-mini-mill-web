@@ -845,6 +845,7 @@ export class Controller {
       this.probing && feed && !this.workProbeMounted && (this.routine === 'diameter' ? 'diameter' : true),
       this.workProbeMounted,
       this.cutter,
+      this.actualRpm||this.rpm*this.modal.spindle,
     )
     if (result) {
       this.collision = result.reason

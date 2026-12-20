@@ -299,7 +299,7 @@ export class Stock {
   removed = 0
   revision = 0
   cutting = false
-  lastCut?: { from: Point; to: Point; radius: number }
+  lastCut?: { from: Point; to: Point; radius: number; rpm?: number; feedPerTooth?: number }
   dirty: { left: number; right: number; bottom: number; top: number }
 
   constructor(
@@ -351,6 +351,7 @@ export class Stock {
     probing: SetterMotion = false,
     sensor = false,
     shape?: Tool,
+    rpm?: number,
   ) {
     this.cutting = false
     const low = Math.min(from.z, to.z)
@@ -443,6 +444,7 @@ export class Stock {
         fixture,
         cutter,
         cuttingAllowed,
+        rpm,
       )
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)
@@ -462,6 +464,7 @@ export class Stock {
     limit: number,
     cutter?: Tool,
     cuttingAllowed = false,
+    rpm?: number,
   ) {
     if (limit <= 0) return 1
     const dx = to.x - from.x,
@@ -573,7 +576,13 @@ export class Stock {
     if (this.cutting) {
       // A redraw can come after a retract or tool change. Emit chips from
       // the last material contact rather than the current spindle position.
-      this.lastCut = { from, to: point(endX, endY, from.z + dz * limit), radius: r }
+      this.lastCut = {
+        from,
+        to: point(endX, endY, from.z + dz * limit),
+        radius: r,
+        rpm,
+        feedPerTooth: this.feedPerTooth,
+      }
       this.dirty.left = Math.min(this.dirty.left, left)
       this.dirty.right = Math.max(this.dirty.right, right)
       this.dirty.bottom = Math.min(this.dirty.bottom, bottom)

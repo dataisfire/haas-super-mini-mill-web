@@ -1,4 +1,4 @@
-import { referenceCoolant } from './referenceCoolant'
+import { outlets } from './flow'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
@@ -184,15 +184,6 @@ function cartridge(parent: T.Group) {
   batch(g)
   return g
 }
-// Rear fittings carry the flexible low hoses checked by the stock solver.
-// The other three discharge faces come from the original Rev 2 solids.
-const outlets = [
-  [55, -54, -51],
-  [-55, -54, -51],
-  [79.45, 26.8, -29.6],
-  [59.97, 26.8, 56.6],
-  [-42.49, 26.8, 80.82],
-]
 function nose(parent: T.Group) {
   const g = group(parent)
   sleeve(g, m.satin, 110, 13, 48, 110)
@@ -342,11 +333,10 @@ export function spindle(parent: T.Group) {
   const changer = sideMountChanger(parent)
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
-  const updateWater = referenceCoolant(moving, outlets)
   return {
     moving,
     cutaway: showSection,
-    update(s: Controller, dt: number) {
+    update(s: Controller) {
       const pose = changer.update(s)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       chain(s.machine.z, moving.visible && !inner.visible)
@@ -439,7 +429,6 @@ export function spindle(parent: T.Group) {
           }
         })
       }
-      updateWater(s, dt)
     },
   }
 }

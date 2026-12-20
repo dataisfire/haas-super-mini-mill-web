@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Controller } from '../cnc/controller'
+import type { Impact } from './flow'
 import type { Stock } from '../cnc/stock'
 import { clamp } from '../cnc/machine'
 
@@ -56,7 +57,9 @@ export function coolantFilm(stock: Stock) {
     clean = -1
   return {
     map,
-    update(s: Controller) {
+    update(s: Controller, hits?: Impact[]) {
+      const contacts = hits?.filter((h) => h.onStock)
+      const spraying = contacts ? contacts.length > 0 : s.modal.coolant
       const now = performance.now()
       if (clean !== s.cleanup) {
         clean = s.cleanup
@@ -64,9 +67,9 @@ export function coolantFilm(stock: Stock) {
         map.needsUpdate = true
         flow = wet = false
       }
-      if (!wet && !s.modal.coolant) return false
+      if (!wet && !spraying) return false
       const delta = clamp((now - last) / 1000, 0.001, 0.85)
-      if (delta < 0.032 && wet && flow === s.modal.coolant) return true
+      if (delta < 0.032 && wet && flow === spraying) return true
       last = now
       if (wet) {
         wet = false
@@ -76,8 +79,14 @@ export function coolantFilm(stock: Stock) {
           if (data[i]) wet = true
         }
       }
-      if (s.modal.coolant) {
+      if (spraying) {
         const p = s.physical
+        if (contacts?.length) {
+          for (const hit of contacts) {
+            p.x += hit.x / contacts.length
+            p.y -= hit.z / contacts.length
+          }
+        }
         const dx = flow ? p.x - prevX : 0,
           dy = flow ? p.y - prevY : 0
         const steps = Math.min(40, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8)))
@@ -103,7 +112,7 @@ export function coolantFilm(stock: Stock) {
         prevX = p.x
         prevY = p.y
       }
-      flow = s.modal.coolant
+      flow = spraying
       map.needsUpdate = true
       return wet
     },

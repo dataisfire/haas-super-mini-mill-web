@@ -107,20 +107,20 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     previous = id
     const inside = view !== 'machine',
       close = view === 'top' || view === 'tool'
-    const half = close ? 550 : inside ? 1260 : 1810
+    const half = close ? 450 : inside ? 1200 : 1750
     const vertical = inside ? half : 1960
     Object.assign(key.shadow.camera, { left: -half, right: half, top: vertical, bottom: -vertical })
     key.shadow.camera.updateProjectionMatrix()
-    key.shadow.normalBias = close ? 0.28 : 1.2
+    key.shadow.normalBias = close ? 0.2 : inside ? 0.65 : 1
     key.shadow.bias = close ? -0.000045 : -0.00023
-    key.shadow.radius = close ? 3.5 : 2.5
+    key.shadow.radius = close ? 2.9 : 3.4
     if (inside) key.position.set(-3090, 3630, 2040)
     else key.position.set(-2250, 4770, 3030)
     key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55
-    fill.intensity = inside ? 0.27 : 0.41
+    fill.intensity = inside ? (lit ? 0.42 : 0.22) : 0.46
     rim.intensity = inside ? (lit ? 0.78 : 0.28) : 1.15
-    lamp.intensity = inside ? 395000 : 310000
-    otherLamp.intensity = inside ? 460000 : 335000
+    lamp.intensity = inside ? 350000 : 310000
+    otherLamp.intensity = inside ? 410000 : 335000
     for (const light of lights) light.visible = lit
     scene.environmentIntensity = (inside ? (lit ? 0.58 : 0.29) : 0.71) * (cinematic ? 1.22 : 1)
     key.shadow.needsUpdate = true

@@ -232,6 +232,7 @@ function drum(parent: T.Group) {
     const bracket = group(disk, 42, socket.position.y, socket.position.z)
     bracket.rotation.x = a
     box(bracket, m.steel, 15, 73, 30, 50, 35, 0, 3)
+    box(bracket, m.steel, 13, 16, 62, 49, 2, 0, 1.8)
     for (const sign of [-1, 1]) {
       box(bracket, m.gunmetal, 52, 17, 3.5, 24, 2, sign * 30.7, 1.3)
       cylinder(bracket, m.satin, 6, 7, 0, 0, sign * 29.1, 6, 20).rotation.x = Math.PI / 2
@@ -338,10 +339,16 @@ export function sideMountChanger(parent: T.Group) {
       }
       marker.rotation.x = active * pitch
       indexLamp.color.setHex(s.status === 'hold' ? 0xf2a51b : 0x059f8b)
+      // The magazine sits behind a fixed steel cover. Only the exchange
+      // station can appear in its bottom opening while the hood is on.
+      wheel.visible = !shroud.visible || f > 0
+      if (!wheel.visible) return pose
       probe.g.visible = false
       stations.forEach(({ pocket, stored, bit, extension }, i) => {
         // The STEP stores tools to the left of the pickup centerline.
         // Positive rotation here would drive the taper through the disk.
+        pocket.visible = !shroud.visible || i === active
+        if (!pocket.visible) return
         pocket.rotation.z = i === active ? -pose.tip : -Math.PI / 2
         const number = i === active && pose.swapped ? s.modal.tool : s.pockets[i]
         const tool = TOOLS[number - 1]
