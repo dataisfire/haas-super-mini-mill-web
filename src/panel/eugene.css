@@ -58,25 +58,75 @@
 }
 
 .case.eugene-pendant .wheel-readout.engaged {
-  color:#9df1d2;
-  text-shadow:0 .12cqw .25cqw #000;
+  color: #9df1d2;
+  text-shadow: 0 0.12cqw 0.25cqw #000;
 }
-.case.eugene-pendant .mpg:active {box-shadow:0 0 0 .4cqw #89c5f0, 0 0 1.4cqw #38a2efaa;}
-.case.eugene-pendant .mpg-face {user-select:none;}
-.case.eugene-pendant .crank {background:radial-gradient(circle at 36% 21%, #f2f3f4,#a9b0b5 43%,#727980 65%,#3a3d40 71%,#bac3ca);}
-.case.eugene-pendant .key:active {filter:brightness(.87);transform:translateY(.25cqw);box-shadow:inset 0 .25cqw .25cqw #0007;}
-.case.eugene-pendant .key.selected:is([data-name="FWD"],[data-name="REV"],[data-name="COOLANT"]){
- background:linear-gradient(#b7fad0,#34ae77);
+.case.eugene-pendant .mpg:active {
+  box-shadow:
+    0 0 0 0.4cqw #89c5f0,
+    0 0 1.4cqw #38a2efaa;
 }
-.case.eugene-pendant .key[data-locked="true"]{background:linear-gradient(#ddd,#9a9fa4);color:#3d4145;box-shadow:inset 0 0 0 .23cqw #d89b40;}
-.lcd .monitor .spindle .lcd-data {font-size:2.02cqw;line-height:1.17;padding-bottom:.28cqw}
-.lcd .monitor .spindle .ratios{margin-bottom:.5cqw}
-.lcd .active-tool section{font-size:2.16cqw;gap:.82cqw;padding:1.2cqw}
-.lcd .tool-life{align-self:flex-start;font-weight:700;font-size:1.96cqw;color:#075420;background:#c7edc2;padding:.2cqw .36cqw;}
-.lcd .tool-life[data-low="true"]{background:#ffcfbd;color:#8c1300;}
-.playback .vps-shortcut{font:700 12px var(--condensed);height:32px;min-width:32px;color:#253951;border-radius:6px}
-.playback .vps-shortcut:hover{color:#165d90;background:#e0edf7;}
-.playback .vps-shortcut:disabled{color:#8c9ba9}
-@media(max-width:620px){
-  .playback .vps-shortcut{min-width:26px;font-size:11px}
+.case.eugene-pendant .mpg-face {
+  user-select: none;
+}
+.case.eugene-pendant .crank {
+  background: radial-gradient(circle at 36% 21%, #f2f3f4, #a9b0b5 43%, #727980 65%, #3a3d40 71%, #bac3ca);
+}
+.case.eugene-pendant .key:active {
+  filter: brightness(0.87);
+  transform: translateY(0.25cqw);
+  box-shadow: inset 0 0.25cqw 0.25cqw #0007;
+}
+.case.eugene-pendant .key.selected:is([data-name='FWD'], [data-name='REV'], [data-name='COOLANT']) {
+  background: linear-gradient(#b7fad0, #34ae77);
+}
+.case.eugene-pendant .key[data-locked='true'] {
+  background: linear-gradient(#ddd, #9a9fa4);
+  color: #3d4145;
+  box-shadow: inset 0 0 0 0.23cqw #d89b40;
+}
+.lcd .monitor .spindle .lcd-data {
+  font-size: 2.02cqw;
+  line-height: 1.17;
+  padding-bottom: 0.28cqw;
+}
+.lcd .monitor .spindle .ratios {
+  margin-bottom: 0.5cqw;
+}
+.lcd .active-tool section {
+  font-size: 2.16cqw;
+  gap: 0.82cqw;
+  padding: 1.2cqw;
+}
+.lcd .tool-life {
+  align-self: flex-start;
+  font-weight: 700;
+  font-size: 1.96cqw;
+  color: #075420;
+  background: #c7edc2;
+  padding: 0.2cqw 0.36cqw;
+}
+.lcd .tool-life[data-low='true'] {
+  background: #ffcfbd;
+  color: #8c1300;
+}
+.playback .vps-shortcut {
+  font: 700 12px var(--condensed);
+  height: 32px;
+  min-width: 32px;
+  color: #253951;
+  border-radius: 6px;
+}
+.playback .vps-shortcut:hover {
+  color: #165d90;
+  background: #e0edf7;
+}
+.playback .vps-shortcut:disabled {
+  color: #8c9ba9;
+}
+@media (max-width: 620px) {
+  .playback .vps-shortcut {
+    min-width: 26px;
+    font-size: 11px;
+  }
 }

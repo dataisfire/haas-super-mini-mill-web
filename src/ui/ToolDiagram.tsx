@@ -205,10 +205,10 @@ export function ToolDiagram({ tool: t, id }: { tool: Tool; id: number }) {
           Stickout <b>{fmt(l - nose, 2)}</b>
         </span>
         <span>
-          Cut length <b>{fmt(flute, 2)}</b>
+          Cut length <b>{fmt(flute, t.reference === 1 ? 3 : 2)}</b>
         </span>
         <span>
-          Shank <b>Ø{fmt(neck * 2, 2)}</b>
+          {t.reference === 1 ? 'Body clearance' : 'Shank'} <b>Ø{fmt(neck * 2, 2)}</b>
         </span>
         <span className="bound-label">Holder clearance · mm</span>
       </div>

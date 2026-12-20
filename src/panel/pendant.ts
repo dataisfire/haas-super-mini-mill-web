@@ -1,4 +1,4 @@
-import {workIndex, workLabel, workId} from '../cnc/machine'
+import { workIndex, workLabel, workId } from '../cnc/machine'
 import { vpsFor } from '../cnc/vps'
 import { SETTINGS, type SettingId } from '../cnc/settings'
 import { Controller } from '../cnc/controller'
@@ -150,8 +150,8 @@ export class Pendant extends Controller {
     }
   }
   workshopTab?: string
-  open(dialog: Dialog,tab?:string) {
-    this.workshopTab=dialog==='workshop'?tab:undefined
+  open(dialog: Dialog, tab?: string) {
+    this.workshopTab = dialog === 'workshop' ? tab : undefined
     this.cancelJog()
     if (dialog && dialog !== 'screen' && dialog !== 'keypad' && this.running) this.hold()
     this.dialog = dialog
@@ -381,8 +381,13 @@ export class Pendant extends Controller {
     this.changed()
   }
   rotate(steps: number) {
-    if (!this.powered || this.emergency || !Number.isInteger(steps) || steps===0) return
-    if (this.vpsOpen && this.mode === 'EDIT' && this.display === 'program' && (this.handle === 'scroll'||this.handle==='axis')) {
+    if (!this.powered || this.emergency || !Number.isInteger(steps) || steps === 0) return
+    if (
+      this.vpsOpen &&
+      this.mode === 'EDIT' &&
+      this.display === 'program' &&
+      (this.handle === 'scroll' || this.handle === 'axis')
+    ) {
       this.wheel += steps
       for (let i = 0; i < Math.min(100, Math.abs(steps)); i++) vpsFor(this).handle(steps > 0 ? 'DOWN' : 'UP')
       return
@@ -530,8 +535,8 @@ export class Pendant extends Controller {
       return
     }
     if (key === 'FEED HOLD') return this.hold()
-    if(key==='EDIT'&&this.vpsOpen&&this.mode==='EDIT'){
-      this.vpsOpen=false
+    if (key === 'EDIT' && this.vpsOpen && this.mode === 'EDIT') {
+      this.vpsOpen = false
       return this.setMode('EDIT')
     }
     if (
@@ -588,7 +593,13 @@ export class Pendant extends Controller {
     if (this.viseOpen && ['TOOL RELEASE', 'JOG LOCK', 'CHIP FWD', 'CHIP REV'].includes(key))
       return this.inform('Close the vise in Setup.')
     if (key === 'TOOL RELEASE') {
-      if (this.active || this.rpm || this.actualRpm || !this.ok || !['MDI', 'JOG', 'ZERO'].includes(this.mode))
+      if (
+        this.active ||
+        this.rpm ||
+        this.actualRpm ||
+        !this.ok ||
+        !['MDI', 'JOG', 'ZERO'].includes(this.mode)
+      )
         return this.inform('Stop the spindle in MDI, JOG or ZERO.')
       if (this.modal.tool) return this.open('release')
       if (this.input) {
@@ -670,8 +681,9 @@ export class Pendant extends Controller {
       const id = key.includes('RAPID') ? 21 : key.includes('SPINDLE') ? 20 : 19
       if (this.settings[id] === 'ON') return this.inform('Override locked by Setting ' + id + '.')
       const pct = parseInt(key)
-      if(!Number.isFinite(pct))return this.inform('Enter a valid override.')
-      if(key.includes('RAPID') && ![5,25,50,100].includes(pct))return this.inform('Choose 5, 25, 50 or 100% rapid.')
+      if (!Number.isFinite(pct)) return this.inform('Enter a valid override.')
+      if (key.includes('RAPID') && ![5, 25, 50, 100].includes(pct))
+        return this.inform('Choose 5, 25, 50 or 100% rapid.')
       if (key.includes('RAPID')) this.rapidOverride = pct
       else if (key.includes('SPINDLE'))
         this.spindleOverride = pct === 100 ? 100 : clamp(this.spindleOverride + pct, 1, 150)
@@ -690,7 +702,10 @@ export class Pendant extends Controller {
     if (key === 'COOLANT') return this.modal.coolant
     if (key === 'JOG LOCK') return this.jogLock
     if (key === 'HANDLE SCROLL') return this.handle === 'scroll'
-    if(/^[+-][XYZ]$/.test(key))return this.mode==='JOG' && this.axis===key[1].toLowerCase() && this.jogDir===(key[0]==='+'?1:-1)
+    if (/^[+-][XYZ]$/.test(key))
+      return (
+        this.mode === 'JOG' && this.axis === key[1].toLowerCase() && this.jogDir === (key[0] === '+' ? 1 : -1)
+      )
     if (key === 'HANDLE FEED') return this.handle === 'feed'
     if (key === 'HANDLE SPINDLE') return this.handle === 'spindle'
     if (key === 'CHIP FWD') return this.auger === 1

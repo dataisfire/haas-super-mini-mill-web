@@ -1,4 +1,4 @@
-import {workLabel, workId} from '../cnc/machine'
+import { workLabel, workId } from '../cnc/machine'
 import { VPS } from '../ui/eugene/VPS'
 import { Alarms, Macros, Tabs } from './Registers'
 import { SETTINGS } from '../cnc/settings'
@@ -198,7 +198,9 @@ function ProgramInfo({ s }: Props) {
           {t && !s.workProbeMounted && (
             <>
               <b>Ø{s.inch ? s.readout(t.diameter) : t.diameter}</b>
-              <span className="tool-life" data-low={s.dynamics.rack[m.tool-1]?.used>=.9}>Life {Math.max(0,100-Math.round(100*s.dynamics.rack[m.tool-1].used))}%</span>
+              <span className="tool-life" data-low={s.dynamics.rack[m.tool - 1]?.used >= 0.9}>
+                Life {Math.max(0, 100 - Math.round(100 * s.dynamics.rack[m.tool - 1].used))}%
+              </span>
               <EndMill index={m.tool} />
             </>
           )}
@@ -291,8 +293,11 @@ function Monitor({ s }: Props) {
         </Bar>
         <Data
           rows={[
-            [s.actualRpm<0?'CCW':s.actualRpm>0?'CW':'Stopped',Math.round(Math.abs(s.actualRpm))+' RPM'],
-            [s.rpm?'Target':'Orient',s.rpm?s.rpm+' RPM':fmt(s.spindleAngle,2)+'°'],
+            [
+              s.actualRpm < 0 ? 'CCW' : s.actualRpm > 0 ? 'CW' : 'Stopped',
+              Math.round(Math.abs(s.actualRpm)) + ' RPM',
+            ],
+            [s.rpm ? 'Target' : 'Orient', s.rpm ? s.rpm + ' RPM' : fmt(s.spindleAngle, 2) + '°'],
             ['Feedrate', s.feedReadout(s.feed)],
           ]}
         />
@@ -696,8 +701,24 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
           <Time />
         </div>
         <div className="display-header">
-          <Bar blue={s.display !== 'program'} onClick={s.mode==='EDIT'&&s.display==='program'?()=>{s.vpsOpen=!s.vpsOpen;s.input='';s.changed()}:undefined}>
-          {s.mode==='EDIT'&&s.display==='program'?s.vpsOpen?'VPS · Return to editor':'Active Program · Open VPS':titles[s.display]}</Bar>
+          <Bar
+            blue={s.display !== 'program'}
+            onClick={
+              s.mode === 'EDIT' && s.display === 'program'
+                ? () => {
+                    s.vpsOpen = !s.vpsOpen
+                    s.input = ''
+                    s.changed()
+                  }
+                : undefined
+            }
+          >
+            {s.mode === 'EDIT' && s.display === 'program'
+              ? s.vpsOpen
+                ? 'VPS · Return to editor'
+                : 'Active Program · Open VPS'
+              : titles[s.display]}
+          </Bar>
           {!expanded && (
             <button
               className="lcd-expand"
@@ -740,7 +761,7 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
             className="input-strip"
             title={s.input}
             onClick={() => {
-              if(s.vpsOpen&&s.mode==='EDIT'&&s.display==='program')s.open('workshop','VPS')
+              if (s.vpsOpen && s.mode === 'EDIT' && s.display === 'program') s.open('workshop', 'VPS')
               else if (s.mode === 'MDI' || s.mode === 'EDIT') s.open('editor')
               else if (!s.macroPage && s.display !== 'alarms') s.show('program')
             }}

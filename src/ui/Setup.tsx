@@ -1,4 +1,4 @@
-import {workLabel, workIndex} from '../cnc/machine'
+import { workLabel, workIndex } from '../cnc/machine'
 import type { Profile } from '../cnc/project'
 import { useState, useRef, useEffect } from 'react'
 import { Check, CircleAlert, Crosshair, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'

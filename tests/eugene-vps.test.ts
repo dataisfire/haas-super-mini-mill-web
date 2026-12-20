@@ -26,7 +26,7 @@ test('The entire reference VPS exposes five machining, thirteen spindle, seven t
     inventory = ref.inventory()
   assert.equal(inventory.length, 29)
   for (const prefix of ['p', 't', 'c']) assert.ok(inventory.some((t) => t.key.startsWith(prefix)))
-  assert.equal(inventory.find((t) => t.key === 'p12')!.n,'Angle Adjustment')
+  assert.equal(inventory.find((t) => t.key === 'p12')!.n, 'Angle Adjustment')
   for (const t of inventory.filter((q) => !q.x)) {
     assert.ok(t.f.length > 0)
     for (const f of t.f) assert.equal(typeof f[0], 'string')

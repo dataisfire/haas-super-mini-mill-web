@@ -1,4 +1,4 @@
-import {workLabel} from '../cnc/machine'
+import { workLabel } from '../cnc/machine'
 import { useEffect, useRef } from 'react'
 import { alarmTabs, currentTabs, macroCount, macroNumber, type Pendant } from './pendant'
 import { pad } from '../cnc/machine'
@@ -69,7 +69,8 @@ export function Macros({ s }: Props) {
 }
 function action(s: Pendant) {
   if (s.workProbeMounted) return 'Retract Z and exchange the work probe before starting a cut.'
-  if (/VPS/i.test(s.alarm))return 'Press RESET, open VPS and regenerate the complete cycle with the current units.'
+  if (/VPS/i.test(s.alarm))
+    return 'Press RESET, open VPS and regenerate the complete cycle with the current units.'
   if (s.collision)
     return 'Review the contact in Workshop → Replay. Check tool projection, offsets and clearances.'
   if (/supply|lubricant|low coolant|coolant flow/i.test(s.alarm))
@@ -107,12 +108,37 @@ export function Alarms({ s }: Props) {
           {s.alarm && event && (
             <b>
               {event.file}
-              {event.line !== null ? ' · L' + (event.line + 1) : ''} · {workLabel(event.wcs)} · T{pad(event.tool)}
+              {event.line !== null ? ' · L' + (event.line + 1) : ''} · {workLabel(event.wcs)} · T
+              {pad(event.tool)}
             </b>
           )}
           <div>{action(s)}</div>
-          {s.alarm && <button className="lcd-link" onClick={()=>s.open('workshop',s.collision?'Replay':/VPS/i.test(s.alarm)?'VPS':/supply|lubricant|low coolant|coolant flow/i.test(s.alarm)?'Service':/broken|pitch|fit a tap/i.test(s.alarm)?'Tooling':'Verify')}>Review in Workshop</button>}
-          {s.workProbeMounted && !s.alarm && !s.active && <button className="lcd-link" onClick={()=>s.changePocket(s.activePocket)}>Retract and return T31</button>}
+          {s.alarm && (
+            <button
+              className="lcd-link"
+              onClick={() =>
+                s.open(
+                  'workshop',
+                  s.collision
+                    ? 'Replay'
+                    : /VPS/i.test(s.alarm)
+                      ? 'VPS'
+                      : /supply|lubricant|low coolant|coolant flow/i.test(s.alarm)
+                        ? 'Service'
+                        : /broken|pitch|fit a tap/i.test(s.alarm)
+                          ? 'Tooling'
+                          : 'Verify',
+                )
+              }
+            >
+              Review in Workshop
+            </button>
+          )}
+          {s.workProbeMounted && !s.alarm && !s.active && (
+            <button className="lcd-link" onClick={() => s.changePocket(s.activePocket)}>
+              Retract and return T31
+            </button>
+          )}
           {!!s.history.length && (
             <button className="lcd-link" onClick={() => s.chooseTab(2)}>
               View stop details

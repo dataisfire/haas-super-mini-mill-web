@@ -1,4 +1,4 @@
-import {validWork} from './machine'
+import { validWork } from './machine'
 import { tableProbe } from './twin'
 import { SMM, TABLE_CENTER, TOOLS, TOOL_COUNT, type Point } from './machine'
 import type { Stock } from './stock'
@@ -68,9 +68,9 @@ export type ProbeOptions = {
   corner?: number
   sideAxis?: 'x' | 'y'
   topFirst?: boolean
-  reachX?:number
-  reachY?:number
-  edgeHeight?:number
+  reachX?: number
+  reachY?: number
+  edgeHeight?: number
   tolerance?: number
   knownLength?: number
   standardDiameter?: number
@@ -92,10 +92,7 @@ export function probePath(
     p = tableProbe(stock.twin)
   const { sensorLength, ball } = stock.twin,
     r = ball / 2
-  if (
-    options.wcs !== undefined &&
-    options.wcs !== 0 && !validWork(options.wcs)
-  )
+  if (options.wcs !== undefined && options.wcs !== 0 && !validWork(options.wcs))
     throw Error('Select G54–G59, G154 P1–P99 or measure only.')
   const word = (v: number) => (v / scale).toFixed(12)
   const mx = TABLE_CENTER.x + p.x,
@@ -107,25 +104,38 @@ export function probePath(
   const code = ['G90 G80 G94 G00 G53 Z0.']
   let expected = z
   const touches: Touch[] = []
-  if(mode==='sensorDisc'){
+  if (mode === 'sensorDisc') {
     // The setter housing is on the right. Approach from its free side
     // and both ends of the diameter perpendicular to the optical body.
-    const height=TABLE_CENTER.z + p.height + sensorLength
-    code.push('T'+WORK_SENSOR.slot+' M06')
-    for(const [axis,sign] of [['x',-1],['y',-1],['y',1]] as const){
-      const center=(axis==='x'?mx:my)+sign*(p.radius+r+1e-5)
-      const gap=center+sign*4
-      const across=axis==='x'?my:mx
-      const move=(v:number,f:number)=>'G53 G01 '+axis.toUpperCase()+word(v)+' F'+word(f)
-      code.push(xy(axis==='x'?gap:mx,axis==='y'?gap:my),rapidZ(height+4),feedZ(height-r-1,120),
-        move(center,40),'G04 P0.25',move(gap,150),rapidZ(0))
-      touches.push({axis,center,sign:-sign,across})
+    const height = TABLE_CENTER.z + p.height + sensorLength
+    code.push('T' + WORK_SENSOR.slot + ' M06')
+    for (const [axis, sign] of [
+      ['x', -1],
+      ['y', -1],
+      ['y', 1],
+    ] as const) {
+      const center = (axis === 'x' ? mx : my) + sign * (p.radius + r + 1e-5)
+      const gap = center + sign * 4
+      const across = axis === 'x' ? my : mx
+      const move = (v: number, f: number) => 'G53 G01 ' + axis.toUpperCase() + word(v) + ' F' + word(f)
+      code.push(
+        xy(axis === 'x' ? gap : mx, axis === 'y' ? gap : my),
+        rapidZ(height + 4),
+        feedZ(height - r - 1, 120),
+        move(center, 40),
+        'G04 P0.25',
+        move(gap, 150),
+        rapidZ(0),
+      )
+      touches.push({ axis, center, sign: -sign, across })
     }
-    code.push('T'+tool+' M06')
+    code.push('T' + tool + ' M06')
   } else if (usesSensor(mode) && mode !== 'surface' && mode !== 'sensorLength') {
     if (tool === WORK_SENSOR.slot) throw Error('Select a cutter before using T31.')
     const seed = stock.sample(x, y, true)
-    const inside = ['bore', 'rectPocket', 'channelX', 'channelY', 'sensorDiameter','insideCorner'].includes(mode)
+    const inside = ['bore', 'rectPocket', 'channelX', 'channelY', 'sensorDiameter', 'insideCorner'].includes(
+      mode,
+    )
     const depth = options.depth ?? (inside && seed ? Math.min(r, -seed.z - r - 0.25) : r)
     const reach = depth + r
     if (
@@ -143,11 +153,11 @@ export function probePath(
     const base = stock.origin,
       level = base.z + sensorLength - reach
     code.push('T' + WORK_SENSOR.slot + ' M06')
-    if(options.topFirst){
-      const top=probePath('surface',tool,stock,scale,x,y,t,{wcs:options.wcs})
-      expected=top.expected
+    if (options.topFirst) {
+      const top = probePath('surface', tool, stock, scale, x, y, t, { wcs: options.wcs })
+      expected = top.expected
       // Reuse the mounted probe for top and sides, retracting before XY.
-      code.push(...top.code.split('\n').slice(2,-1))
+      code.push(...top.code.split('\n').slice(2, -1))
     }
     function touch(axis: 'x' | 'y', along: number, across: number, dir: number) {
       const half = axis === 'x' ? stock.halfX : stock.halfY
@@ -206,17 +216,19 @@ export function probePath(
       )
       touches.push({ axis, center, sign, across: across + base[axis === 'x' ? 'y' : 'x'] })
     }
-    if(mode==='cornerAngle'||mode==='insideCorner'){
-      const corner=options.corner??1
-      const sx=[2,3].includes(corner)?1:-1, sy=corner<=2?1:-1
-      if(mode==='insideCorner'){
-        if(options.sideAxis!=='y')touch('x',seed.x,seed.y,sx)
-        if(options.sideAxis!=='x')touch('y',seed.y,seed.x,sy)
-      }else{
-        const dx=options.reachX??Math.min(50,stock.halfX),dy=options.reachY??Math.min(40,stock.halfY)
-        if(dx<5||dy<5)throw Error('Use at least 5 mm along each edge.')
-        for(const f of [0.2,1])touch('y',seed.y,sx*(stock.halfX-f*dx),sy)
-        for(const f of [0.2,1])touch('x',seed.x,sy*(stock.halfY-f*dy),sx)
+    if (mode === 'cornerAngle' || mode === 'insideCorner') {
+      const corner = options.corner ?? 1
+      const sx = [2, 3].includes(corner) ? 1 : -1,
+        sy = corner <= 2 ? 1 : -1
+      if (mode === 'insideCorner') {
+        if (options.sideAxis !== 'y') touch('x', seed.x, seed.y, sx)
+        if (options.sideAxis !== 'x') touch('y', seed.y, seed.x, sy)
+      } else {
+        const dx = options.reachX ?? Math.min(50, stock.halfX),
+          dy = options.reachY ?? Math.min(40, stock.halfY)
+        if (dx < 5 || dy < 5) throw Error('Use at least 5 mm along each edge.')
+        for (const f of [0.2, 1]) touch('y', seed.y, sx * (stock.halfX - f * dx), sy)
+        for (const f of [0.2, 1]) touch('x', seed.x, sy * (stock.halfY - f * dy), sx)
       }
     } else if (mode === 'align') {
       const span = options.span ?? Math.min(60, stock.blank.width / 2)
@@ -287,8 +299,8 @@ export function probePath(
     const radius = t.diameter / 2 + p.radius
     // H-5514-8504 §2-4. All supported end mills are below 24 mm.
     // Simulated clearance and stopping distances are independent settings.
-    const height=options.edgeHeight??3
-    if (height<=0 ||height>=p.discThickness || (t.cutLength ?? Infinity) < height)
+    const height = options.edgeHeight ?? 3
+    if (height <= 0 || height >= p.discThickness || (t.cutLength ?? Infinity) < height)
       throw Error('Edge measurement height must fit the flute and the 8 mm OTS disc.')
     code.push('S800 M04')
     for (const sign of [-1, 1]) {

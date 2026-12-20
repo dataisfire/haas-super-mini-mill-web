@@ -55,11 +55,13 @@ function NumberField({
   value,
   change,
   example,
+  readOnly = false,
 }: {
   title: string
   value: number | undefined
   change: (v: number) => void
   example?: number
+  readOnly?: boolean
 }) {
   return (
     <label>
@@ -67,6 +69,7 @@ function NumberField({
       <input
         type="number"
         step="any"
+        readOnly={readOnly}
         placeholder={
           example !== undefined && Number.isFinite(example)
             ? 'Auto · ' + Number(example.toFixed(3))
@@ -89,6 +92,7 @@ function Tooling({ s }: Props) {
   }
   const distance = tool.length - projection(tool)
   const problem = toolError(tool)
+  const fixed = tool.reference === 1
   function dimension(name: 'shankDiameter' | 'cutLength' | 'pointAngle', v: number) {
     update({ ...tool, holder: tool.holder ?? 'ER32', [name]: Number.isFinite(v) ? v : undefined })
   }
@@ -180,16 +184,19 @@ function Tooling({ s }: Props) {
           </select>
         </label>
         <NumberField
+          readOnly={fixed}
           title="Diameter (mm)"
           value={tool.diameter}
           change={(diameter) => update({ ...tool, diameter, holder: tool.holder ?? 'ER32' })}
         />
         <NumberField
+          readOnly={fixed}
           title="Stickout (mm)"
           value={+distance.toFixed(4)}
           change={(v) => update({ ...tool, length: projection(tool) + v, holder: tool.holder ?? 'ER32' })}
         />
         <NumberField
+          readOnly={fixed}
           title="Flutes"
           value={tool.flutes}
           change={(flutes) => update({ ...tool, flutes, holder: tool.holder ?? 'ER32' })}
@@ -197,12 +204,14 @@ function Tooling({ s }: Props) {
         {tool.kind !== 'Slot Mill' && (
           <>
             <NumberField
+              readOnly={fixed}
               title="Cut length (mm)"
               value={tool.cutLength}
               example={fluteLength(tool, id)}
               change={(v) => dimension('cutLength', v)}
             />
             <NumberField
+              readOnly={fixed}
               title="Shank Ø (mm)"
               value={tool.shankDiameter}
               example={tool.diameter}

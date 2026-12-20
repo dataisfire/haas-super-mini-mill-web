@@ -1,4 +1,4 @@
-import {workLabel} from '../cnc/machine'
+import { workLabel } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
 import { activeCodes } from '../cnc/planner'
 import { AXES, clock, pad, SMM, TOOLS } from '../cnc/machine'

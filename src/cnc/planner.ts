@@ -1,4 +1,4 @@
-import {workIndex, workLabel} from './machine'
+import { workIndex, workLabel } from './machine'
 import {
   AXES,
   HOME,
@@ -18,7 +18,7 @@ import {
   type Offsets,
   type Axis,
 } from './machine'
-import {feedProfiles} from './motion'
+import { feedProfiles } from './motion'
 import { readVPS, planVPS } from './vpsExecution'
 import { initialSettings, integerScale, type MachineSettings } from './settings'
 import { compensate, type ArcGeometry } from './compensation'
@@ -87,12 +87,12 @@ export type StartState = {
   offsets: Offsets
   blockDelete: boolean
   maxRpm?: SpindleRating
-  actualRpm?:number
+  actualRpm?: number
   pockets?: readonly number[]
   library?: readonly NCProgram[]
   variables?: Registers
   stock?: { twin: import('./twin').Twin }
-  dynamics?: {rack: import('./dynamics').Health[]}
+  dynamics?: { rack: import('./dynamics').Health[] }
   settings?: MachineSettings
 }
 
@@ -105,7 +105,7 @@ const groups = [
   [28, 53, 4],
   [40, 41, 42],
   [43, 49],
-  [54, 55, 56, 57, 58, 59, 154, ...Array.from({length:20},(_,i)=>110+i)],
+  [54, 55, 56, 57, 58, 59, 154, ...Array.from({ length: 20 }, (_, i) => 110 + i)],
   [73, 74, 80, 81, 82, 83, 84, 85, 89],
   [90, 91],
   [94, 95],
@@ -239,8 +239,8 @@ export function planProgram(text: string, start: StartState): Plan {
   const acceleration = ((SMM.rapid / 60) * 1000) / (start.stock?.twin.ramp ?? 100)
   let p = { ...start.machine }
   const state = { ...start.modal }
-  let lastRpm=start.actualRpm??state.spindle*state.rpm
-  const spin=start.stock?.twin.spin??6000
+  let lastRpm = start.actualRpm ?? state.spindle * state.rpm
+  const spin = start.stock?.twin.spin ?? 6000
   const settings = start.settings ?? initialSettings
   if (start.settings) state.metric = settings[9] === 'MM'
   const maxRpm = start.maxRpm ?? SMM.maxRpm
@@ -267,7 +267,12 @@ export function planProgram(text: string, start: StartState): Plan {
       NonNullable<Modal['cycle']>['code'] | undefined
     const rapidFactor = (w.E ?? 100) / 100
     const segments: Segment[] = []
-    if (g.some((code) => (code >= 54 && code <= 59) || code === 154 || (code>=110 && code<=129)) || m === 0 || m === 1) lookAheadBarrier = line
+    if (
+      g.some((code) => (code >= 54 && code <= 59) || code === 154 || (code >= 110 && code <= 129)) ||
+      m === 0 ||
+      m === 1
+    )
+      lookAheadBarrier = line
     let geometry: ArcGeometry | undefined
     function add(kind: Segment['kind'], to: Point, time: number, tool = state.tool) {
       if (++count > MAX_SEGMENTS || blocks.length > 50000) fail('Expanded program is too long.')
@@ -342,8 +347,9 @@ export function planProgram(text: string, start: StartState): Plan {
       if (code >= 54 && code <= 59) state.wcs = code
       if (code >= 110 && code <= 129) state.wcs = 15401 + code - 110
       if (code === 154) {
-        if(!Number.isInteger(w.P) || !(w.P! >= 1 && w.P! <= 99) || has(4)) fail('G154 requires P1 through P99 on a non-dwell block.')
-        state.wcs=15400 + w.P!
+        if (!Number.isInteger(w.P) || !(w.P! >= 1 && w.P! <= 99) || has(4))
+          fail('G154 requires P1 through P99 on a non-dwell block.')
+        state.wcs = 15400 + w.P!
         delete w.P
       }
       if (code === 17 || code === 18 || code === 19) state.plane = code
@@ -412,23 +418,34 @@ export function planProgram(text: string, start: StartState): Plan {
     }
     // The spindle must be stationary before arm engagement. M19 uses the
     // optional P/R orientation addresses from the mill operator's manual.
-    if(m===19){
-      if(axes.length || g.length || w.S!==undefined || (w.P!==undefined && w.R!==undefined) || state.cycle)
+    if (m === 19) {
+      if (
+        axes.length ||
+        g.length ||
+        w.S !== undefined ||
+        (w.P !== undefined && w.R !== undefined) ||
+        state.cycle
+      )
         fail('Use M19 on its own with one optional P or R angle.')
-      const angle=w.P??w.R??0
-      if(angle<0||angle>360||(w.P!==undefined&&!Number.isInteger(angle)) ||
-        Math.abs(100*angle-Math.round(100*angle))>1e-7)fail('M19 needs P0–360 or R0.00–360.00.')
-      state.spindle=0
-      if(lastRpm) add('spindle',p,Math.abs(lastRpm)/spin)
-      lastRpm=0
-      add('spindle',p,0.35)
-      segments.at(-1)!.orient=angle%360
+      const angle = w.P ?? w.R ?? 0
+      if (
+        angle < 0 ||
+        angle > 360 ||
+        (w.P !== undefined && !Number.isInteger(angle)) ||
+        Math.abs(100 * angle - Math.round(100 * angle)) > 1e-7
+      )
+        fail('M19 needs P0–360 or R0.00–360.00.')
+      state.spindle = 0
+      if (lastRpm) add('spindle', p, Math.abs(lastRpm) / spin)
+      lastRpm = 0
+      add('spindle', p, 0.35)
+      segments.at(-1)!.orient = angle % 360
       delete w.P
       delete w.R
     }
     if (m === 6) {
-      if(lastRpm)add('spindle',p,Math.abs(lastRpm)/spin)
-      lastRpm=0
+      if (lastRpm) add('spindle', p, Math.abs(lastRpm) / spin)
+      lastRpm = 0
       if (axes.length) fail('Use separate blocks for M06 and axis motion.')
       if (state.selected < 1) fail('Select a tool for M06.')
       state.spindle = 0
@@ -474,11 +491,11 @@ export function planProgram(text: string, start: StartState): Plan {
     if (m === 5 || state.rpm === 0) state.spindle = 0
     if (m === 8 || m === 9) state.coolant = m === 8
 
-    if((m===30 || m===2)&&!axes.length)state.spindle=0
-    const targetRpm=state.spindle*state.rpm
-    if(targetRpm!==lastRpm && ![74,84].includes(drill??state.cycle?.code??0)){
-      add('spindle',p,Math.abs(targetRpm-lastRpm)/spin)
-      lastRpm=targetRpm
+    if ((m === 30 || m === 2) && !axes.length) state.spindle = 0
+    const targetRpm = state.spindle * state.rpm
+    if (targetRpm !== lastRpm && ![74, 84].includes(drill ?? state.cycle?.code ?? 0)) {
+      add('spindle', p, Math.abs(targetRpm - lastRpm) / spin)
+      lastRpm = targetRpm
     }
     const offset = workOrigin(start.offsets, state)
     const angle = has(53) ? 0 : (start.offsets.angles?.[workIndex(state.wcs)] ?? 0)
@@ -538,7 +555,10 @@ export function planProgram(text: string, start: StartState): Plan {
         if (w.Q !== undefined && !tapping && drill !== 73 && drill !== 83) fail('Unexpected peck Q.')
         if (w.P !== undefined && ![73, 82, 83, 89].includes(drill)) fail('Unexpected dwell P.')
         if (z >= r) fail('Hole bottom Z must be below the R plane.')
-        if (tapping) {state.spindle = 0; lastRpm=0}
+        if (tapping) {
+          state.spindle = 0
+          lastRpm = 0
+        }
         state.cycle = { code: drill, initial: p.z, r, z, peck, dwell, reduce, minimum, retract: w.J ?? 1 }
       } else if (w.Z !== undefined || w.R !== undefined || w.Q !== undefined || w.P !== undefined) {
         fail('Repeat the canned cycle code to change cycle parameters.')
@@ -645,7 +665,7 @@ export function planProgram(text: string, start: StartState): Plan {
   }
   if (compStart >= 0) throw new ProgramError(blocks[compStart].line, 'Cancel compensation with G40.')
   if (!blocks.length) throw new ProgramError(0, 'No executable blocks.')
-  feedProfiles(blocks,acceleration)
+  feedProfiles(blocks, acceleration)
   let seconds = 0
   for (const b of blocks) for (const seg of b.segments) seconds += seg.seconds
   return { blocks, seconds, end: p }

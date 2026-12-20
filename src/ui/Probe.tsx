@@ -1,4 +1,4 @@
-import {workLabel, workIndex, workId} from '../cnc/machine'
+import { workLabel, workIndex, workId } from '../cnc/machine'
 import { useEffect, useRef, useState } from 'react'
 import type { Pendant } from '../panel/pendant'
 import { fmt } from '../cnc/machine'

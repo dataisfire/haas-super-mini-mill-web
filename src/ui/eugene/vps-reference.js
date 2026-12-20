@@ -25,320 +25,196 @@ export function createReference(s) {
   function Q$Wd(w) {
     return w > 15400 ? (154 + (w - 15400) / 100).toFixed(2) : w + `.`
   }
-var Q$Pq = (() => {
-  let LN = (k, d, lo, hi, h, fl) => [k, d, lo, hi, k, h, 0, fl],
-    NI = (k, d, lo, hi, h) => [k, d, lo, hi, k, h, 1],
-    JG = [
-      `JP`,
-      0,
-      void 0,
-      void 0,
-      `JOG_POSITION`,
-      `Jog the probe tip to the start position with Jog [HAND JOG], then press DOWN.`,
-      0,
-      `jog`,
-    ],
-    PZ = [
-      `PZ`,
-      1,
-      0,
-      1,
-      `PROBE_Z`,
-      `Probe the top surface first and set Z? Type Y (yes) or N (no).`,
-      1,
-      `yn`,
-    ],
-    ZS = LN(
-      `ZS`,
-      -0.5,
-      -14,
-      0,
-      `Enter the distance from the probe tip down to the top surface.`,
-    ),
-    ZD = LN(
-      `Z`,
-      -0.5,
-      -14,
-      -0.125,
-      `Enter the probing depth below the top surface (below the start when PROBE_Z is N).`,
-    ),
-    SH = (k, a) =>
-      LN(
-        k,
+  var Q$Pq = (() => {
+    let LN = (k, d, lo, hi, h, fl) => [k, d, lo, hi, k, h, 0, fl],
+      NI = (k, d, lo, hi, h) => [k, d, lo, hi, k, h, 1],
+      JG = [
+        `JP`,
         0,
-        -16,
-        16,
-        `Enter the ` +
-          a +
-          ` distance from the measured center to the new work zero (offset shift).`,
-        `h`,
-      ),
-    CN = (k, d) =>
-      NI(
-        k,
-        d,
+        void 0,
+        void 0,
+        `JOG_POSITION`,
+        `Jog the probe tip to the start position with Jog [HAND JOG], then press DOWN.`,
+        0,
+        `jog`,
+      ],
+      PZ = [
+        `PZ`,
         1,
-        4,
-        `Enter the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`,
+        0,
+        1,
+        `PROBE_Z`,
+        `Probe the top surface first and set Z? Type Y (yes) or N (no).`,
+        1,
+        `yn`,
+      ],
+      ZS = LN(`ZS`, -0.5, -14, 0, `Enter the distance from the probe tip down to the top surface.`),
+      ZD = LN(
+        `Z`,
+        -0.5,
+        -14,
+        -0.125,
+        `Enter the probing depth below the top surface (below the start when PROBE_Z is N).`,
       ),
-    DX = (lo, h) => LN(`X`, 1, lo, 16, h),
-    DY = (lo, h) => LN(`Y`, 1, lo, 14, h)
-  ZS[4] = `ZSURFACE`
-  return [
-    {
-      n: `Bore`,
-      h: `PROBE BORE - PROBE TIP INSIDE THE BORE, BELOW THE TOP`,
-      f: [
-        LN(`D`, 1, 0.3, 14, `Enter the approximate bore diameter.`),
-        SH(`X`, `X`),
-        SH(`Y`, `Y`),
-      ],
-    },
-    {
-      n: `Boss`,
-      h: `PROBE BOSS - PROBE TIP ABOVE THE BOSS CENTER`,
-      f: [
-        JG,
-        PZ,
-        ZS,
-        LN(`D`, 1, 0.05, 14, `Enter the approximate boss diameter.`),
-        ZD,
-        SH(`X`, `X`),
-        SH(`Y`, `Y`),
-      ],
-    },
-    {
-      n: `Rectangle Pocket`,
-      h: `PROBE POCKET - PROBE TIP INSIDE THE POCKET, BELOW THE TOP`,
-      f: [
-        DX(0.3, `Enter the approximate pocket length in X.`),
-        DY(0.3, `Enter the approximate pocket length in Y.`),
-        SH(`H`, `X`),
-        SH(`I`, `Y`),
-      ],
-    },
-    {
-      n: `Rectangle Block`,
-      h: `PROBE BLOCK - PROBE TIP ABOVE THE BLOCK CENTER`,
-      f: [
-        JG,
-        PZ,
-        ZS,
-        DX(0.05, `Enter the approximate block length in X.`),
-        DY(0.05, `Enter the approximate block length in Y.`),
-        ZD,
-        SH(`I`, `X`),
-        SH(`J`, `Y`),
-      ],
-    },
-    {
-      n: `Web X Axis`,
-      h: `PROBE WEB X - PROBE TIP ABOVE THE WEB CENTER`,
-      f: [
-        JG,
-        PZ,
-        ZS,
-        DX(0.05, `Enter the approximate web width in X.`),
-        ZD,
-        SH(`E`, `X`),
-      ],
-    },
-    {
-      n: `Pocket X Axis`,
-      h: `PROBE POCKET X - PROBE TIP INSIDE THE SLOT, BELOW THE TOP`,
-      f: [DX(0.3, `Enter the approximate slot width in X.`), SH(`E`, `X`)],
-    },
-    {
-      n: `Web Y Axis`,
-      h: `PROBE WEB Y - PROBE TIP ABOVE THE WEB CENTER`,
-      f: [
-        JG,
-        PZ,
-        ZS,
-        DY(0.05, `Enter the approximate web width in Y.`),
-        ZD,
-        SH(`E`, `Y`),
-      ],
-    },
-    {
-      n: `Pocket Y Axis`,
-      h: `PROBE POCKET Y - PROBE TIP INSIDE THE SLOT, BELOW THE TOP`,
-      lb: `154 = G154P1`,
-      f: [DY(0.3, `Enter the approximate slot width in Y.`), SH(`E`, `Y`)],
-    },
-    {
-      n: `Outside Corner`,
-      t: `Outer Corner`,
-      h: `PROBE OUTSIDE CORNER - PROBE TIP ABOVE THE CORNER`,
-      f: [
-        CN(`D`, 1),
+      SH = (k, a) =>
         LN(
-          `X`,
-          1,
-          0.25,
-          16,
-          `Enter the distance along X from the corner to where the Y face is touched.`,
-        ),
-        LN(
-          `Y`,
-          1,
-          0.25,
-          14,
-          `Enter the distance along Y from the corner to where the X face is touched.`,
-        ),
-        LN(
-          `Z`,
-          -0.5,
-          -14,
-          -0.125,
-          `Enter the probing depth below the start position.`,
-        ),
-      ],
-    },
-    {
-      n: `Inside Corner`,
-      h: `PROBE INSIDE CORNER - PROBE TIP NEAR THE CORNER, BELOW THE TOP`,
-      f: [
-        NI(
-          `D`,
-          1,
-          1,
-          4,
-          `Enter the direction from the probe to the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`,
-        ),
-        LN(
-          `X`,
-          1,
-          0.25,
-          16,
-          `Enter the approximate X distance from the probe to the X wall.`,
-        ),
-        LN(
-          `Y`,
-          1,
-          0.25,
-          14,
-          `Enter the approximate Y distance from the probe to the Y wall.`,
-        ),
-        LN(
-          `Z`,
-          -0.5,
-          -14,
-          -0.125,
-          `Enter the probing depth below the start position.`,
-        ),
-      ],
-    },
-    {
-      n: `Single Surface`,
-      h: `PROBE SINGLE SURFACE - PROBE TIP NEAR THE SURFACE`,
-      f: [
-        [
-          `SA`,
-          ``,
-          void 0,
-          void 0,
-          `SELECT_AXIS`,
-          `Select the axis to probe: type X, Y or Z.`,
+          k,
           0,
-          `ax`,
+          -16,
+          16,
+          `Enter the ` + a + ` distance from the measured center to the new work zero (offset shift).`,
+          `h`,
+        ),
+      CN = (k, d) => NI(k, d, 1, 4, `Enter the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`),
+      DX = (lo, h) => LN(`X`, 1, lo, 16, h),
+      DY = (lo, h) => LN(`Y`, 1, lo, 14, h)
+    ZS[4] = `ZSURFACE`
+    return [
+      {
+        n: `Bore`,
+        h: `PROBE BORE - PROBE TIP INSIDE THE BORE, BELOW THE TOP`,
+        f: [LN(`D`, 1, 0.3, 14, `Enter the approximate bore diameter.`), SH(`X`, `X`), SH(`Y`, `Y`)],
+      },
+      {
+        n: `Boss`,
+        h: `PROBE BOSS - PROBE TIP ABOVE THE BOSS CENTER`,
+        f: [
+          JG,
+          PZ,
+          ZS,
+          LN(`D`, 1, 0.05, 14, `Enter the approximate boss diameter.`),
+          ZD,
+          SH(`X`, `X`),
+          SH(`Y`, `Y`),
         ],
-      ],
-      d: (v) => {
-        let a = v && v.SA
-        return a === `X`
-          ? [
-              LN(
-                `X`,
-                0.5,
-                -16,
-                16,
-                `Enter the distance and direction from the probe tip to the surface in X.`,
-              ),
-            ]
-          : a === `Y`
+      },
+      {
+        n: `Rectangle Pocket`,
+        h: `PROBE POCKET - PROBE TIP INSIDE THE POCKET, BELOW THE TOP`,
+        f: [
+          DX(0.3, `Enter the approximate pocket length in X.`),
+          DY(0.3, `Enter the approximate pocket length in Y.`),
+          SH(`H`, `X`),
+          SH(`I`, `Y`),
+        ],
+      },
+      {
+        n: `Rectangle Block`,
+        h: `PROBE BLOCK - PROBE TIP ABOVE THE BLOCK CENTER`,
+        f: [
+          JG,
+          PZ,
+          ZS,
+          DX(0.05, `Enter the approximate block length in X.`),
+          DY(0.05, `Enter the approximate block length in Y.`),
+          ZD,
+          SH(`I`, `X`),
+          SH(`J`, `Y`),
+        ],
+      },
+      {
+        n: `Web X Axis`,
+        h: `PROBE WEB X - PROBE TIP ABOVE THE WEB CENTER`,
+        f: [JG, PZ, ZS, DX(0.05, `Enter the approximate web width in X.`), ZD, SH(`E`, `X`)],
+      },
+      {
+        n: `Pocket X Axis`,
+        h: `PROBE POCKET X - PROBE TIP INSIDE THE SLOT, BELOW THE TOP`,
+        f: [DX(0.3, `Enter the approximate slot width in X.`), SH(`E`, `X`)],
+      },
+      {
+        n: `Web Y Axis`,
+        h: `PROBE WEB Y - PROBE TIP ABOVE THE WEB CENTER`,
+        f: [JG, PZ, ZS, DY(0.05, `Enter the approximate web width in Y.`), ZD, SH(`E`, `Y`)],
+      },
+      {
+        n: `Pocket Y Axis`,
+        h: `PROBE POCKET Y - PROBE TIP INSIDE THE SLOT, BELOW THE TOP`,
+        lb: `154 = G154P1`,
+        f: [DY(0.3, `Enter the approximate slot width in Y.`), SH(`E`, `Y`)],
+      },
+      {
+        n: `Outside Corner`,
+        t: `Outer Corner`,
+        h: `PROBE OUTSIDE CORNER - PROBE TIP ABOVE THE CORNER`,
+        f: [
+          CN(`D`, 1),
+          LN(`X`, 1, 0.25, 16, `Enter the distance along X from the corner to where the Y face is touched.`),
+          LN(`Y`, 1, 0.25, 14, `Enter the distance along Y from the corner to where the X face is touched.`),
+          LN(`Z`, -0.5, -14, -0.125, `Enter the probing depth below the start position.`),
+        ],
+      },
+      {
+        n: `Inside Corner`,
+        h: `PROBE INSIDE CORNER - PROBE TIP NEAR THE CORNER, BELOW THE TOP`,
+        f: [
+          NI(
+            `D`,
+            1,
+            1,
+            4,
+            `Enter the direction from the probe to the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`,
+          ),
+          LN(`X`, 1, 0.25, 16, `Enter the approximate X distance from the probe to the X wall.`),
+          LN(`Y`, 1, 0.25, 14, `Enter the approximate Y distance from the probe to the Y wall.`),
+          LN(`Z`, -0.5, -14, -0.125, `Enter the probing depth below the start position.`),
+        ],
+      },
+      {
+        n: `Single Surface`,
+        h: `PROBE SINGLE SURFACE - PROBE TIP NEAR THE SURFACE`,
+        f: [[`SA`, ``, void 0, void 0, `SELECT_AXIS`, `Select the axis to probe: type X, Y or Z.`, 0, `ax`]],
+        d: (v) => {
+          let a = v && v.SA
+          return a === `X`
             ? [
                 LN(
-                  `Y`,
+                  `X`,
                   0.5,
-                  -14,
-                  14,
-                  `Enter the distance and direction from the probe tip to the surface in Y.`,
+                  -16,
+                  16,
+                  `Enter the distance and direction from the probe tip to the surface in X.`,
                 ),
               ]
-            : a === `Z`
+            : a === `Y`
               ? [
                   LN(
-                    `Z`,
-                    -0.5,
+                    `Y`,
+                    0.5,
                     -14,
-                    -0.05,
-                    `Enter the distance from the probe tip down to the surface.`,
+                    14,
+                    `Enter the distance and direction from the probe tip to the surface in Y.`,
                   ),
                 ]
-              : []
+              : a === `Z`
+                ? [LN(`Z`, -0.5, -14, -0.05, `Enter the distance from the probe tip down to the surface.`)]
+                : []
+        },
       },
-    },
-    {
-      n: `Vise Corner`,
-      h: `PROBE VISE CORNER - PROBE TIP LESS THAN 1 IN ABOVE THE PART CORNER`,
-      f: [
-        CN(`C`, 4),
-        LN(
-          `X`,
-          1,
-          0.25,
-          16,
-          `Enter the distance along X from the corner to where the Y face is touched.`,
-        ),
-        LN(
-          `Y`,
-          1,
-          0.25,
-          14,
-          `Enter the distance along Y from the corner to where the X face is touched.`,
-        ),
-        LN(
-          `Z`,
-          -0.5,
-          -14,
-          -0.125,
-          `Enter the probing depth below the top of the part.`,
-        ),
-      ],
-    },
-    {
-      n: `Outside Corner with Angle`,
-      t: `Angle Adjustment`,
-      nn: 1,
-      wh: `Offset to set?`,
-      h: `PROBE CORNER AND ANGLE - PROBE TIP JUST OUTSIDE THE CORNER, BELOW THE TOP`,
-      f: [
-        LN(
-          `X`,
-          1,
-          0.25,
-          16,
-          `Enter the length of the X edge to probe (from the corner).`,
-        ),
-        LN(
-          `Y`,
-          1,
-          0.25,
-          14,
-          `Enter the length of the Y edge to probe (from the corner).`,
-        ),
-        NI(
-          `B`,
-          1,
-          1,
-          4,
-          `Enter the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`,
-        ),
-      ],
-    },
-  ]
-})()
+      {
+        n: `Vise Corner`,
+        h: `PROBE VISE CORNER - PROBE TIP LESS THAN 1 IN ABOVE THE PART CORNER`,
+        f: [
+          CN(`C`, 4),
+          LN(`X`, 1, 0.25, 16, `Enter the distance along X from the corner to where the Y face is touched.`),
+          LN(`Y`, 1, 0.25, 14, `Enter the distance along Y from the corner to where the X face is touched.`),
+          LN(`Z`, -0.5, -14, -0.125, `Enter the probing depth below the top of the part.`),
+        ],
+      },
+      {
+        n: `Outside Corner with Angle`,
+        t: `Angle Adjustment`,
+        nn: 1,
+        wh: `Offset to set?`,
+        h: `PROBE CORNER AND ANGLE - PROBE TIP JUST OUTSIDE THE CORNER, BELOW THE TOP`,
+        f: [
+          LN(`X`, 1, 0.25, 16, `Enter the length of the X edge to probe (from the corner).`),
+          LN(`Y`, 1, 0.25, 14, `Enter the length of the Y edge to probe (from the corner).`),
+          NI(`B`, 1, 1, 4, `Enter the corner: 1 = X- Y+, 2 = X+ Y+, 3 = X+ Y-, 4 = X- Y-.`),
+        ],
+      },
+    ]
+  })()
 
   var Q$Pi = (() => {
     let g = `#c9d0da`,
@@ -936,7 +812,6 @@ var Q$Pq = (() => {
     }
     return (o.push(G + `9833`), o)
   }
-  var Q$Tpd = null
   var Q$Tkn = (k) =>
     ({
       Drill: 1,
@@ -955,16 +830,10 @@ var Q$Pq = (() => {
     3: [`(4. Auto Length and Diameter)`, `( SET TOOL LENGTH AND DIAMETER )`],
   }
   var Q$Tcm = `G00 G17 G40 G49 G80 G90`
+  // Sequential setting uses the currently fitted tools. Ignore unrelated
+  // settings from an earlier reference simulator on the same browser origin.
   function Q$Tpt() {
-    if (!Q$Tpd) {
-      let d = Q$Nld(`smm-tp`, null)
-      Q$Tpd = Array.from({ length: j.tools }, (_, i) =>
-        Array.isArray(d && d[i]) && d[i].length === 5
-          ? d[i].map(Number)
-          : [$e[i]?.length ?? 0, $e[i]?.diameter ?? 0, 0, 0, 2],
-      )
-    }
-    return Q$Tpd
+    return $e.map((t) => [t?.length ?? 0, t?.diameter ?? 0, 0, 0, 2])
   }
   function Q$Tok(p) {
     return p[4] === 1
@@ -1279,7 +1148,7 @@ var Q$Pq = (() => {
           void 0,
           [0, 1, 2, 3],
         ],
-        [`P`, 0, 1, 200, `PROBE_TOOL_NUMBER`, `Enter the Tool Number of the Probe.`, 1],
+        [`P`, 31, 1, 200, `PROBE_TOOL_NUMBER`, `Enter the Tool Number of the Probe.`, 1],
       ],
     },
     {
@@ -1289,7 +1158,7 @@ var Q$Pq = (() => {
         [`S`, 0.5, 0.1, 3, `S`, `Enter the Calibration Tool Diameter.`, 0],
         [
           `D`,
-          -2,
+          2,
           -2,
           2,
           `D`,
@@ -1634,14 +1503,6 @@ var Q$Pq = (() => {
       : (0, P.jsx)(t, { ...(p || {}), children: c[0] })
   }
   var Q$Nk = (k) => Q$h(`kbd`, { className: `ngc-k` }, k)
-  function Q$Nld(k, d) {
-    try {
-      let v = JSON.parse(localStorage.getItem(k))
-      return v ?? d
-    } catch {
-      return d
-    }
-  }
   var Q$Xw = [
     `W`,
     54,
@@ -2127,12 +1988,23 @@ var Q$Pq = (() => {
     let q = Q$Xg(k, v)
     if (!q) throw Error(`Template not found`)
     if (q.x) throw Error(q.x)
-    for(const f of q.f){
-      const [name,,min,max,label,,integer,type]=f, x=v[name]
-      if(type==='jog' || type==='jz'|| name==='W')continue
-      if(type==='ax'){if(!/^[XYZ]$/.test(x)) throw Error('Choose X, Y or Z before generating.');continue}
-      const scale=integer ? 1 : 25.4
-      if(!Number.isFinite(x)|| (integer&&!Number.isInteger(x)) || x<min*scale-1e-7 || x>max*scale+1e-7 || (type==='en' && !f[9].includes(x))) throw Error('Check '+ label +' and the allowed range.')
+    for (const f of q.f) {
+      const [name, , min, max, label, , integer, type] = f,
+        x = v[name]
+      if (type === 'jog' || type === 'jz' || name === 'W') continue
+      if (type === 'ax') {
+        if (!/^[XYZ]$/.test(x)) throw Error('Choose X, Y or Z before generating.')
+        continue
+      }
+      const scale = integer ? 1 : 25.4
+      if (
+        !Number.isFinite(x) ||
+        (integer && !Number.isInteger(x)) ||
+        x < min * scale - 1e-7 ||
+        x > max * scale + 1e-7 ||
+        (type === 'en' && !f[9].includes(x))
+      )
+        throw Error('Check ' + label + ' and the allowed range.')
     }
     if (q.i !== void 0) return Q$Pg(e, q.i, v)
     if (q.ti !== void 0) return Q$Tg(e, q.ti, v)
@@ -2144,11 +2016,19 @@ var Q$Pq = (() => {
     if (!tl || tl.kind === `Empty` || tl.kind === `Probe`)
       throw Error(`T` + v.T + ` is not a cutting tool in the tool table`)
     if (v.S > j.maxRpm) throw Error(`S is above the ` + j.maxRpm + ` RPM spindle limit`)
-    if(v.C && v.D) {
-      const passes=Math.ceil(v.D / v.C)
-      const step=tl.diameter * v.P / 100
-      const rows=k==='face' ? 2*Math.ceil(v.J/step) : k==='rpkt' ? 5*Math.ceil(Math.max(v.I,v.J)/(2*step)) : k==='cpkt' ? 3*Math.ceil(v.B/(2*step)) : 0
-      if((rows+6)*passes>24000) throw Error('Increase the pass depth or stepover to fit the program limit.')
+    if (v.C && v.D) {
+      const passes = Math.ceil(v.D / v.C)
+      const step = (tl.diameter * v.P) / 100
+      const rows =
+        k === 'face'
+          ? 2 * Math.ceil(v.J / step)
+          : k === 'rpkt'
+            ? 5 * Math.ceil(Math.max(v.I, v.J) / (2 * step))
+            : k === 'cpkt'
+              ? 3 * Math.ceil(v.B / (2 * step))
+              : 0
+      if ((rows + 6) * passes > 24000)
+        throw Error('Increase the pass depth or stepover to fit the program limit.')
     }
     let d = tl.diameter,
       Q = { F, d, r: d / 2, c: I ? 2.54 : 2.5 },
@@ -2196,12 +2076,19 @@ export function createSession(s) {
   const state = { p: '', r: 0, q: '', b: 0, rr: 0, t: null, tr: 0, v: {}, mem: {}, out: null }
   const core = {
     vps: state,
-    vpsRecent: (()=>{try{const keys=JSON.parse(localStorage.getItem('smm-vps-recent'));return Array.isArray(keys)?keys.filter(k=>typeof k==='string').slice(0,10):[]}catch{return []}})(),
+    vpsRecent: (() => {
+      try {
+        const keys = JSON.parse(localStorage.getItem('smm-vps-recent'))
+        return Array.isArray(keys) ? keys.filter((k) => typeof k === 'string').slice(0, 10) : []
+      } catch {
+        return []
+      }
+    })(),
     clip: '',
     edTab: 1,
     vpsOpen() {
-      if(s.active)return s.inform('Stop the current program first.')
-      s.hidePanel=false
+      if (s.active) return s.inform('Stop the current program first.')
+      s.hidePanel = false
       s.vpsOpen = true
       s.setMode('EDIT')
       s.show('program')
@@ -2209,21 +2096,25 @@ export function createSession(s) {
       s.changed()
     },
     vpsRun() {
-      if(s.active) return s.inform("Stop the current program first.")
-      if(!this.vpsMake())return
+      if (s.active) return s.inform('Stop the current program first.')
+      if (!this.vpsMake()) return
       this.vpsOut(1)
-      if(s.mode==='MDI'){s.close();s.cycle()}
+      if (s.mode === 'MDI') {
+        s.close()
+        s.cycle()
+      }
     },
     vpsOut(i) {
-      if(s.active) return s.inform("Stop the current program first.")
+      if (s.active) return s.inform('Stop the current program first.')
       const code = this.vpsMake()
       if (!code) return
       state.out = null
-      if (i===0){
-        this.clip=code.join('\n')
-        const unavailable=()=>s.inform('Clipboard access unavailable. Choose Save new program or Output to MDI.')
-        if(!globalThis.navigator?.clipboard?.writeText)return unavailable()
-        navigator.clipboard.writeText(this.clip).then(()=>s.inform('VPS program copied.'),unavailable)
+      if (i === 0) {
+        this.clip = code.join('\n')
+        const unavailable = () =>
+          s.inform('Clipboard access unavailable. Choose Save new program or Output to MDI.')
+        if (!globalThis.navigator?.clipboard?.writeText) return unavailable()
+        navigator.clipboard.writeText(this.clip).then(() => s.inform('VPS program copied.'), unavailable)
       } else if (i === 1) {
         s.vpsOpen = false
         s.mdi = code.join('\n')
@@ -2346,7 +2237,8 @@ export function createSession(s) {
               k === 'modal' && /^p/.test(key) ? { ...s.modal, tool: 31 } : Reflect.get(target, k),
           })
           const code = Q$Xmake(context, key, values)
-          if(code.some(line=>/NaN|undefined|Infinity/.test(line)))throw Error("Complete every required field.")
+          if (code.some((line) => /NaN|undefined|Infinity/.test(line)))
+            throw Error('Complete every required field.')
           return /^[ptc]\d+$/.test(key) ? stampVPS(code, key, values, s.inch) : code
         } catch (x) {
           return (this.inform(x.message), null)
@@ -2354,7 +2246,12 @@ export function createSession(s) {
       },
       vpsKey(e) {
         let V = this.vps
-        if(e==='HANDLE JOG'&&V.t){s.close();s.setMode('JOG');s.inform('Jog to the start point. Press EDIT to return to VPS.');return true}
+        if (e === 'HANDLE JOG' && V.t) {
+          s.close()
+          s.setMode('JOG')
+          s.inform('Jog to the start point. Press EDIT to return to VPS.')
+          return true
+        }
         if (e === 'F2' && V.t)
           return (this.inform(`Devices: no workholding devices are set up on this machine`), !0)
         if (e === `F2` || e === `F3`) return !0
@@ -2362,7 +2259,7 @@ export function createSession(s) {
           let q = Q$Xg(V.t, V.v),
             N = q.f.length
           if (V.out != null) {
-            if (e === `UP` || e === `DOWN`) V.out = (V.out+(e==='UP'?2:1))%3
+            if (e === `UP` || e === `DOWN`) V.out = (V.out + (e === 'UP' ? 2 : 1)) % 3
             else if (e === `ENTER`) return (this.vpsOut(V.out), !0)
             else if (e === `CANCEL` || e === `F4` || e === `LEFT`) V.out = null
             else return !0

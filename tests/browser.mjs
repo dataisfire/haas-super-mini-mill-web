@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { advanced } from './advanced.mjs'
+import { collab } from './collab.mjs'
 
 const offline = process.argv.includes('--standalone')
 const remoteUrl = process.argv.find((arg) => arg.startsWith('--url='))?.slice(6)
@@ -577,7 +578,8 @@ async function vpsIntegration() {
   }
 }
 try {
-  if (process.argv.includes('--vps')) await vpsIntegration()
+  if (process.argv.includes('--collab')) await collab(open, shot)
+  else if (process.argv.includes('--vps')) await vpsIntegration()
   else if (process.argv.includes('--advanced')) await advanced(open, shot)
   else {
     await vpsIntegration()

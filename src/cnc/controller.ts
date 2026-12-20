@@ -1,5 +1,5 @@
-import {spinDuring,orient,wrapAngle} from './motion'
-import {workIndex, workLabel, WORK_COUNT} from './machine'
+import { spinDuring, orient, wrapAngle } from './motion'
+import { workIndex, workLabel, WORK_COUNT } from './machine'
 import { checkedProfile, tableProbe, type Twin } from './twin'
 import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
@@ -164,33 +164,39 @@ export class Controller {
   light = true
   autoCamera = true
   actualRpm = 0
-  spindleAngle=0
-  private orientStart=0
-  private restartSpindle=false
+  spindleAngle = 0
+  private orientStart = 0
+  private restartSpindle = false
   // Fractional, zero-based pocket position. Only the control clock moves the
   // carousel, including during preselection and accelerated playback.
-  drumPosition=0
-  private drumStart=0
-  private drumTarget=0
-  private drumPhase=1
-  private indexDrum(seconds:number,exchange:number){
-    const target=this.activePocket-1
-    if(this.drumTarget!==target){
-      this.drumTarget=target
-      this.drumStart=this.drumPosition
-      this.drumPhase=0
+  drumPosition = 0
+  private drumStart = 0
+  private drumTarget = 0
+  private drumPhase = 1
+  private indexDrum(seconds: number, exchange: number) {
+    const target = this.activePocket - 1
+    if (this.drumTarget !== target) {
+      this.drumTarget = target
+      this.drumStart = this.drumPosition
+      this.drumPhase = 0
     }
-    const count=SMM.pockets
-    const delta=((target-this.drumStart+1.5*count)%count)-count/2
-    this.drumPhase=Math.min(1,Math.max(this.drumPhase+seconds/(0.14+0.016*Math.abs(delta)),exchange/0.13))
-    const f=this.drumPhase
-    this.drumPosition=(count+this.drumStart+delta*f*f*(3-2*f))%count
+    const count = SMM.pockets
+    const delta = ((target - this.drumStart + 1.5 * count) % count) - count / 2
+    this.drumPhase = Math.min(
+      1,
+      Math.max(this.drumPhase + seconds / (0.14 + 0.016 * Math.abs(delta)), exchange / 0.13),
+    )
+    const f = this.drumPhase
+    this.drumPosition = (count + this.drumStart + delta * f * f * (3 - 2 * f)) % count
   }
-  private rotateSpindle(dt:number){
-    if(!this.powered||this.emergency){this.actualRpm=0;return}
-    const step=spinDuring(this.actualRpm,this.rpm*this.modal.spindle,this.stock.twin.spin,dt)
-    this.actualRpm=step.rpm
-    this.spindleAngle=wrapAngle(this.spindleAngle+step.degrees)
+  private rotateSpindle(dt: number) {
+    if (!this.powered || this.emergency) {
+      this.actualRpm = 0
+      return
+    }
+    const step = spinDuring(this.actualRpm, this.rpm * this.modal.spindle, this.stock.twin.spin, dt)
+    this.actualRpm = step.rpm
+    this.spindleAngle = wrapAngle(this.spindleAngle + step.degrees)
   }
   elapsed = 0
   lastTime = 0
@@ -278,9 +284,9 @@ export class Controller {
     if (this.jogDir) return JOG_FEEDS[this.step]
     if (!this.running || this.isGraphics) return 0
     if (this.segment?.sync) return this.segment.sync.rpm * this.segment.sync.pitch
-    if(this.segment?.kind==='feed'&&this.segment.profile){
-      const override=Math.min(SMM.maxFeed/this.modal.feed,this.feedOverride/100)
-      return rapidMotion(this.segment,this.fraction).speed*override
+    if (this.segment?.kind === 'feed' && this.segment.profile) {
+      const override = Math.min(SMM.maxFeed / this.modal.feed, this.feedOverride / 100)
+      return rapidMotion(this.segment, this.fraction).speed * override
     }
     if (this.segment?.kind === 'feed' && this.modal.feedPerRev !== undefined)
       return Math.min(SMM.maxFeed, (this.modal.feedPerRev * this.rpm * this.feedOverride) / 100)
@@ -322,7 +328,8 @@ export class Controller {
       if (this.runKind === 'probe') return 'Tool measurement'
       if (this.runKind === 'home') return 'Homing'
       if (this.isGraphics) return 'Graphics'
-      if(this.segment?.kind==='spindle')return this.segment.orient!==undefined?'Orient spindle':'Spindle ramp'
+      if (this.segment?.kind === 'spindle')
+        return this.segment.orient !== undefined ? 'Orient spindle' : 'Spindle ramp'
       if (this.segment?.kind === 'atc') return 'Tool change'
     }
     if (this.jogDir) return 'Jogging'
@@ -360,8 +367,8 @@ export class Controller {
   private clearRun() {
     this.dynamics.finish('Interrupted')
     this.plan = null
-    this.pendingMeasurements.length=0
-    this.restartSpindle=false
+    this.pendingMeasurements.length = 0
+    this.restartSpindle = false
     this.blockIndex = this.segmentIndex = this.fraction = this.nominalElapsed = 0
     this.blockStarted = false
     this.holdReason = ''
@@ -522,9 +529,9 @@ export class Controller {
     this.modal.metric = !this.inch
     this.pockets = initialPockets()
     this.activePocket = 1
-    this.drumPosition=this.drumTarget=this.drumStart=0
-    this.drumPhase=1
-    this.spindleAngle=0
+    this.drumPosition = this.drumTarget = this.drumStart = 0
+    this.drumPhase = 1
+    this.spindleAngle = 0
     this.machine = { ...DEFAULT_POS }
     this.operatorZero = { ...DEFAULT_POS }
     TOOLS.splice(0, TOOLS.length, ...factoryTools.map((t) => ({ ...t })))
@@ -547,7 +554,7 @@ export class Controller {
     this.stopOutputs()
     this.clearRun()
     this.homed = false
-    if(!on)this.actualRpm=0
+    if (!on) this.actualRpm = 0
     this.powered = on
     this.status = !on ? 'off' : this.emergency ? 'estop' : 'unhomed'
     this.alarm = ''
@@ -560,7 +567,7 @@ export class Controller {
     if (pressed === this.emergency) return
     this.stopOutputs()
     this.clearRun()
-    if(pressed)this.actualRpm=0
+    if (pressed) this.actualRpm = 0
     this.emergency = pressed
     if (!pressed && this.powered) return this.fault('E-stop released. Press RESET.')
     this.status = this.powered ? 'estop' : 'off'
@@ -636,7 +643,7 @@ export class Controller {
       if (!this.canMove(this.isGraphics, this.runKind === 'home')) return false
       if (this.doorSpindle !== null) {
         this.modal.spindle = this.doorSpindle
-        this.restartSpindle=!!this.doorSpindle
+        this.restartSpindle = !!this.doorSpindle
         this.modal.coolant = this.pendingCoolant
         this.doorSpindle = null
       }
@@ -709,7 +716,8 @@ export class Controller {
   // empty spindle exchanged with a full pocket leaves that pocket vacant.
   manualTool(requested = this.modal.selected) {
     if (
-      this.workProbeMounted || this.actualRpm!==0 ||
+      this.workProbeMounted ||
+      this.actualRpm !== 0 ||
       !this.canConfigure ||
       this.viseOpen ||
       !['MDI', 'JOG', 'ZERO'].includes(this.mode)
@@ -845,7 +853,7 @@ export class Controller {
       this.probing && feed && !this.workProbeMounted && (this.routine === 'diameter' ? 'diameter' : true),
       this.workProbeMounted,
       this.cutter,
-      this.actualRpm||this.rpm*this.modal.spindle,
+      this.actualRpm || this.rpm * this.modal.spindle,
     )
     if (result) {
       this.collision = result.reason
@@ -1003,40 +1011,55 @@ export class Controller {
   }
   // Keep all VPS contacts private until the complete generated cycle returns.
   // RESET, E-stop and alarm use clearRun(), discarding partial results.
-  private pendingMeasurements: {id:number;routine:Routine;options:ProbeOptions & {x:number;y:number};contacts:number[];touches:Touch[];z?:number}[]=[]
-  private finishMeasurements(){
-    const offsets=this.offsets, variables=this.variables, height=this.probeHeight, twin=this.stock.twin
-    const log=this.probeLog, previous=this.probeResult
-    this.offsets=structuredClone(offsets)
-    this.variables={...variables}
-    this.probeLog=log.slice()
-    for(const step of this.pendingMeasurements){
-      this.routine=step.routine
-      this.probeOptions=step.options
-      this.touches=step.touches
-      this.contacts=step.contacts
-      this.triggerZ=step.z
-      if(!this.commitProbe(step.id)){
-        this.offsets=offsets
-        this.variables=variables
-        this.probeHeight=height
-        this.stock.twin=twin
-        this.probeLog=log
-        this.probeResult=previous
+  private pendingMeasurements: {
+    id: number
+    routine: Routine
+    options: ProbeOptions & { x: number; y: number }
+    contacts: number[]
+    touches: Touch[]
+    z?: number
+  }[] = []
+  private finishMeasurements() {
+    const offsets = this.offsets,
+      variables = this.variables,
+      height = this.probeHeight,
+      twin = this.stock.twin
+    const log = this.probeLog,
+      previous = this.probeResult
+    this.offsets = structuredClone(offsets)
+    this.variables = { ...variables }
+    this.probeLog = log.slice()
+    for (const step of this.pendingMeasurements) {
+      this.routine = step.routine
+      this.probeOptions = step.options
+      this.touches = step.touches
+      this.contacts = step.contacts
+      this.triggerZ = step.z
+      if (!this.commitProbe(step.id)) {
+        this.offsets = offsets
+        this.variables = variables
+        this.probeHeight = height
+        this.stock.twin = twin
+        this.probeLog = log
+        this.probeResult = previous
         return false
       }
       this.logMeasurement()
     }
-    this.pendingMeasurements.length=0
+    this.pendingMeasurements.length = 0
     return true
   }
-  private logMeasurement(){
-    this.probeLog.unshift({cycle:this.routine,summary:this.probeResult,
-      contacts:this.contacts.length?[...this.contacts]:[this.triggerZ!],
-      setup:this.stock.generation,input:{...this.probeOptions}})
-    this.probeLog.length=Math.min(24,this.probeLog.length)
+  private logMeasurement() {
+    this.probeLog.unshift({
+      cycle: this.routine,
+      summary: this.probeResult,
+      contacts: this.contacts.length ? [...this.contacts] : [this.triggerZ!],
+      setup: this.stock.generation,
+      input: { ...this.probeOptions },
+    })
+    this.probeLog.length = Math.min(24, this.probeLog.length)
   }
-  private commitProbe(id=this.modal.tool) {
+  private commitProbe(id = this.modal.tool) {
     const offset = this.offsets.tools[id - 1]
     const wcs = this.probeOptions.wcs ?? 54,
       target = wcs ? this.offsets.work[workIndex(wcs)] : undefined,
@@ -1056,32 +1079,56 @@ export class Controller {
     }
     if (this.touches.length) {
       if (this.contacts.length !== this.touches.length) return this.fault('Missing work probe contact')
-      if(this.routine==='sensorDisc'){
-        const [x,front,back]=this.contacts
-        const ball=rounded(back-front-PROBE.radius*2-0.00002)
-        if(!Number.isFinite(ball)||ball<4 || ball>8 || Math.abs(TABLE_CENTER.x+this.stock.twin.setterX-x-PROBE.radius-ball/2)>0.05)
+      if (this.routine === 'sensorDisc') {
+        const [x, front, back] = this.contacts
+        const ball = rounded(back - front - PROBE.radius * 2 - 0.00002)
+        if (
+          !Number.isFinite(ball) ||
+          ball < 4 ||
+          ball > 8 ||
+          Math.abs(TABLE_CENTER.x + this.stock.twin.setterX - x - PROBE.radius - ball / 2) > 0.05
+        )
           return this.fault('Inconsistent spindle probe contacts on OTS.')
-        this.stock.twin={...this.stock.twin,ball}
-        this.probeResult='Spindle probe checked on OTS · ruby diameter '+format(ball)
+        this.stock.twin = { ...this.stock.twin, ball }
+        this.probeResult = 'Spindle probe checked on OTS · ruby diameter ' + format(ball)
         return true
       }
-      if(this.routine==='cornerAngle'){
+      if (this.routine === 'cornerAngle') {
         // Each measured line is tangent to the ruby. Correct its intercept
         // by the normal radius, then intersect Y = aX+b and X = cY+d.
-        const line=(i:number)=>{
-          const p=this.touches[i],q=this.touches[i+1]
-          const slope=(this.contacts[i+1]-this.contacts[i])/(q.across-p.across)
-          return [slope,this.contacts[i]-slope*p.across+p.sign*this.stock.twin.ball/2*Math.hypot(1,slope)]
+        const line = (i: number) => {
+          const p = this.touches[i],
+            q = this.touches[i + 1]
+          const slope = (this.contacts[i + 1] - this.contacts[i]) / (q.across - p.across)
+          return [
+            slope,
+            this.contacts[i] -
+              slope * p.across +
+              ((p.sign * this.stock.twin.ball) / 2) * Math.hypot(1, slope),
+          ]
         }
-        const [a,b]=line(0),[c,d]=line(2)
-        const h=Math.atan(a)*180/Math.PI, v=90-Math.atan(c)*180/Math.PI
-        if(!Number.isFinite(h+v)||Math.abs(h)>10||Math.abs(v-90)>10)
+        const [a, b] = line(0),
+          [c, d] = line(2)
+        const h = (Math.atan(a) * 180) / Math.PI,
+          v = 90 - (Math.atan(c) * 180) / Math.PI
+        if (!Number.isFinite(h + v) || Math.abs(h) > 10 || Math.abs(v - 90) > 10)
           return this.fault('Corner faces exceed the angle measurement range of ±10°.')
-        const x=(c*b+d)/(1-a*c),y=a*x+b
-        if(target)Object.assign(target,{x:rounded(x),y:rounded(y)})
-        this.variables[10189]=rounded(h)
-        this.variables[10192]=rounded(v)
-        this.probeResult=label+' · X '+format(x)+' Y '+format(y)+' · #10189 '+fmt(h,4)+'° · #10192 '+fmt(v,4)+'°'
+        const x = (c * b + d) / (1 - a * c),
+          y = a * x + b
+        if (target) Object.assign(target, { x: rounded(x), y: rounded(y) })
+        this.variables[10189] = rounded(h)
+        this.variables[10192] = rounded(v)
+        this.probeResult =
+          label +
+          ' · X ' +
+          format(x) +
+          ' Y ' +
+          format(y) +
+          ' · #10189 ' +
+          fmt(h, 4) +
+          '° · #10192 ' +
+          fmt(v, 4) +
+          '°'
         return true
       }
       if (this.routine === 'align') {
@@ -1119,7 +1166,7 @@ export class Controller {
         result[axis] = rounded((points[0] + points.at(-1)!) / 2)
         if (points.length === 2) spans.push(Math.abs(points[1] - points[0]))
       }
-      const round = this.routine === 'bore' || this.routine === 'boss' || this.routine==='sensorDiameter'
+      const round = this.routine === 'bore' || this.routine === 'boss' || this.routine === 'sensorDiameter'
       if (round && spans.length && Math.abs(spans[0] - spans[1]) > 0.6)
         return this.fault('Opposing spans differ. Check feature center and shape.')
       if (this.probeOptions.corner) {
@@ -1138,7 +1185,7 @@ export class Controller {
         const standard = this.probeOptions.standardDiameter
         if (!standard || !Number.isFinite(standard))
           return this.fault('Enter the known calibration bore diameter.')
-        const span = (spans[0]+spans[1])/2 - this.stock.twin.ball
+        const span = (spans[0] + spans[1]) / 2 - this.stock.twin.ball
         const ball = rounded(standard - span)
         if (ball < 4 || ball > 8)
           return this.fault('Calibration diameter does not match this bore and stylus.')
@@ -1148,9 +1195,9 @@ export class Controller {
       }
       for (const axis of ['x', 'y', 'z'] as const)
         if (result[axis] !== undefined) result[axis]! += this.probeOptions.shift?.[axis] ?? 0
-      if(this.probeOptions.topFirst){
-        if(this.triggerZ===undefined)return this.fault('Missing Z surface contact.')
-        result.z=rounded(this.triggerZ-this.stock.twin.sensorLength)
+      if (this.probeOptions.topFirst) {
+        if (this.triggerZ === undefined) return this.fault('Missing Z surface contact.')
+        result.z = rounded(this.triggerZ - this.stock.twin.sensorLength)
       }
       if (target) Object.assign(target, result)
       this.probeResult =
@@ -1185,7 +1232,11 @@ export class Controller {
       if (this.dynamics.rack[id - 1].broken)
         return this.fault('OTS detects broken tool · length loss ' + format(offset.length - length))
       if (Math.abs(length - offset.length - offset.wear) > (this.probeOptions.tolerance ?? 0.1))
-        return this.fault(this.probeOptions.tolerance===undefined?'Tool length outside 0.1 mm tolerance':'Tool length outside '+format(this.probeOptions.tolerance)+' tolerance')
+        return this.fault(
+          this.probeOptions.tolerance === undefined
+            ? 'Tool length outside 0.1 mm tolerance'
+            : 'Tool length outside ' + format(this.probeOptions.tolerance) + ' tolerance',
+        )
       this.probeResult = prefix + 'Length within tolerance'
     } else {
       offset.length = length
@@ -1197,10 +1248,16 @@ export class Controller {
   private finishBlock() {
     const stop = this.block!.stop
     if (this.block?.probe?.finish && !this.isGraphics) {
-      this.pendingMeasurements.push({id:this.modal.tool,routine:this.routine,options:this.probeOptions,
-        contacts:this.contacts,touches:this.touches,z:this.triggerZ})
+      this.pendingMeasurements.push({
+        id: this.modal.tool,
+        routine: this.routine,
+        options: this.probeOptions,
+        contacts: this.contacts,
+        touches: this.touches,
+        z: this.triggerZ,
+      })
     }
-    if(stop==='end' && this.pendingMeasurements.length && !this.finishMeasurements())return
+    if (stop === 'end' && this.pendingMeasurements.length && !this.finishMeasurements()) return
     if (!this.isGraphics && this.block!.m === 30 && this.settings[83] === 'ON') this.resetOverrides()
     this.blockStarted = false
     this.segmentIndex = 0
@@ -1245,18 +1302,31 @@ export class Controller {
       this.modal.spindle = segment.sync?.direction ?? 0
       this.actualRpm = (segment.sync?.rpm ?? 0) * this.modal.spindle
     }
-    if(this.restartSpindle && !this.isGraphics){
-      const remaining=Math.abs(this.rpm*this.modal.spindle-this.actualRpm)/this.stock.twin.spin
-      if(remaining>1e-8 && segment.kind!=='spindle'){
-        const delay=Math.min(dt,remaining)
-        this.elapsed+=delay
+    if (this.restartSpindle && !this.isGraphics) {
+      const remaining = Math.abs(this.rpm * this.modal.spindle - this.actualRpm) / this.stock.twin.spin
+      if (remaining > 1e-8 && segment.kind !== 'spindle') {
+        const delay = Math.min(dt, remaining)
+        this.elapsed += delay
         this.rotateSpindle(delay)
-        consume(this.utilities,delay,0,Math.abs(this.actualRpm),this.modal.coolant,0)
-        if(this.runKind==='program'||this.runKind==='mdi')this.dynamics.step({kind:'spindle',tool:this.modal.tool,line:this.line,file:this.block?.file,
-          seconds:delay,distance:0,removed:0,chip:0,rpm:Math.abs(this.actualRpm),axial:false,coolant:this.modal.coolant,complete:delay===remaining})
+        consume(this.utilities, delay, 0, Math.abs(this.actualRpm), this.modal.coolant, 0)
+        if (this.runKind === 'program' || this.runKind === 'mdi')
+          this.dynamics.step({
+            kind: 'spindle',
+            tool: this.modal.tool,
+            line: this.line,
+            file: this.block?.file,
+            seconds: delay,
+            distance: 0,
+            removed: 0,
+            chip: 0,
+            rpm: Math.abs(this.actualRpm),
+            axial: false,
+            coolant: this.modal.coolant,
+            complete: delay === remaining,
+          })
         return delay
       }
-      this.restartSpindle=false
+      this.restartSpindle = false
     }
     const rate = segment.sync
       ? 1
@@ -1309,10 +1379,13 @@ export class Controller {
         return 0
       }
     }
-    const ramp=segment.kind==='spindle' && segment.orient===undefined && !this.isGraphics
-    const remaining=ramp ? Math.abs(this.actualRpm-this.rpm*this.modal.spindle)/this.stock.twin.spin:0
-    const duration=ramp?remaining/Math.max(1e-12,1-this.fraction):segment.seconds/rate
-    if(!this.isGraphics && this.fraction===0 && (segment.orient!==undefined||segment.kind==='atc'))this.orientStart=this.spindleAngle
+    const ramp = segment.kind === 'spindle' && segment.orient === undefined && !this.isGraphics
+    const remaining = ramp
+      ? Math.abs(this.actualRpm - this.rpm * this.modal.spindle) / this.stock.twin.spin
+      : 0
+    const duration = ramp ? remaining / Math.max(1e-12, 1 - this.fraction) : segment.seconds / rate
+    if (!this.isGraphics && this.fraction === 0 && (segment.orient !== undefined || segment.kind === 'atc'))
+      this.orientStart = this.spindleAngle
     const track = this.runKind === 'program' || this.runKind === 'mdi'
     const removed = this.stock.removed
     const before = this.machine
@@ -1361,13 +1434,17 @@ export class Controller {
       track && segment.kind === 'feed' ? this.dynamics.stepLimit : Infinity,
     )
     this.elapsed += used
-    this.fraction = duration<=1e-12?1:Math.min(1,this.fraction+used/duration)
-    this.nominalElapsed+=(this.fraction-prevFraction)*segment.seconds
-    if(!this.isGraphics){
-      this.indexDrum(used,segment.kind==='atc'?this.fraction:0)
-      if(segment.kind==='atc'||segment.orient!==undefined){
-        this.actualRpm=0
-        this.spindleAngle=orient(this.orientStart,segment.orient??0,this.fraction/(segment.kind==='atc'?0.23:1))
+    this.fraction = duration <= 1e-12 ? 1 : Math.min(1, this.fraction + used / duration)
+    this.nominalElapsed += (this.fraction - prevFraction) * segment.seconds
+    if (!this.isGraphics) {
+      this.indexDrum(used, segment.kind === 'atc' ? this.fraction : 0)
+      if (segment.kind === 'atc' || segment.orient !== undefined) {
+        this.actualRpm = 0
+        this.spindleAngle = orient(
+          this.orientStart,
+          segment.orient ?? 0,
+          this.fraction / (segment.kind === 'atc' ? 0.23 : 1),
+        )
       } else this.rotateSpindle(used)
     }
     const done = this.fraction >= 1 - 1e-9
@@ -1425,7 +1502,7 @@ export class Controller {
   // Advance the simulation clock. The caller supplies real time, excluding hidden tabs.
   tick(seconds: number) {
     let dirty = false
-    let idleTime=seconds*this.speed
+    let idleTime = seconds * this.speed
     if (this.powered && !this.running && !this.isGraphics && (this.rpm || this.modal.coolant)) {
       consume(this.utilities, seconds, 0, this.rpm, this.modal.coolant, 0)
       const issue = serviceIssue(this.utilities, this.modal.coolant)
@@ -1475,12 +1552,12 @@ export class Controller {
         if (this.segment) dt -= this.advance(this.segment, dt)
         if (this.running && !this.segment) this.finishBlock()
       }
-      idleTime=this.running?0:Math.max(0,dt)
+      idleTime = this.running ? 0 : Math.max(0, dt)
       dirty = true
     }
-    if(idleTime>0 && !this.isGraphics && (this.actualRpm || this.rpm)){
+    if (idleTime > 0 && !this.isGraphics && (this.actualRpm || this.rpm)) {
       this.rotateSpindle(idleTime)
-      dirty=true
+      dirty = true
     }
     if (dirty && (!this.running || performance.now() - this.lastTickUpdate > 45)) {
       this.lastTickUpdate = performance.now()

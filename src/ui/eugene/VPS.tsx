@@ -21,15 +21,16 @@ export function VPS({ s, pendant = false }: { s: Pendant; pendant?: boolean }) {
           <input
             aria-label="VPS input"
             value={s.input}
-            placeholder={session.state.t?'Enter field value':'Search templates with F1'}
+            placeholder={session.state.t ? 'Enter field value' : 'Search templates with F1'}
             onChange={(e) => {
               s.input = e.target.value
               s.changed()
             }}
             onKeyDown={(e) => {
-              if(['ArrowDown','ArrowUp','F1','F4','Escape'].includes(e.key)){
-                session.handle(e.key==='Escape'?'CANCEL':e.key.replace('Arrow','').toUpperCase())
-                e.preventDefault();e.stopPropagation()
+              if (['ArrowDown', 'ArrowUp', 'F1', 'F4', 'Escape'].includes(e.key)) {
+                session.handle(e.key === 'Escape' ? 'CANCEL' : e.key.replace('Arrow', '').toUpperCase())
+                e.preventDefault()
+                e.stopPropagation()
               } else if (e.key === 'Enter') {
                 session.handle('ENTER')
                 e.preventDefault()
@@ -37,7 +38,15 @@ export function VPS({ s, pendant = false }: { s: Pendant; pendant?: boolean }) {
             }}
           />
           {['UP', 'DOWN', 'ENTER', 'CANCEL', 'F1', 'F4'].map((key) => (
-            <button key={key} onClick={() => {if(key==='CANCEL'&&s.input){s.input='';s.changed()}else session.handle(key)}}>
+            <button
+              key={key}
+              onClick={() => {
+                if (key === 'CANCEL' && s.input) {
+                  s.input = ''
+                  s.changed()
+                } else session.handle(key)
+              }}
+            >
               {key}
             </button>
           ))}
