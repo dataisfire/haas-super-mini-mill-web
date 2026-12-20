@@ -1,6 +1,6 @@
 # Using the Super Mini Mill simulator
 
-Open the [public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/) or the offline `release/Super-Mini-Mill-Simulator.html` file in Edge or Chrome. The default state is powered, homed, in millimeters and ready to run O01001.
+Open the offline `release/Super-Mini-Mill-Simulator.html` file in Edge or Chrome for the Eugene collaboration. The [public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/) runs the previous release. The default state is powered, homed, in millimeters and ready to run O01001.
 
 Use **CYCLE START** to run, **FEED HOLD** to pause, **RESET** to cancel and **Setup** to exchange stock. **Top → Measure surface** measures the pocket depth after the sample finishes. Choose **SMTC** to view a cutaway of the 30-pocket tool changer. **CURRENT COMMANDS → Tool Table** shows the spindle and numbered pockets. Enter a T number or P number in MDI and press **ATC FWD** to exchange tools.
 
@@ -8,7 +8,7 @@ Open **Machine specs → Probe cycle**. Use the active tool to reference the OTS
 
 O01001 cuts a pocket and four holes. O01002 drills a bolt circle. O01003 follows a helical groove. O01004 shows cutter compensation. O01005 traverses the full X and Y travel at Z home and exchanges T01 and T31 without cutting. O01006 drills a six-hole circle using WHILE, SIN, COS and G73. Select a program from the file menu at the bottom left. The pencil opens the editor. Files you save remain in this browser’s storage.
 
-The supported NC subset includes G00–G03, G04, G17–G21, G28, G40–G43, G49, G53–G59, G65, G73–G74, G80–G85, G89–G91, G94–G95, G98–G99, M00–M06, M08–M09, M30–M31, M33 and M97/M98/M99 calls. Unsupported commands generate an alarm. G00 uses a shared acceleration profile with individual axis endpoints. For a local routine, use M97 P100 L2 to run the N100 section twice. Put the section after M30 and end it with M99. Use separate call and return blocks and unique labels. The simulator limits repeats to 1–99 and nesting to five levels. G01–G03 use the programmed feed. M06 retracts to Z home and stops the spindle and coolant. The option to pre-call a tool follows the manual’s 80-line look ahead and its stop barriers.
+The supported NC subset includes G00–G03, G04, G17–G21, G28, G40–G43, G49, G53–G59, G65, G73–G74, G80–G85, G89–G91, G94–G95, G98–G99, G110–G129, G154 P1–P99, M00–M06, M08–M09, M19, M30–M31, M33 and M97/M98/M99 calls. Unsupported commands generate an alarm. G00 uses a shared acceleration profile with individual axis endpoints. For a local routine, use M97 P100 L2 to run the N100 section twice. Put the section after M30 and end it with M99. Use separate call and return blocks and unique labels. The simulator limits repeats to 1–99 and nesting to five levels. G01–G03 use the programmed feed. M06 retracts to Z home and stops the spindle and coolant. The option to pre-call a tool follows the manual’s 80-line look ahead and its stop barriers.
 
 The app is an educational visualization. The fixture, tool holders, timing, collision tests and cutting do not establish that a real machine can run a program safely. Compare all dimensions and operating procedures against the [machine notes](machine.md) and the specific machine’s documentation.
 
@@ -50,7 +50,7 @@ For [G84](https://haascnc.com/service/codes-settings.type=gcode.machine=mill.val
 
 ### Other controls
 
-- **VPS** previews practice programs for a pocket, bolt circle or row of holes. Check the simulated G54 origin, tool and path in Graphics. These templates are intended only for the simulator.
+- **VPS** opens [29 forms](vps-forms.md). Double-click a directory and select a form, enter each field and press **Enter**, then select **Generate Gcode**. Choose **Output to MDI** or **Save new program**. The latter returns to the editor. Press **MEMORY** to run the saved program. For measurements, start with a cutter installed, arrange the required feature under the probe and regenerate the whole program after changing a field or switching units. A probing cycle commits its measurements after a successful return. Use these programs only in this simulator.
 - **Inspect** shows a section through the selected point. Pick two points to measure distance. Diameter estimates use opposing spans and cannot establish roundness. **Compare STEP** needs a closed Z-up target with matching dimensions and orientation. Gold indicates extra material and red indicates missing material. The sample grid can miss small features.
 - **Replay** reconstructs program or MDI motion on a copy of the stock. Drag in either direction. Long runs can discard earlier frames. Use **Replay collision** on a recorded alarm to find the stopped position.
 - **Save / load** keeps one manual snapshot in this browser for the current site. It includes the cut stock, fixture, tools, offsets and programs. Clearing site data removes the snapshot.

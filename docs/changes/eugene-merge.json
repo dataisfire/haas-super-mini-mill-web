@@ -1,0 +1,258 @@
+{
+  "before": "MAIN · 3947f7c",
+  "after": "EUGENE COLLAB · REV 2",
+  "rows": [
+    [
+      "Machine",
+      313,
+      423,
+      "Rev 2 enclosure",
+      "The January 2024 STEP assembly supplies the door, windows, chip chute and base.",
+      229,
+      222,
+      {
+        "span": 1050,
+        "before": [
+          308,
+          434,
+          226,
+          230
+        ]
+      }
+    ],
+    [
+      "Glass",
+      930,
+      362,
+      "Machine pendant",
+      "The live display, jog wheel and keys sit on the STEP pendant and its two hinges.",
+      207,
+      200,
+      {
+        "span": 946,
+        "before": [
+          931,
+          355,
+          201,
+          202
+        ]
+      }
+    ],
+    [
+      "Machine",
+      751,
+      546,
+      "Jog and manual controls",
+      "Eugene’s dark control face surrounds the jog wheel, stop button and cycle controls.",
+      85,
+      190,
+      {
+        "span": 887,
+        "before": [
+          751,
+          546,
+          85,
+          190
+        ]
+      }
+    ],
+    [
+      "Overrides",
+      908,
+      337,
+      "Spindle speed",
+      "An S6000 command at 110% now shows both the 6,600 rpm target and actual speed, with the rotation direction.",
+      79,
+      47,
+      {
+        "span": 310
+      }
+    ],
+    [
+      "Overrides",
+      890,
+      697,
+      "Rapid selection",
+      "The selected 25% rapid key stays lit and the forward key shows the active spindle direction.",
+      67,
+      30,
+      {
+        "span": 223
+      }
+    ],
+    [
+      "Inside",
+      686,
+      268,
+      "Moving head",
+      "The STEP head and cartridge travel with Z while the inner shaft follows the simulated spindle angle.",
+      156,
+      138,
+      {
+        "span": 669,
+        "before": [
+          672,
+          257,
+          166,
+          135
+        ]
+      }
+    ],
+    [
+      "Inside",
+      669,
+      602,
+      "Table and saddle",
+      "The STEP slide carries the original single vise and rear-right OTS while the saddle follows Y.",
+      323,
+      119,
+      {
+        "span": 895,
+        "before": [
+          678,
+          609,
+          352,
+          120
+        ]
+      }
+    ],
+    [
+      "SMTC",
+      542,
+      309,
+      "Magazine orientation",
+      "The numbered carousel stores cutters outboard and tips the selected pocket toward the arm.",
+      154,
+      174,
+      {
+        "span": 825,
+        "before": [
+          579,
+          310,
+          148,
+          174
+        ]
+      }
+    ],
+    [
+      "SMTC",
+      619,
+      532,
+      "Double arm",
+      "The arm from the Haas assembly now grips both holders at the measured openings.",
+      98,
+      31,
+      {
+        "span": 330,
+        "before": [
+          619,
+          534,
+          96,
+          30
+        ]
+      }
+    ],
+    [
+      "SMTC",
+      83,
+      294,
+      "Exchange status",
+      "The cutaway identifies the pocket, spindle tool and current phase, including a held exchange.",
+      75,
+      53,
+      {
+        "span": 655
+      }
+    ],
+    [
+      "Tooling",
+      730,
+      549,
+      "T11 in a new setup",
+      "T11 now holds Eugene’s five-flute shell mill with its own holder and a 95.25 mm gauge length.",
+      336,
+      103,
+      {
+        "span": 879,
+        "before": [
+          730,
+          455,
+          343,
+          104
+        ]
+      }
+    ],
+    [
+      "VPS",
+      477,
+      470,
+      "Visual Programming System",
+      "The VPS directory opens all 29 machining, probing, tool-setting and calibration forms.",
+      150,
+      57,
+      {
+        "span": 491,
+        "before": [
+          462,
+          176,
+          144,
+          47
+        ]
+      }
+    ],
+    [
+      "Flood",
+      623,
+      308,
+      "Flood coolant",
+      "Five outlets aim at the cutting edge and stop at the first surface along each stream.",
+      283,
+      179,
+      {
+        "span": 885,
+        "before": [
+          680,
+          380,
+          253,
+          126
+        ]
+      }
+    ],
+    [
+      "Flood",
+      633,
+      499,
+      "Chips and runoff",
+      "Chips follow the cutting direction and coolant drains from the milled slot onto the jaw.",
+      215,
+      93,
+      {
+        "span": 611,
+        "before": [
+          636,
+          515,
+          226,
+          94
+        ]
+      }
+    ],
+    [
+      "Glass",
+      522,
+      488,
+      "Wet door",
+      "Droplets form moving trails that follow the sliding glass and dry after coolant stops.",
+      116,
+      107,
+      {
+        "span": 544,
+        "before": [
+          559,
+          470,
+          110,
+          111
+        ]
+      }
+    ]
+  ]
+}

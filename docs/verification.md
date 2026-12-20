@@ -1,10 +1,10 @@
 # Functional verification
 
-Audit date is December 18, 2026 Pacific time. This report covers the implemented simulator behavior.
+The [Eugene integration review](eugene-integration.md) was run locally on December 19, 2026 Pacific time. Earlier mounting and probe audits are retained below.
 
 ## Automated coverage
 
-The unit suite contains 191 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 275 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -31,7 +31,7 @@ The browser suite covers viewports of 1440 × 900, 1280 × 720, 390 × 844, 375 
 
 The production and offline advanced suites covered all 15 Workshop pages, the CT40 profile, isolated verification, an actual simulator run, report export, probing into G56, remounting into G55, calibration, a rotated STEP accessory, saved setup restoration, low-air recovery and both tap hands. The final orthographic camera also passed offline ruler checks. The local HTML resolved 13 links into seven PDFs. This version was tested locally.
 
-O01001 produced a 112 × 48 mm pocket 5 mm deep and four 8 mm holes. Across seven time steps, elapsed time was 44.832 s and sampled removal was 27.385 cm³. Estimated peak load was 26.0% at line 17. The [wall tests](../tests/walls.test.ts) preserve a separate contact face where the tool grazes a grid sample. The cut floor still drives material removal. Results remain limited by grid pitch for arbitrary geometry. The [OTS tests](../tests/ots.test.ts) check both contact directions, LED states and migration from the old 93 mm reference.
+O01001 produced a 112 × 48 mm pocket 5 mm deep and four 8 mm holes. Across seven time steps, elapsed time was 47.516 s and sampled removal was 27.385 cm³. Estimated peak load was 26.0% at line 17. The [wall tests](../tests/walls.test.ts) preserve a separate contact face where the tool grazes a grid sample. The cut floor still drives material removal. Results remain limited by grid pitch for arbitrary geometry. The [OTS tests](../tests/ots.test.ts) check both contact directions, LED states and migration from the old 93 mm reference.
 
 [Annotated comparison](changes/proveout.png) · [Workshop walkthrough](changes/proveout-details.png)
 
@@ -49,7 +49,7 @@ This is a three-axis educational simulator. The following remain outside the imp
 
 - Proprietary WIPS macros, optical communication and calibration of real hardware.
 - Rotary-axis controls, auxiliary coolant/TSC and programmable coolant nozzle keys. These give an unavailable message.
-- Physical tool changer recovery procedures. RECOVER opens the diagnostic display.
+- Physical tool changer recovery procedures. RECOVER brings up active alarms for a fault or mounted work probe, and diagnostics otherwise.
 - Validated cutting forces, deflection, wear, servo dynamics and complete machine or enclosure collision detection. These estimates are educational.
 - Arbitrary NC macros, subprograms and G/M codes beyond the supported parser subset.
 - Automated proof of audible sound output or compatibility with every browser/GPU.
@@ -69,6 +69,8 @@ npm.cmd run standalone
 npm.cmd run test:standalone
 npm.cmd run test:advanced
 npm.cmd run test:advanced -- --standalone
+npm.cmd run test:collab
+npm.cmd run test:collab -- --standalone
 ```
 
 Screenshots are written to the ignored test-results folder. Public site captures use the live- prefix and offline captures use offline-.

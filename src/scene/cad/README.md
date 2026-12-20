@@ -20,3 +20,19 @@ Haas STEP sources include the [04-0010 holder and nut](https://www.haastooling.c
 Convert each STEP with scripts/convert-step.py into tmp using the part number as basename and ER32 for the collet. Run `python scripts/tool-assembly.py tmp` from the repository root. The converter registers the gauge plane at zero and stores integer micrometres in ct40.json. Nut projection is 63.5 mm. The pull stud omits its internal thread. The visible collet face adapts to shank size. T1 and T2 use the supplied shank envelopes with reconstructed flutes. Other cutters and parked tools use procedural geometry.
 
 The ER25 holder meshes come from Haas [04-0008](https://www.haastooling.com/p/04-0008) and [04-0009](https://www.haastooling.com/p/04-0009) STEP files via scripts/tool-assembly.py. The simulated collet face, cutters and magazine representations are approximations.
+
+## Super Mini Mill Rev 2
+
+The supplied `smm_solid_models_01_2024.zip` contains the Haas assembly `smm_solid_models_01_2024_Rev_2.STEP`. The converter requires SHA-256 `809293fb86665633b4ad77d6487fc32519a31c14abed35ce5895d68d587cbef3` because the assembly indices and cut planes belong to that export.
+
+The browser asset `haas-smm-2024.json.gz` retains 185 named records, source bounds and colors. The simplified meshes contain 598,784 triangles after processing. Coordinate steps are 0.01 mm, independent of the source tolerances. Render geometry is unsuitable for machining or metrology. Material overrides and datums live in [machineCAD.ts](../machineCAD.ts). The assembly omits duplicate fixed representations of moving components and replaces the front keys, controls, carousel and flexible hoses where necessary. A headless [geometry test](../../../tests/eugene-cad.test.ts) decodes the actual asset, checks bounds and raycasts through the table at the three fixture axes.
+
+Regenerate with Python, cadquery-ocp, numpy and fast-simplification. The example assumes the original ZIP was extracted to the adjacent reference folder. The first command creates the intermediate folder if needed.
+
+```powershell
+New-Item -ItemType Directory -Force tmp/eugene
+py -3.12 scripts/extract-machine.py ../eugene-reference/haas-2024/smm_solid_models_01_2024_Rev_2.STEP tmp/eugene/tessellation.json
+py -3.12 scripts/pack-machine.py tmp/eugene/tessellation.json src/scene/cad/haas-smm-2024.json.gz
+```
+
+The [Eugene collaboration](../../../docs/eugene-integration.md) adds the supplied reference tool catalogue and model assets. Those sources are separate from the Haas machine and vise assemblies.
