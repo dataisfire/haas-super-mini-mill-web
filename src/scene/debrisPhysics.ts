@@ -5,10 +5,9 @@ export { GLASS, doorTravel } from './accessGeometry'
 
 // Inner glass faces in world millimetres. Account for the adjacent fixed
 // sheet separately, since the glazing sits on the outside of the side wall.
-const recess = SIDE.offset - SIDE.thickness / 2
 export const CHAMBER = {
-  left: SIDE.left.face - recess,
-  right: SIDE.right.face + recess,
+  left: SIDE.left.face - SIDE.left.offset + SIDE.thickness / 2,
+  right: SIDE.right.face + SIDE.right.offset - SIDE.thickness / 2,
   rear: -409,
   front: FRONT.fixed,
   floor: 475,

@@ -15,7 +15,15 @@ import {
 } from 'three'
 import { decodeMesh, type MachineBody } from '../src/scene/cadMesh'
 import { CAD_DATUM } from '../src/scene/machineCAD'
-import { FRONT, SIDE, fitSideAperture, doorTravel, windowLift } from '../src/scene/accessGeometry'
+import {
+  FRONT,
+  SIDE,
+  LEFT_PULL,
+  leftPullMount,
+  fitSideAperture,
+  doorTravel,
+  windowLift,
+} from '../src/scene/accessGeometry'
 
 const data: MachineBody[] = JSON.parse(
   gunzipSync(readFileSync('src/scene/cad/haas-smm-2024.json.gz')).toString(),
@@ -64,6 +72,35 @@ test('Both fitted side cutouts retain face orientation and meet the 583 mm span 
     }
   }
 })
+function pullBounds(id: number) {
+  const { positions } = decodeMesh(data[id])
+  const mount = leftPullMount()
+  const bounds = new Box3()
+  for (let i = 0; i < positions.length; i += 3) {
+    const p = new Vector3().fromArray(positions, i).applyAxisAngle(new Vector3(0, 1, 0), mount.angle)
+    p.add(new Vector3(mount.x, mount.y, mount.z))
+    if (Math.abs(p.x) > SIDE.width / 2 - 9) assert.ok(p.z < 44, 'fold strikes side trim')
+    bounds.expandByPoint(p)
+  }
+  return bounds
+}
+
+test('Original left channel seats on the sill and its spring enters the header pocket at full lift', () => {
+  for (const i of [...LEFT_PULL.solids, 45]) assert.ok(data[i].path.endsWith('/10000244561'))
+  const glass = data[45].bounds
+  assert.deepEqual(LEFT_PULL.origin, [glass[0], glass[1], (glass[2] + glass[5]) / 2])
+  const tab = pullBounds(43),
+    rail = pullBounds(44)
+  // The tessellated toe lands 0.064 mm above the design extremum.
+  const clearance = rail.min.y - (LEFT_PULL.seat - LEFT_PULL.lowerFold)
+  assert.ok(clearance >= 0 && clearance < 0.1)
+  assert.ok(rail.max.y + windowLift(1) < SIDE.top)
+  assert.ok(rail.min.z > 14 && rail.max.z > LEFT_PULL.skin + 30)
+  assert.ok(tab.min.x > -LEFT_PULL.latchPocket / 2 && tab.max.x < LEFT_PULL.latchPocket / 2)
+  const top = tab.max.y + windowLift(1)
+  assert.ok(top > SIDE.top && top < SIDE.top + LEFT_PULL.pocketHeight)
+})
+
 test('The full door, pull and sash sweeps miss every fixed shell, roof and rack triangle', () => {
   const parked = FRONT.right - doorTravel(1)
   assert.equal(FRONT.right - parked, 533)
@@ -80,21 +117,31 @@ test('The full door, pull and sash sweeps miss every fixed shell, roof and rack 
       new Vector3(FRONT.right - FRONT.pullInset + FRONT.pullRadius, 1329, 695),
     ),
     ...[SIDE.left, SIDE.right].flatMap((s) => {
-      const x = s.face + s.sign * SIDE.offset,
+      const x = s.face + s.sign * s.offset,
         y = SIDE.bottom - SIDE.overlap
       return [
         new Box3(
           new Vector3(x - 4, y, s.center - SIDE.blankWidth / 2),
           new Vector3(x + 4, y + SIDE.blankHeight + 10 + windowLift(1), s.center + SIDE.blankWidth / 2),
         ),
-        new Box3(
-          new Vector3(Math.min(x, x + s.sign * 78), SIDE.bottom + 23, s.center - 274),
-          new Vector3(
-            Math.max(x, x + s.sign * 78),
-            SIDE.bottom + SIDE.pullTop + windowLift(1),
-            s.center + 274,
-          ),
-        ),
+        ...(s.sign < 0
+          ? LEFT_PULL.solids.map((id) => {
+              const { min, max } = pullBounds(id)
+              return new Box3(
+                new Vector3(s.face - max.z, min.y, s.center + min.x),
+                new Vector3(s.face - min.z, max.y + windowLift(1), s.center + max.x),
+              )
+            })
+          : [
+              new Box3(
+                new Vector3(Math.min(x, x + s.sign * 78), SIDE.bottom + 23, s.center - 274),
+                new Vector3(
+                  Math.max(x, x + s.sign * 78),
+                  SIDE.bottom + SIDE.pullTop + windowLift(1),
+                  s.center + 274,
+                ),
+              ),
+            ]),
       ]
     }),
   ]

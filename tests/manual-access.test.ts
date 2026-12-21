@@ -73,7 +73,7 @@ test('Chip marks follow each sash and an open side has no hidden collision plane
     const s = new Controller()
     const { center, sign } = SIDE[side]
     const chip = (y: number, z: number = center) => ({
-      x: CHAMBER[side] - sign * 32,
+      x: SIDE[side].face - sign * 8,
       y,
       z,
       vx: sign * 2800,
