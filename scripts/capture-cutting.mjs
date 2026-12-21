@@ -1,0 +1,182 @@
+// Pass the previous checkout (with dist/) to archive release comparisons.
+// With no positional argument, run just the current web or offline build.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+
+const previous = process.argv[2]?.startsWith('--') ? null : process.argv[2]
+const standalone = process.argv.includes('--standalone')
+const publicURL = process.argv.find((a) => a.startsWith('--url='))?.slice(6)
+const out = previous
+  ? 'docs/changes/cutting'
+  : 'test-results/cutting' + (standalone ? '-offline' : publicURL ? '-live' : '')
+await mkdir(out, { recursive: true })
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL || 'chrome',
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  for (const [prefix, root] of [...(previous ? [['main', previous]] : []), ['dev', '.']]) {
+    const server =
+      standalone || publicURL
+        ? null
+        : await preview({ root, configFile: false, preview: { host: '127.0.0.1', port: 0 } })
+    const url =
+      publicURL ||
+      (standalone
+        ? pathToFileURL(resolve('release/Super-Mini-Mill-Simulator.html')).href
+        : 'http://127.0.0.1:' + server.httpServer.address().port + '/')
+    try {
+      for (const wet of [false, true]) await exercise(prefix, url, wet)
+    } finally {
+      await server?.close()
+    }
+  }
+} finally {
+  await browser.close()
+}
+
+async function exercise(prefix, url, wet) {
+  const current = prefix === 'dev'
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+  })
+  const page = await context.newPage()
+  const errors = []
+  page.setDefaultTimeout(45000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /WebGL: INVALID|shader error/i.test(m.text()))
+      errors.push(m.text().slice(0, 450))
+  })
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url()) && !r.url().startsWith(url))
+      errors.push('External request ' + r.url().slice(0, 180))
+  })
+  const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
+  const status = (label) => page.locator('.app-header .state').filter({ hasText: label }).waitFor()
+  const wait = (ms) => page.waitForTimeout(ms)
+  const camera = async (view, zoom = 0, dx = 0, dy = 0) => {
+    await click(view)
+    await wait(400)
+    for (let k = 0; k < zoom; k++) await click('Zoom in')
+    if (dx || dy) {
+      await page.mouse.move(640, 398)
+      await page.mouse.down()
+      await page.mouse.move(640 + dx, 398 + dy, { steps: 10 })
+      await page.mouse.up()
+      await wait(1050)
+    }
+  }
+  const shot = async (name) => {
+    await page.mouse.move(1065, 192)
+    await wait(960)
+    await page.screenshot({ path: out + '/' + prefix + name + '.png' })
+    console.log(prefix, name)
+  }
+  const read = async () => JSON.parse(await page.locator('.world').getAttribute('data-chips'))
+  const deposited = (s) => Object.values(s.rest).reduce((sum, n) => sum + n, 0)
+  try {
+    await page.goto(url + '?chipStats', { waitUntil: 'networkidle' })
+    await status('Ready')
+    await page.locator('.world[data-machine-cad="ready"]').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await click('Hide pendant')
+    if (!wet) {
+      await camera('Machine', 3, 214, -18)
+      await shot('Left')
+      await click('Side windows')
+      await click('Open left window')
+      await status('Window open')
+      await wait(1300)
+      await camera('Machine', 3, 214, -18)
+      await shot('Raised')
+      await click('Side windows')
+      await click('Close left window')
+      await status('Ready')
+    }
+    await camera('Cut', 1)
+    await page.locator('.file-button').click()
+    const text = [
+      'O7913 (MILLING CHECK)',
+      'G90 G17 G21 G40 G80 G54',
+      'T1 M06',
+      'S6200 M03',
+      'G00 G43 H01 Z8.',
+      'G00 X-38. Y-18.',
+      ...(wet ? ['M08'] : []),
+      'G01 Z-5. F360.',
+      'G01 X0. F880.',
+      ...(wet ? [] : ['G00 Z18.']),
+      'G04 P120.',
+      'G00 Z24.',
+      'M09',
+      'M05',
+      'M30',
+    ].join('\n')
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'O07913.nc', mimeType: 'text/plain', buffer: Buffer.from(text) })
+    await page.locator('.validation.valid').waitFor()
+    await click('Save copy and select')
+    await click('Start cycle')
+    await page.waitForFunction(
+      (target) =>
+        [...document.querySelectorAll('.dro div span')].map((x) => x.textContent).join(',') === target,
+      wet ? '0.000,-18.000,-5.000' : '0.000,-18.000,18.000',
+    )
+    await click('Pause')
+    await status('Paused')
+    await wait(1200)
+    await shot(wet ? 'Flood' : 'Dry')
+    if (wet) {
+      await camera('Cut', 2, -26, 12)
+      await shot('Jet')
+    } else {
+      await camera('Cut', 1, -48, 44)
+      await shot('Table')
+      await camera('Inside', 0, 50, 82)
+      await page.mouse.move(640, 620)
+      await page.mouse.down({ button: 'right' })
+      await page.mouse.move(640, 232, { steps: 12 })
+      await page.mouse.up({ button: 'right' })
+      await wait(1100)
+      await shot('Pan')
+    }
+    if (current) {
+      const stats = await read()
+      console.log(wet ? 'Flood' : 'Dry', stats)
+      assert.ok(
+        stats.tris.split(' ').every((c) => +c.split(':')[1] > 0),
+        'All eleven collision grids loaded',
+      )
+      assert.ok(deposited(stats) > 0 && stats.rest.table > 0, 'Chips settle on the machine')
+      if (wet) assert.ok(stats.drops > 0 && stats.rest.trough + stats.rest.enclosure > 0)
+      else assert.equal(stats.drops + stats.runners, 0)
+    }
+    await click('Reset')
+    await status('Ready')
+    await click('Workshop')
+    await page.locator('.workshop nav').getByRole('button', { name: 'Service', exact: true }).click()
+    await click('Clear chips and coolant')
+    await click('Close')
+    await wait(950)
+    if (current) {
+      const stats = await read()
+      assert.equal(stats.drops + stats.runners + stats.flying + deposited(stats), 0)
+      console.log('Service cleared airborne and deposited chips and coolant')
+    }
+    assert.deepEqual(errors, [])
+  } catch (err) {
+    console.error(errors)
+    await mkdir('test-results', { recursive: true })
+    await page.screenshot({ path: 'test-results/cutting-error.png' }).catch(() => {})
+    throw err
+  } finally {
+    await context.close()
+  }
+}

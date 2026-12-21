@@ -1,6 +1,6 @@
 # Using the Super Mini Mill simulator
 
-Open the offline `release/Super-Mini-Mill-Simulator.html` file in Edge or Chrome for the Eugene collaboration. The [public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/) runs the previous release. The default state is powered, homed, in millimeters and ready to run O01001.
+Open the [public simulator](https://dataisfire.github.io/haas-super-mini-mill-web/) or the offline `release/Super-Mini-Mill-Simulator.html` file in Edge or Chrome. The default state is powered, homed, in millimeters and ready to run O01001.
 
 Use **CYCLE START** to run, **FEED HOLD** to pause, **RESET** to cancel and **Setup** to exchange stock. **Top → Measure surface** measures the pocket depth after the sample finishes. Choose **SMTC** to view a cutaway of the 30-pocket tool changer. **CURRENT COMMANDS → Tool Table** shows the spindle and numbered pockets. Enter a T number or P number in MDI and press **ATC FWD** to exchange tools.
 
@@ -14,11 +14,15 @@ The app is an educational visualization. The fixture, tool holders, timing, coll
 
 ## Doors and windows
 
-Select **Machine**. Click the chrome pull or **Open door** to slide the front door. Choose **Side windows** just below the door button to raise the left or right pane. The camera turns to the selected side. Click a raised pull to lower that window. See the [illustrated controls](changes/doors-coolant-details.png).
+Select **Machine**. Click the chrome pull or **Open door** to slide the front door. Choose **Side windows** just below the door button to raise the left or right pane. The camera turns to the selected side. The left pane carries a folded metal rail and spring tab. The right pane has a tubular pull. Click the raised pull to lower either pane. See the [current left handle](changes/cutting.png) and the [window menu](changes/doors-coolant-details.png).
 
 Opening a panel during a simulated cycle puts the control on hold and switches off the spindle command, coolant and auger. Wait for all three panels to close fully and press **CYCLE START** to resume. Closing a panel alone leaves the cycle on hold. These are simulator controls. Follow the specific machine’s handbook for physical operation.
 
-For a close view of the five outlets, run O01001 and switch to **Cut**. Use **Machine** to watch the coolant collect on the door.
+## Cutting and cleanup
+
+Run O01001 and switch to **Cut** to follow the cutter. Choose **Inside** to see chips on the vise, table and pan, or **Machine** to see the wet front door. A chip that sticks to a pane moves with it. **Top → Measure surface** hides particles while you pick the measurement points.
+
+The pendant keys **CHIP FWD**, **CHIP STOP** and **CHIP REV** control the simulated auger. With **CHIP FWD** active, chips in the channel travel toward the left outlet. Once the cycle and all outputs have stopped, choose **Workshop → Service → Clear chips and coolant** to remove debris and liquid while preserving the cut. [How the simulation works](cutting.md)
 
 ## Import and probe a STEP workpiece
 

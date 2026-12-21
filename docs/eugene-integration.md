@@ -2,7 +2,7 @@
 
 [15 annotated changes](changes/eugene-merge.png) · [VPS checklist and generated previews](vps-forms.md) · [Operator guide](operation.md) · [Machine sources](machine.md)
 
-This review records the earlier Eugene integration at `c0fb6b8`. It builds on the published `3947f7c` application and the [collaboration plan](eugene-collab-plan.md). See the [door and coolant update](doors-coolant-review.md) for the current geometry and verification results. Open `release/Super-Mini-Mill-Simulator.html` in current Chrome or Edge. Keep `release/references` beside the HTML for local handbook links.
+This review records the earlier Eugene integration at `c0fb6b8`. It builds on the published `3947f7c` application and the [collaboration plan](eugene-collab-plan.md). The [door and coolant update](doors-coolant-review.md) and [chip simulation](cutting.md) describe subsequent geometry and verification. Open `release/Super-Mini-Mill-Simulator.html` in current Chrome or Edge. Keep `release/references` beside the HTML for local handbook links.
 
 ## Try the integrated workflow
 

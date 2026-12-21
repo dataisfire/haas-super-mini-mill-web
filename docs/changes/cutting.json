@@ -1,0 +1,120 @@
+{
+  "before": "WINDOW PREVIEW · 733dcdf",
+  "after": "LEFT PULL + CHIP SIMULATION",
+  "rows": [
+    [
+      "Left",
+      686,
+      617,
+      "Folded left window pull",
+      "The left pane now carries the wide folded rail from the Haas assembly, while the right pane keeps its tubular pull.",
+      176,
+      58,
+      {
+        "span": 475,
+        "before": [
+          685,
+          625,
+          173,
+          49
+        ]
+      }
+    ],
+    [
+      "Raised",
+      687,
+      243,
+      "Spring tab at full lift",
+      "After 681 mm of travel, the center spring fits into a recess above the opening.",
+      52,
+      55,
+      {
+        "span": 318,
+        "before": [
+          685,
+          250,
+          64,
+          50
+        ]
+      }
+    ],
+    [
+      "Dry",
+      626,
+      406,
+      "Fluted cutter tip",
+      "The flat end follows the outline of each cutting flute, leaving the gaps between teeth open.",
+      34,
+      25,
+      {
+        "span": 202
+      }
+    ],
+    [
+      "Table",
+      571,
+      429,
+      "Dry chips after the cutter retracts",
+      "Curled chips remain in the slot after the cutter lifts clear of the stock.",
+      88,
+      49,
+      {
+        "span": 303
+      }
+    ],
+    [
+      "Flood",
+      459,
+      299,
+      "Coolant from the nozzle",
+      "Each of the five jets runs from its outlet to the cutter or the first surface in its path.",
+      131,
+      130,
+      {
+        "span": 655
+      }
+    ],
+    [
+      "Jet",
+      677,
+      473,
+      "Splash and washdown",
+      "Coolant splashes on contact and rinses loose chips away from the cut.",
+      176,
+      79,
+      {
+        "span": 472
+      }
+    ],
+    [
+      "Pan",
+      319,
+      244,
+      "Haas chip pan",
+      "Chips land on the sloping faces of the Rev 2 pan beneath the table.",
+      77,
+      70,
+      {
+        "span": 369
+      }
+    ],
+    [
+      "Pan",
+      603,
+      456,
+      "Recessed auger",
+      "CHIP FWD moves settled chips along the recessed screw toward the left outlet.",
+      281,
+      46,
+      {
+        "span": 707,
+        "before": [
+          603,
+          452,
+          281,
+          46
+        ]
+      }
+    ]
+  ]
+}

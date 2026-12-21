@@ -1,10 +1,10 @@
 # Functional verification
 
-The [door and coolant review](doors-coolant-review.md) extends the [Eugene integration review](eugene-integration.md). Earlier mounting and probe audits are retained below.
+The [chip simulation and left window review](cutting.md) includes the latest [annotated comparison](changes/cutting.png). The earlier [door and coolant review](doors-coolant-review.md) extends the [Eugene integration review](eugene-integration.md). Earlier mounting and probe audits are retained below.
 
 ## Automated coverage
 
-The unit suite contains 283 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 299 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
@@ -21,7 +21,8 @@ The unit suite contains 283 passing tests including layered STEP import, undercu
 | Local routines | M97 label resolution and repeats, source mapping, invalid M99 returns and recursion limits |
 | Measurements | Opposing diameter touches, reference height, length tolerance, failed cycles, G54 Z, interrupted T31 recovery and pocket restoration |
 | Workshop | Four edge and four corner directions, bore and boss centering, aborted offsets, flood nozzle interference, projected STEP stock, CURRENT COMMANDS navigation |
-| Enclosure | CAD opening widths and levels, front and side travel past fixed surfaces, chip impacts on moving panes, stream origin at each nozzle rim and clearance envelope coverage |
+| Cutting and washdown | Signed launch velocity, moving jaw and pane contacts, stock intervals, substep timing, wet adhesion, runoff, cleanup, auger direction and discharge |
+| Enclosure | Left pull and latch fit, screw clearance through all rotation angles, CAD opening widths and levels, front and side travel past fixed surfaces, chip impacts on moving panes, stream origin at each nozzle rim and clearance envelope coverage |
 | Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and local production build |
 
 The [mobile comparisons](changes/mobile-access.png) show the window status, Guide, zoom controls, Work light and playback speed. The touch test opens the right window at 0.25×, checks the header bounds at nine widths from 320 to 1,024 pixels and checks which control receives a tap at the center of every camera button.
@@ -76,6 +77,9 @@ npm.cmd run test:collab
 npm.cmd run test:collab -- --standalone
 node scripts/capture-access.mjs
 node scripts/capture-access.mjs --standalone
+node scripts/capture-cutting.mjs
+node scripts/capture-cutting.mjs --standalone
+node scripts/bench-eugene.mjs --current --software --stress
 ```
 
 Screenshots are written to the ignored test-results folder. Public site captures use the live- prefix and offline captures use offline-.

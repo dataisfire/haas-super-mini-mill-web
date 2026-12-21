@@ -2,6 +2,8 @@
 
 [11 circled comparisons](changes/doors-coolant.png) · [Access controls](changes/doors-coolant-details.png) · [Mobile comparisons](changes/mobile-access.png) · [Operating instructions](operation.md#doors-and-windows)
 
+This earlier review covers the door and coolant work through `733dcdf`. See the [folded left pull and chip simulation](cutting.md) for the current version.
+
 The `eugene-doors-coolant-preview` branch combines the dark door and manual window styling from `3947f7c` with Eugene’s flood hardware and the January 2024 Super Mini Mill shell. The gold images show the previous integration at `c0fb6b8`. The teal images show this update.
 
 ## What the downloads establish

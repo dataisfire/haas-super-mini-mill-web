@@ -1,10 +1,12 @@
 # Haas Super Mini Mill simulator
 
+**[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Circled comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)
+
+Select **Machine → Side windows → Open left window** to see the folded sheet-metal pull. Close the window, start O01001 and select **Cut** to watch the chips and five coolant jets. After the cycle, use **Workshop → Service → Clear chips and coolant** to inspect the machined part.
+
 **Doors and flood coolant** · [11 circled comparisons](docs/changes/doors-coolant.png) · [Window controls](docs/changes/doors-coolant-details.png) · [5 mobile comparisons](docs/changes/mobile-access.png) · [Drawing and model review](docs/doors-coolant-review.md)
 
-To try `eugene-doors-coolant-preview` on Windows, install Node.js 22.14 or later and run `npm.cmd ci` followed by `npm.cmd run standalone` from the checkout. Open `release/Super-Mini-Mill-Simulator.html` in Chrome or Edge. GitHub Pages runs the version on `main`.
-
-Choose **Machine → Side windows** below the door button. Raise either window or click its pull in the 3D view. To inspect the five coolant streams, close all panels, start O01001 and select **Cut**.
+To run offline on Windows, install Node.js 22.14 or later and run `npm.cmd ci` followed by `npm.cmd run standalone` from the checkout. Open `release/Super-Mini-Mill-Simulator.html` in Chrome or Edge. Keep the optional `release/references` folder next to it for the local handbook links.
 
 **Eugene collaboration** · [15 earlier changes](docs/changes/eugene-merge.png) · [All 29 VPS forms](docs/vps-forms.md) · [Verification and limits](docs/eugene-integration.md)
 
@@ -104,5 +106,5 @@ Screenshots go to `test-results`. The standalone test disables networking. The o
 
 - [Machine constants](src/cnc/machine.ts), [settings](src/cnc/settings.ts), [planner](src/cnc/planner.ts), [controller](src/cnc/controller.ts) and [stock model](src/cnc/stock.ts) define the simulation.
 - [Scene](src/scene), [pendant](src/panel) and [interface](src/ui) implement the machine, keyboard, control display, editor and reference panel.
-- The Eugene preview branch is `eugene-doors-coolant-preview`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
+- The Eugene integration was developed on `eugene-doors-coolant-preview`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
 - Haas and the machine names identify the equipment being simulated. This project is independent of Haas Automation. The upstream snapshot contains no project license file. [Third-party notices](public/third-party.txt) credit the included libraries, fonts, machine CAD and [Eugene’s simulator](https://super-mini-mill-sim.vercel.app/). Haas publications remain the property of their publisher.
