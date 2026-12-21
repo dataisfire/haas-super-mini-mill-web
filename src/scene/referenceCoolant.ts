@@ -4,10 +4,9 @@ import * as T from 'three'
 import { canvasMap, group } from './parts'
 import { SMM } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
-import { outlets, releasePlane, surfaceAt, type Impact } from './flow'
-import { CHAMBER } from './debrisPhysics'
+import { outlets, type Impact } from './flow'
 
-export function referenceCoolant(parent: T.Group, part: T.Group) {
+export function referenceCoolant(parent: T.Group) {
   const spray = group(parent)
   const bead = canvasMap(32, 32, (c) => {
     const gradient = c.createRadialGradient(16, 16, 1, 16, 16, 15)
@@ -16,7 +15,7 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
     c.fillStyle = gradient
     c.fillRect(0, 0, 32, 32)
   })
-  const drops = new T.BufferAttribute(new Float32Array(1600 * 3), 3).setUsage(T.DynamicDrawUsage)
+  const drops = new T.BufferAttribute(new Float32Array(680 * 3), 3).setUsage(T.DynamicDrawUsage)
   const points = new T.Points(
     new T.BufferGeometry().setAttribute('position', drops),
     new T.PointsMaterial({
@@ -50,7 +49,7 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
       metalness: 0.15,
       depthWrite: false,
     }),
-    10,
+    outlets.length,
   )
   streams.frustumCulled = false
   streams.renderOrder = 2
@@ -72,166 +71,50 @@ export function referenceCoolant(parent: T.Group, part: T.Group) {
   const lines = outlets.map((o) => ({
     start: new T.Vector3(...o),
     knee: new T.Vector3(),
-    end: new T.Vector3(),
-    split: 1,
   }))
+  const coolant = {
+    on: false,
+    jets: outlets.map(() => ({ from: new T.Vector3(), to: new T.Vector3(), w: 0, blocked: false })),
+  }
   const seeds = Array.from({ length: drops.count }, (_, i) => Math.abs(Math.sin(i * 13.257) * 635.2) % 1)
   let t = 0
-  const flow = runoff(part)
-  return (s: Controller, dt: number, hits: Impact[]) => {
-    const draining = flow(s, dt, hits)
-    spray.visible = hits.length > 0
-    if (!spray.visible) return draining
+  function update(s: Controller, dt: number, hits: Impact[]) {
+    spray.visible = coolant.on = hits.length > 0
+    if (!spray.visible) return false
     t += dt
     streams.count = 0
     shimmer.offset.y -= dt * 5
     const length = s.workProbeMounted ? s.stock.twin.sensorLength : (s.cutter?.length ?? 100)
     const radius = T.MathUtils.clamp((s.cutter?.diameter ?? 8) / 2 + 1, 2, 32)
+    // Only the stream up to the first impact is attached to the head.
+    // Hand its two world-space endpoints to the free droplet simulation.
+    const gauge = SMM.tableHeight + SMM.maxNose + s.machine.z
     for (let k = 0; k < lines.length; k++) {
-      const line = lines[k],
-        { start, knee, end } = line
-      const hit = hits[k]
-      end.set(hit.x, hit.y, hit.z)
-      if (hit.y < -length - 0.1) {
+      const { start, knee } = lines[k],
+        jet = coolant.jets[k],
+        hit = hits[k]
+      jet.blocked = !s.cutter || s.workProbeMounted || hit.y > -length + 0.15
+      jet.w = radius
+      if (jet.blocked) knee.set(hit.x, hit.y, hit.z)
+      else {
         const r = radius / Math.hypot(start.x, start.z)
         knee.set(start.x * r, -length, start.z * r)
-      } else knee.copy(end)
-      const l = start.distanceTo(knee)
-      line.split = l / Math.max(0.001, l + knee.distanceTo(end))
+      }
+      jet.from.copy(start).y += gauge
+      jet.to.copy(knee).y += gauge
       segment(start, knee, 1.9)
-      segment(knee, end, 0.69)
     }
     for (let i = 0; i < drops.count; i++) {
-      const { start, knee, end, split } = lines[i % lines.length]
+      const { start, knee } = lines[i % lines.length]
       const seed = seeds[i],
-        u = (i * 0.618 + t * (3 + seed)) % 1,
+        f = (i * 0.618 + t * (3 + seed)) % 1,
         a = i * 31.49
-      if (u < 0.68) {
-        const f = u / 0.68,
-          scatter = (0.8 + 4.2 * f) * seed
-        if (f <= split) direction.lerpVectors(start, knee, f / Math.max(0.0001, split))
-        else direction.lerpVectors(knee, end, (f - split) / (1 - split))
-        drops.setXYZ(i, direction.x + Math.sin(a) * scatter, direction.y, direction.z + Math.cos(a) * scatter)
-      } else {
-        const f = (u - 0.68) / 0.32,
-          r = f * (20 + seed * 30)
-        drops.setXYZ(
-          i,
-          end.x + r * Math.sin(a),
-          end.y + f * (1 - f) * (7 + seed * 34),
-          end.z + r * Math.cos(a),
-        )
-      }
+      const scatter = (0.8 + 3.1 * f) * seed
+      direction.lerpVectors(start, knee, f)
+      drops.setXYZ(i, direction.x + Math.sin(a) * scatter, direction.y, direction.z + Math.cos(a) * scatter)
     }
     drops.needsUpdate = true
     return true
   }
-}
-
-function runoff(parent: T.Group) {
-  const count = 180
-  const beads = new T.InstancedMesh(
-    new T.SphereGeometry(1, 6, 4),
-    new T.MeshStandardMaterial({
-      color: 0x95c5dc,
-      transparent: true,
-      opacity: 0.53,
-      metalness: 0.19,
-      roughness: 0.09,
-      depthWrite: false,
-    }),
-    count,
-  )
-  beads.frustumCulled = false
-  beads.count = 0
-  beads.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  parent.add(beads)
-  const pool = Array.from({ length: count }, () => ({
-    x: 0,
-    y: 0,
-    z: 0,
-    dx: 0,
-    dy: 0,
-    dz: 0,
-    life: 0,
-    width: 0,
-  }))
-  let serial = 0,
-    carry = 0,
-    clean = -1,
-    generation = -1
-  const obj = new T.Object3D()
-  return (s: Controller, seconds: number, hits: Impact[]) => {
-    if (clean !== s.cleanup || generation !== s.stock.generation) {
-      clean = s.cleanup
-      generation = s.stock.generation
-      for (const p of pool) p.life = 0
-      carry = serial = 0
-    }
-    const dt = Math.min(0.13, seconds)
-    if (hits.length) {
-      carry += dt * 118
-      const part = s.physical,
-        gauge = releasePlane(s)
-      while (carry >= 1) {
-        carry--
-        const hit = hits[serial % hits.length],
-          p = pool[serial % count]
-        const a = serial++ * 2.39996,
-          speed = 95 + 78 * Math.abs(Math.sin(a * 3.51))
-        p.x = part.x + hit.x
-        p.z = hit.z - part.y
-        p.y = gauge + hit.y + 0.65
-        p.dx = Math.cos(a) * speed
-        p.dz = Math.sin(a) * speed
-        p.dy = 45 + speed * 0.4
-        p.life = 1.35
-        p.width = 0.45 + 0.7 * Math.abs(Math.sin(2.1 * a))
-      }
-    }
-    let n = 0
-    const steps = Math.max(1, Math.ceil(dt / 0.014)),
-      h = dt / steps
-    for (const p of pool) {
-      if (p.life <= 0) continue
-      p.life -= dt
-      for (let i = 0; i < steps; i++) {
-        const x = p.x + p.dx * h,
-          z = p.z + p.dz * h
-        const surface = surfaceAt(s, x, z)
-        if (surface > p.y + 1) {
-          p.dx *= -0.3
-          p.dz *= -0.3
-          continue
-        }
-        p.x = x
-        p.z = z
-        p.dy -= 9810 * h
-        p.y += p.dy * h
-        if (p.y <= surface) {
-          p.y = surface + 0.45
-          p.dy = 0
-          const friction = Math.exp(-0.75 * h)
-          p.dx *= friction
-          p.dz *= friction
-        }
-        if (p.y < CHAMBER.floor - SMM.tableHeight) {
-          p.life = 0
-          break
-        }
-      }
-      if (p.life <= 0) continue
-      const w = p.width * Math.min(1, p.life * 5)
-      obj.position.set(p.x, p.y, p.z)
-      obj.rotation.y = -Math.atan2(p.dz, p.dx)
-      if (p.dy === 0) obj.scale.set(w * 3.2, 0.39, w * 1.25)
-      else obj.scale.set(w, w * (1 + Math.min(6, Math.abs(p.dy) * 0.003)), w)
-      obj.updateMatrix()
-      beads.setMatrixAt(n++, obj.matrix)
-    }
-    beads.visible = n > 0
-    beads.count = n
-    if (n) beads.instanceMatrix.needsUpdate = true
-    return n > 0
-  }
+  return { coolant, update }
 }

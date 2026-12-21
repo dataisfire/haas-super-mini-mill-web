@@ -10,7 +10,10 @@ import { jetImpacts } from './flow'
 import { referenceCoolant } from './referenceCoolant'
 import { chips } from './chips'
 import { enclosureDebris } from './enclosureDebris'
-import { group, ring } from './parts'
+import { group, ring, canvasMap, metal } from './parts'
+import { createChipPhysics, type ChipUpdate } from './chipPhysics'
+import { channel, effectStep } from './cuttingGeometry'
+import { finishes } from './materials'
 import { projection, SMM, TOOLS, clamp, type Point, type WindowSide } from '../cnc/machine'
 import type { MachineState } from './monitor'
 import type { View } from '../cnc/types'
@@ -86,15 +89,54 @@ export function createWorld(
       console.error('Machine CAD could not be loaded', error)
       cad.outer.visible = cad.fixed.visible = false
       host.dataset.machineCad = 'error'
+      dirty = true
     })
   const inside = group(body)
-  const { auger, lens, base } = interior(inside)
+  const { auger, lens, base, fallbackPan } = interior(inside)
   const work = table(inside, s.stock)
   const head = spindle(inside)
   const path = previewLines(work.trace)
-  const updateChips = chips(work.part)
-  const updateFlow = referenceCoolant(head.moving, work.part)
-  const updateDebris = enclosureDebris(body, work.part)
+  const flood = referenceCoolant(head.moving)
+  let particles: ChipUpdate | undefined,
+    prepared = false
+  // Keep the lightweight procedural fallback for a failed CAD download.
+  // Only one pair of emitters can be active in a world.
+  let fallbackChips: ReturnType<typeof chips> | undefined
+  let fallbackDebris: ReturnType<typeof enclosureDebris> | undefined
+  const inspectParticles = new URLSearchParams(location.search).has('chipStats')
+  function updateParticles(interval: number) {
+    const inspecting = view === 'top' && !!points
+    if (cadReady) {
+      particles ??= createChipPhysics({
+        root: body,
+        statics: cad.fixed,
+        enclosure: cad.outer,
+        door: cad.door,
+        sides: [cad.left, cad.right],
+        trough: cad.trough,
+        saddle: work.cross,
+        slide: work.slide,
+        part: work.part,
+        trace: work.trace,
+        jaw: work.jaw,
+        cover: work.cover,
+        head: head.moving,
+        headSurfaces: head.impactSurfaces,
+        coolant: flood.coolant,
+        material: metal(0xe1ebf5, 0.85, 0.26),
+        texture: canvasMap,
+        chipColor: (material) => finishes[material].chip,
+      })
+      const active = particles(s, interval, inspecting)
+      if (inspectParticles) host.dataset.chips = JSON.stringify(particles.stats())
+      return active
+    }
+    if (host.dataset.machineCad !== 'error') return false
+    fallbackChips ??= chips(work.part)
+    fallbackDebris ??= enclosureDebris(body, work.part)
+    const debris = fallbackDebris(s, interval, view === 'machine', inspecting)
+    return fallbackChips(s, interval, inspecting) || debris
+  }
   const warning = new T.Mesh(
     new T.SphereGeometry(1, 32, 20),
     new T.MeshBasicMaterial({
@@ -107,7 +149,8 @@ export function createWorld(
   )
   warning.renderOrder = 15
   inside.add(warning)
-  let drifting = false
+  let drifting = false,
+    particleMotion = false
   const indicator = ring(
     body,
     new T.MeshBasicMaterial({ color: 0xeb252e, depthTest: false, transparent: true }),
@@ -361,6 +404,7 @@ export function createWorld(
     if (wasProbing !== s.probing && view === 'tool' && automated) setView('tool')
     wasProbing = s.probing
     if (!width || !height) return
+    if (particles && !prepared) prepared = particles.prepare()
     // Limit the GPU queue to a single outstanding frame. On a slow renderer this
     // leaves the event loop available for the stop button and controller clock.
     if (fence) {
@@ -396,7 +440,11 @@ export function createWorld(
       dirty = true
     if (!dirty && !s.running && !s.jogDir) {
       if (!s.rpm && !s.actualRpm && !s.modal.coolant && !s.auger && !drifting) return
-      if (software && performance.now() - lastIdle < 650) return
+      if (
+        software &&
+        performance.now() - lastIdle < (particleMotion || s.auger || s.modal.coolant ? 100 : 650)
+      )
+        return
     }
     const interval = Math.min(1, (performance.now() - lastIdle) / 1000)
     lastIdle = performance.now()
@@ -445,16 +493,18 @@ export function createWorld(
     cad.outer.visible = cadReady && view === 'machine'
     cad.fixed.visible = cadReady
     base.visible = !cad.outer.visible
-    auger.visible = !cad.outer.visible
+    cad.trough.visible = cadReady
+    fallbackPan.visible = !cadReady
+    auger.visible = cadReady
     if (cad.outer.visible) updateCADPanel(s)
     const glass = cadReady ? cad.update(s) && cad.outer.visible : outer.update(s)
     const hits = jetImpacts(s)
     const drying = work.update(s, hits)
     head.update(s)
-    const flow = updateFlow(s, interval, hits)
-    const debris = updateDebris(s, interval, view === 'machine', view === 'top' && !!points)
-    drifting = updateChips(s, interval, view === 'top' && !!points) || debris || drying || glass || flow
-    auger.rotation.x += s.auger * dt * 2.5
+    const flow = flood.update(s, interval, hits)
+    particleMotion = updateParticles(interval)
+    drifting = particleMotion || drying || glass || flow
+    auger.rotation.x += (s.auger * effectStep(interval) * 2 * Math.PI * channel.speed) / channel.pitch
     path(s.plan ?? planned, trace)
     if (software) {
       const moving = s.running || !!s.jogDir || transition > 0

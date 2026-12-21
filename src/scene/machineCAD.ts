@@ -135,13 +135,21 @@ export function cadShell(parent: T.Group) {
       ),
     new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ),
   )
+  // Keep the actual sloping pan and channel in both exterior and cut views.
+  const trough = group(parent)
+  trough.visible = false
+  const inPan = (i: number) => i >= 25 && i <= 31
+  const pan = cadAssembly(trough, (_, i) => inPan(i), new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ))
   // Avoid duplicated cabinets and reservoirs in the enclosure group.
   const skin = cadAssembly(
     outer,
     (b, i) =>
       i === 141 ||
       (i >= 56 && i <= 58) ||
-      (i !== 24 && i !== 32 && ['ENCLOSURE', 'CONVENIENCE'].some((n) => b.path.split('/')[2].startsWith(n))),
+      (!inPan(i) &&
+        i !== 24 &&
+        i !== 32 &&
+        ['ENCLOSURE', 'CONVENIENCE'].some((n) => b.path.split('/')[2].startsWith(n))),
     new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ),
   )
   // Install just the two folded pieces. The glass and its guides are
@@ -154,9 +162,10 @@ export function cadShell(parent: T.Group) {
   )
   handle.group.rotation.y = mount.angle
   handle.group.name = 'Haas 10000244561 · sheet-metal pull and latch'
-  const ready = Promise.all([skin.ready, fixed.ready, handle.ready])
+  const ready = Promise.all([skin.ready, fixed.ready, handle.ready, pan.ready])
   return {
     outer,
+    trough,
     ...access,
     fixed: fixed.group,
     ready,

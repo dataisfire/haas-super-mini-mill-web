@@ -269,7 +269,8 @@ Simplified from smm_solid_models_01_2024_Rev_2.STEP, supplied in smm_solid_model
 
 Eugene’s Super Mini Mill simulator
 
-Reference https://super-mini-mill-sim.vercel.app/ supplied as mini-mill-main.zip. The VPS interface and generators, tooling catalogue and models, and flood coolant hardware and presentation incorporate work from that reference. See docs/eugene-integration.md and docs/doors-coolant-review.md for details.
+Reference https://super-mini-mill-sim.vercel.app/ supplied as mini-mill-main.zip. The VPS interface and generators, tooling catalogue and models, and flood coolant hardware and presentation incorporate work from that reference. Chip physics, coolant spray and fluted cutter tips adapted from https://github.com/khaserlfuiaweo/mini-mill/tree/1597b1bec273b12709f69095f7f705cdc83638c4/site/assets
+See docs/eugene-integration.md and docs/doors-coolant-review.md for details.
 
 ------------------------------------------------------------
 

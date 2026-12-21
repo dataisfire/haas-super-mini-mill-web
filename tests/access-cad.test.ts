@@ -15,6 +15,7 @@ import {
 } from 'three'
 import { decodeMesh, type MachineBody } from '../src/scene/cadMesh'
 import { CAD_DATUM } from '../src/scene/machineCAD'
+import { channel } from '../src/scene/cuttingGeometry'
 import {
   FRONT,
   SIDE,
@@ -164,6 +165,45 @@ test('The full door, pull and sash sweeps miss every fixed shell, roof and rack 
       tri.c.add(off)
       if (near.some((zone) => zone.intersectsTriangle(tri)))
         assert.fail('contact on solid ' + i + ' triangle ' + k / 3)
+    }
+  }
+})
+
+test('The rotating auger clears the Rev 2 chip pan and outlet by at least 3 mm', () => {
+  const { axis, z, left, right, radius } = channel
+  const center = new Vector3(0, axis + footY, z + spindleZ)
+  const flange = data[181].bounds
+  assert.ok(Math.abs((flange[1] + flange[4]) / 2 - center.y) < 0.05)
+  assert.ok(Math.abs((flange[2] + flange[5]) / 2 - center.z) < 0.05)
+  // Find a separating plane outside the swept cylinder for every
+  // triangle whose X range overlaps the screw. This covers all angles.
+  const normals = Array.from(
+    { length: 72 },
+    (_, i) => new Vector3(0, Math.cos((i * Math.PI) / 36), Math.sin((i * Math.PI) / 36)),
+  )
+  const tri = new Triangle()
+  const gap = radius + 3
+  for (const [id, body] of data.entries()) {
+    const [x0, y0, z0, x1, y1, z1] = body.bounds
+    if (
+      x1 < left ||
+      x0 > right ||
+      y1 < center.y - gap ||
+      y0 > center.y + gap ||
+      z1 < center.z - gap ||
+      z0 > center.z + gap
+    )
+      continue
+    const { positions, indices } = decodeMesh(body)
+    for (let k = 0; k < indices.length; k += 3) {
+      triangle(tri, positions, indices, k)
+      const { a, b, c } = tri
+      if (Math.max(a.x, b.x, c.x) < left || Math.min(a.x, b.x, c.x) > right) continue
+      a.sub(center)
+      b.sub(center)
+      c.sub(center)
+      if (!normals.some((n) => a.dot(n) > gap && b.dot(n) > gap && c.dot(n) > gap))
+        assert.fail('Auger clearance on solid ' + id + ' triangle ' + k / 3)
     }
   }
 })

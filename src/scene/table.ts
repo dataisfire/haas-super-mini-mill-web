@@ -1,3 +1,4 @@
+import { channel } from './cuttingGeometry'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import type { Impact } from './flow'
 import { toolSetter } from './toolSetter'
@@ -280,29 +281,30 @@ function clampVise(parent: T.Group) {
   }
   const parallels = group(parent)
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
-  const liners = [-1, 1].map(() => box(parent, m.satin, 152, 44.5, 1, 0, 95.25, 0))
+  const liners = [parent, moving].map((anchor) => box(anchor, m.satin, 152, 44.5, 1, 0, 95.25, 0))
   batch(hardware)
-  return (s: Controller) => {
+  function update(s: Controller) {
     const liner = s.stock.blank.liner ?? 0,
       h = s.stock.blank.parallel ?? 39
     const gap = s.viseOpen ? s.jawGap : 0,
       inset = s.stock.blank.inset ?? 8
+    const opening = s.stock.blank.depth + 2 * liner + gap
+    moving.position.z = opening - 225
     liners.forEach((item, i) => {
       item.visible = liner > 0
       item.scale.z = liner || 1
-      item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth + gap)
+      item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth + gap - moving.position.z)
     })
     parallels.children.forEach((p) => {
       p.scale.y = h / 39
       p.position.y = 73 + h / 2
     })
-    const opening = s.stock.blank.depth + 2 * liner + gap
-    moving.position.z = opening - 225
-    cover.scale.z = opening / 315
+    cover.children[0].scale.z = opening / 315
     parallels.position.z = -(VISE.fixedY - s.stock.halfY - liner)
     parallels.children[0].position.z = inset - s.stock.halfY
     parallels.children[1].position.z = s.stock.halfY - inset
   }
+  return { moving, cover, update }
 }
 export function table(parent: T.Group, stock: Stock) {
   const cross = group(parent, 0, SMM.tableHeight, 0)
@@ -434,6 +436,9 @@ export function table(parent: T.Group, stock: Stock) {
   const trace = group(slide, 0, 0, -(ORIGIN.y - TABLE_CENTER.y))
   let sync = stockMesh(part, stock)
   return {
+    cross,
+    jaw: vise.moving,
+    cover: vise.cover,
     slide,
     trace,
     part,
@@ -461,7 +466,7 @@ export function table(parent: T.Group, stock: Stock) {
           accessory.rotation.set(-Math.PI / 2, (fitted.angle * Math.PI) / 180, 0, 'YXZ')
         }
       }
-      vise(s)
+      vise.update(s)
       updateSetter(s)
       setterShadow.position.set(s.stock.twin.setterX - PROBE.x, 0, PROBE.y - s.stock.twin.setterY)
       if (s.stock !== sync.stock) {
@@ -476,7 +481,8 @@ export function table(parent: T.Group, stock: Stock) {
 
 export function interior(parent: T.Group) {
   const base = group(parent)
-  box(base, m.cast, 1700, 93, 888, -96, 478, 49, 11)
+  const fallbackPan = group(parent)
+  box(fallbackPan, m.cast, 1700, 93, 888, -96, 478, 49, 11)
   box(base, m.gunmetal, 649, 119, 810, 0, 514, 0, 14)
   for (const sign of [-1, 1]) {
     box(base, m.steel, 42, 25, 780, sign * 221, 582, 10, 2)
@@ -493,10 +499,10 @@ export function interior(parent: T.Group) {
       -424,
       6,
     )
-    const slope = box(base, m.steel, sign > 0 ? 381 : 620, 25, 890, sign > 0 ? 597 : -692, 576, 45, 2)
+    const slope = box(fallbackPan, m.steel, sign > 0 ? 381 : 620, 25, 890, sign > 0 ? 597 : -692, 576, 45, 2)
     slope.rotation.z = sign * 0.22
     for (let j = 0; j < 7; j++) {
-      const rib = box(base, m.gunmetal, 6, 5, 722, 0, 0, 0, 1)
+      const rib = box(fallbackPan, m.gunmetal, 6, 5, 722, 0, 0, 0, 1)
       rib.rotation.copy(slope.rotation)
       rib.position
         .set(sign * (j - 3) * 34, 13, 0)
@@ -524,14 +530,27 @@ export function interior(parent: T.Group) {
   }
 
   batch(base)
-  const auger = group(parent, -135, 452, 455)
-  cylinder(auger, m.gunmetal, 30, 1700).rotation.z = Math.PI / 2
-  const helix = new T.CatmullRomCurve3(
-    Array.from(
-      { length: 340 },
-      (_, i) => new T.Vector3(i * 5 - 850, Math.cos(i * 0.32) * 44, Math.sin(i * 0.32) * 44),
-    ),
-  )
-  mesh(auger, m.steel, new T.TubeGeometry(helix, 520, 8, 7))
-  return { auger, lens, base }
+  batch(fallbackPan)
+  const length = channel.right - channel.left
+  const auger = group(parent, (channel.left + channel.right) / 2, channel.axis, channel.z)
+  cylinder(auger, m.gunmetal, 19, length).rotation.z = Math.PI / 2
+  // Continuous steel screw flight. The open valleys reveal conveyed chips.
+  const vertices = [],
+    indices = []
+  const divisions = Math.ceil((length / channel.pitch) * 36)
+  for (let i = 0; i <= divisions; i++) {
+    const x = length * (i / divisions - 0.5)
+    const a = (x * 2 * Math.PI) / channel.pitch
+    for (const radius of [19, channel.radius]) vertices.push(x, radius * Math.cos(a), radius * Math.sin(a))
+    const k = 2 * i
+    if (i) indices.push(k - 2, k - 1, k, k - 1, k + 1, k)
+  }
+  const flight = new T.BufferGeometry()
+    .setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    .setIndex(indices)
+  flight.computeVertexNormals()
+  const steel = m.steel.clone()
+  steel.side = T.DoubleSide
+  mesh(auger, steel, flight)
+  return { auger, lens, base, fallbackPan }
 }

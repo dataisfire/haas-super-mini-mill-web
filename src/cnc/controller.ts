@@ -876,6 +876,7 @@ export class Controller {
       this.cutter,
       this.actualRpm || this.rpm * this.modal.spindle,
     )
+    if (this.stock.cutting && this.stock.lastCut) this.stock.lastCut.coolant = this.modal.coolant
     if (result) {
       this.collision = result.reason
       this.headHit = result.headHit

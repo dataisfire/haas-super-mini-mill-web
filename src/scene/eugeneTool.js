@@ -14,6 +14,7 @@ import {
   SRGBColorSpace as O,
   MeshBasicMaterial as r,
 } from 'three'
+import { fluteCap } from './cuttingGeometry'
 import { RoundedBoxGeometry as ce } from 'three/addons/geometries/RoundedBoxGeometry.js'
 let modelData
 let loading
@@ -459,7 +460,11 @@ export function buildTool(parent, descriptor, assets) {
       s.computeVertexNormals())
     let p = F(...Q$Tp[r.mat])
     ;((p.vertexColors = !0), R(n, p, s))
-    r.cone || cy(M, rad(0, 0) * 0.92, 0, 0.3)
+    if (!r.cone && rad(0, 0) > 0) {
+      const tip = p.clone()
+      tip.vertexColors = false
+      R(n, tip, fluteCap(c, f))
+    }
     ;(cy(M, r.sd ? r.sd / 2 : r.kind === `Tap` ? R0 * 0.84 : R0 * 0.985, lc, sl), cy(M, sh, sl, LB + 3))
     return n
   }

@@ -303,7 +303,15 @@ export class Stock {
   removed = 0
   revision = 0
   cutting = false
-  lastCut?: { from: Point; to: Point; radius: number; rpm?: number; feedPerTooth?: number }
+  lastCut?: {
+    from: Point
+    to: Point
+    radius: number
+    kind?: Tool['kind']
+    coolant?: boolean
+    rpm?: number
+    feedPerTooth?: number
+  }
   dirty: { left: number; right: number; bottom: number; top: number }
 
   constructor(
@@ -592,6 +600,7 @@ export class Stock {
         from,
         to: point(endX, endY, from.z + dz * limit),
         radius: r,
+        kind: cutter?.kind,
         rpm,
         feedPerTooth: this.feedPerTooth,
       }

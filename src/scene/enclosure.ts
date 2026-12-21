@@ -690,6 +690,7 @@ function windowSplash(door: T.Group) {
 
 export function machinePanel(parent: T.Group, step = false) {
   const g = group(parent, 540, 1468, 810)
+  g.userData.noCollide = true
   if (step) {
     // Rev 2 pendant shell and hinges are solids 56–58. Its front plane
     // is Z1256.79, center X537.7 Y910.38 in the machine STEP.

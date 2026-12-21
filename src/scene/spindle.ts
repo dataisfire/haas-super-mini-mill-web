@@ -1,3 +1,4 @@
+import { fluteCap } from './cuttingGeometry'
 import { floodHardware } from './floodHardware'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
@@ -90,7 +91,11 @@ function cutter(parent: T.Group, index: number) {
   mat.vertexColors = true
   mesh(g, mat, body)
   if (tool.kind === 'Slot Mill') cylinder(g, m.steel, r * 0.9, 4, 0, -tool.length + 2)
-  if (tool.kind === 'End Mill') cylinder(g, m.gunmetal, r * 0.89, 0.4, 0, -tool.length + 0.2)
+  if (tool.kind === 'End Mill' || tool.kind === 'Tap') {
+    const tip = mat.clone()
+    tip.vertexColors = false
+    mesh(g, tip, fluteCap(pos, sides))
+  }
   return g
 }
 function head(parent: T.Group) {
@@ -233,7 +238,8 @@ export function spindle(parent: T.Group) {
   const offset = new T.Vector3(0, -CAD_DATUM.gaugeY, -CAD_DATUM.spindleZ)
   // Keep the standoffs and spindle. The flood ring includes its own
   // inlet elbow. Rev 2 body 92 and 125–135 belong to optional P-Cool.
-  floodHardware(tipAssembly)
+  const flood = group(tipAssembly)
+  floodHardware(flood)
   const cadHead = cadAssembly(
     moving,
     (_, i) => (i >= 79 && i <= 85) || i === 87 || i === 88 || (i >= 94 && i <= 103),
@@ -292,6 +298,8 @@ export function spindle(parent: T.Group) {
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
   return {
     moving,
+    // Exclude holders in transfer and the optional cutaway cartridge.
+    impactSurfaces: [cadHead.group, nozzleNose.group, spindleBore.group, trim, flood],
     cutaway: showSection,
     update(s: Controller) {
       const pose = changer.update(s)
