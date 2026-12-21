@@ -25,7 +25,7 @@ The ER25 holder meshes come from Haas [04-0008](https://www.haastooling.com/p/04
 
 The supplied `smm_solid_models_01_2024.zip` contains the Haas assembly `smm_solid_models_01_2024_Rev_2.STEP`. The converter requires SHA-256 `809293fb86665633b4ad77d6487fc32519a31c14abed35ce5895d68d587cbef3` because the assembly indices and cut planes belong to that export.
 
-The browser asset `haas-smm-2024.json.gz` retains 185 named records, source bounds and colors. The simplified meshes contain 598,784 triangles after processing. Coordinate steps are 0.01 mm, independent of the source tolerances. Render geometry is unsuitable for machining or metrology. Material overrides and datums live in [machineCAD.ts](../machineCAD.ts). The assembly omits duplicate fixed representations of moving components and replaces the front keys, controls, carousel and flexible hoses where necessary. A headless [geometry test](../../../tests/eugene-cad.test.ts) decodes the actual asset, checks bounds and raycasts through the table at the three fixture axes.
+The browser asset `haas-smm-2024.json.gz` retains 185 named records, source bounds and colors. The simplified meshes contain 598,784 triangles after processing. Coordinate steps are 0.01 mm, independent of the source tolerances. Render geometry is unsuitable for machining or metrology. Material overrides and datums live in [machineCAD.ts](../machineCAD.ts). The assembly omits duplicate fixed representations of moving components and replaces the front keys, controls, carousel, access panels and optional coolant hardware where necessary. A headless [geometry test](../../../tests/eugene-cad.test.ts) decodes the actual asset, checks bounds and raycasts through the table at the three fixture axes.
 
 Regenerate with Python, cadquery-ocp, numpy and fast-simplification. The example assumes the original ZIP was extracted to the adjacent reference folder. The first command creates the intermediate folder if needed.
 
@@ -36,3 +36,15 @@ py -3.12 scripts/pack-machine.py tmp/eugene/tessellation.json src/scene/cad/haas
 ```
 
 The [Eugene collaboration](../../../docs/eugene-integration.md) adds the supplied reference tool catalogue and model assets. Those sources are separate from the Haas machine and vise assemblies.
+
+## Flood coolant
+
+The ring and its five outlets come from [Eugene’s Super Mini Mill simulator](https://super-mini-mill-sim.vercel.app/), supplied in `mini-mill-main.zip`. Run this from the repository root with the original reference unpacked in the adjacent folder.
+
+```powershell
+node scripts/extract-eugene-flood.mjs ../eugene-reference/mini-mill-main/site/assets/smm-model.js
+```
+
+The [converter](../../../scripts/extract-eugene-flood.mjs) reads the model as JSON. It keeps indexed triangles and authored normals for `Z-Axis:1` Body5 and Bodies 2, 3, 6, 7 and 8. Body4 belongs to the optional programmable nozzle. The fitted render mesh lives in `eugene-flood.json`. Its 8.9 mm vertical adjustment aligns the outlets to the Rev 2 spindle. Three small mounting saddles are reconstructions.
+
+The same pass writes [five outlet centers and four clearance bands per nozzle](../../cnc/flood-geometry.json). [Geometry tests](../../../tests/flood-hardware.test.ts) check stream origins against the outlet rims and test every mesh vertex against the collision envelopes. See the [drawing review](../../../docs/doors-coolant-review.md) for the door and window fit.

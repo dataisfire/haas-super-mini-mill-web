@@ -12,6 +12,14 @@ The supported NC subset includes G00–G03, G04, G17–G21, G28, G40–G43, G49,
 
 The app is an educational visualization. The fixture, tool holders, timing, collision tests and cutting do not establish that a real machine can run a program safely. Compare all dimensions and operating procedures against the [machine notes](machine.md) and the specific machine’s documentation.
 
+## Doors and windows
+
+Select **Machine**. Click the chrome pull or **Open door** to slide the front door. Choose **Side windows** just below the door button to raise the left or right pane. The camera turns to the selected side. Click a raised pull to lower that window. See the [illustrated controls](changes/doors-coolant-details.png).
+
+Opening a panel during a simulated cycle puts the control on hold and switches off the spindle command, coolant and auger. Wait for all three panels to close fully and press **CYCLE START** to resume. Closing a panel alone leaves the cycle on hold. These are simulator controls. Follow the specific machine’s handbook for physical operation.
+
+For a close view of the five outlets, run O01001 and switch to **Cut**. Use **Machine** to watch the coolant collect on the door.
+
 ## Import and probe a STEP workpiece
 
 1. Open **Setup → Import STEP**. Select a Z-up STEP solid up to 25 MiB. For a first run, use [the example with a 32 mm bore](../tests/bore-32.step). The reader runs on your device. The web version loads the STEP library when first needed.

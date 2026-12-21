@@ -5,7 +5,7 @@ import fs from 'node:fs'
 // Use span to crop a different width, and before to follow a relocated control.
 const [, , file, dir] = process.argv
 if (!file?.endsWith('.json') || !dir) throw Error('Provide a JSON manifest and paired screenshot folder')
-const { before, after, rows, details } = JSON.parse(fs.readFileSync(file, 'utf8'))
+const { before, after, rows, details, detailsTitle } = JSON.parse(fs.readFileSync(file, 'utf8'))
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 try {
   const page = await browser.newPage({ viewport: { width: 1120, height: 800 } })
@@ -75,6 +75,10 @@ try {
     await page.setContent(
       '<style>body{margin:32px;background:#101820;color:white;font:21px Segoe UI}section{display:grid;grid-template-columns:1fr 1fr;gap:26px}article{position:relative;overflow:hidden}img{display:block;width:150%;margin:-6% -25%;clip-path:inset(7% 17%)}i{position:absolute;transform:translate(-50%,-50%);border:4px solid #22e8cf;box-shadow:0 0 0 2px #153442,inset 0 0 0 2px #153442;border-radius:50%}h3{margin:12px 0 4px;color:#5df0dc}</style><h1>Super Mini Mill / Inside Workshop</h1><section></section>',
     )
+    if (detailsTitle)
+      await page.locator('h1').evaluate((el, title) => {
+        el.textContent = title
+      }, detailsTitle)
     for (const [view, x, y, rx, ry, title, desc, crop] of details) {
       const url = 'data:image/png;base64,' + fs.readFileSync(dir + '/dev' + view + '.png', 'base64')
       await page.evaluate(

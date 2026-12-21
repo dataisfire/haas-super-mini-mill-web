@@ -1,8 +1,14 @@
 # Haas Super Mini Mill simulator
 
-**Eugene collaboration · local review** · [15 annotated changes](docs/changes/eugene-merge.png) · [All 29 VPS forms](docs/vps-forms.md) · [Verification and limits](docs/eugene-integration.md)
+**Doors and flood coolant** · [11 circled comparisons](docs/changes/doors-coolant.png) · [Window controls](docs/changes/doors-coolant-details.png) · [Drawing and model review](docs/doors-coolant-review.md)
 
-Open `release/Super-Mini-Mill-Simulator.html` from `eugene-collab-integration` in Chrome or Edge. The GitHub Pages link below opens the earlier public version. To try the integration, open **VPS → PROBING → TOOL SETTING → Probe Manual Length**, enter **2**, press **Enter** and choose **Generate Gcode → Save new program**. Select **MEMORY → CYCLE START** to measure T02.
+To try `eugene-doors-coolant-preview` on Windows, install Node.js 22.14 or later and run `npm.cmd ci` followed by `npm.cmd run standalone` from the checkout. Open `release/Super-Mini-Mill-Simulator.html` in Chrome or Edge. GitHub Pages runs the version on `main`.
+
+Choose **Machine → Side windows** below the door button. Raise either window or click its pull in the 3D view. To inspect the five coolant streams, close all panels, start O01001 and select **Cut**.
+
+**Eugene collaboration** · [15 earlier changes](docs/changes/eugene-merge.png) · [All 29 VPS forms](docs/vps-forms.md) · [Verification and limits](docs/eugene-integration.md)
+
+To try the integration, open **VPS → PROBING → TOOL SETTING → Probe Manual Length**, enter **2**, press **Enter** and choose **Generate Gcode → Save new program**. Select **MEMORY → CYCLE START** to measure T02.
 
 [Assembly, coolant and finish comparison](docs/changes/polish.png)
 
@@ -20,7 +26,7 @@ Open `release/Super-Mini-Mill-Simulator.html` from `eugene-collab-integration` i
 
 [Annotated before-and-after screenshots for the physical fidelity update](docs/changes/physical-fidelity.png)
 
-An independent Windows-local fork of [neka-nat/haasvf2-web](https://github.com/neka-nat/haasvf2-web/tree/422b43a) for the **redesigned 2024 Super Mini Mill (SMINIMILL)**. The simulator pairs a three-axis machine with a working control pendant, stock removal, a side-mount tool changer and an English guide.
+An independent fork of [neka-nat/haasvf2-web](https://github.com/neka-nat/haasvf2-web/tree/422b43a) for the **redesigned 2024 Super Mini Mill (SMINIMILL)**. The simulator pairs a three-axis machine with a working control pendant, stock removal, a side-mount tool changer and an English guide.
 
 ![The enclosed Super Mini Mill with its operator pendant](docs/simulator.png)
 
@@ -28,7 +34,7 @@ An independent Windows-local fork of [neka-nat/haasvf2-web](https://github.com/n
 
 For offline use, double-click **Super-Mini-Mill-Simulator.html** in the `release` folder. From a fresh checkout, run `npm.cmd ci` and `npm.cmd run standalone` to create it. Use a modern Edge or Chrome browser with WebGL 2. The simulation runs from the file with no network, account, installer or server.
 
-The supplied `release/references` folder holds local PDFs. Keep that folder beside the HTML for the offline links in **Machine specs → Haas sources**. The HTML alone contains the code, geometry, fonts, programs and notices. Online source links require a connection.
+If you have the optional reference PDFs, place them in `release/references` before building. Keep the folder beside the HTML to use the offline links in **Machine specs → Haas sources**. The HTML alone contains the code, geometry, fonts, programs and notices. Online source links require a connection.
 
 ## Try it
 

@@ -1,6 +1,8 @@
 # Super Mini Mill | Enclosure and flood coolant review
 
-This local preview starts at `999067f` on its own branch, `eugene-doors-coolant-preview`. The reference comparison uses the earlier `3947f7c` doors, Eugene's supplied spindle and the integrated machine.
+[11 circled comparisons](changes/doors-coolant.png) · [Access controls](changes/doors-coolant-details.png) · [Operating instructions](operation.md#doors-and-windows)
+
+The `eugene-doors-coolant-preview` branch combines the dark door and manual window styling from `3947f7c` with Eugene’s flood hardware and the January 2024 Super Mini Mill shell. The gold images show the previous integration at `c0fb6b8`. The teal images show this update.
 
 ## What the downloads establish
 
@@ -10,12 +12,30 @@ This local preview starts at `999067f` on its own branch, `eugene-doors-coolant-
 | `mm_solid_models_01_2024.zip` | The standard Mini Mill STEP has 174 solids. The two side blanks match the SMM's 647.7 × 914.4 mm blanks. Both models have a 517 × 827 mm front blank. The standard model lacks the matching 30-pocket SMTC and double arm. | Keep the 185-solid Super Mini Mill Rev 2 assembly. The larger file size does not imply a better fit. The part names in the standard model identify the auto window and P-Cool. |
 | `haas super mini mill.mch` | The Fusion machine definition gives negative table X and Y directions and positive head Z. Extents are rounded to ±203, ±178 and −381 to 0 mm. It specifies a 483 mm attachment height, 10,000 rpm, 31 positions and 4.2 s. | Retain 406.4 × 355.6 × 381 mm travel, 482.6 mm maximum nose height, 30 pockets plus spindle and 4.2 s chip to chip. The [linked Fusion design](https://cam.autodesk.com/machines/machines/haas%20super%20mini%20mill.f3d) was checked through its embedded previews only. |
 
-## What to change
+## What changed
 
-1. Reuse the earlier dark sliding door, chrome pull, window reflections and wet glass. The integrated build offsets the parked STEP door forward 82 mm, across the badge and rack. The left jamb returns to 571.5 mm from the spindle axis. There is room to slide the frame behind it and leave just the pull accessible. Keep the sill stationary.
-2. Restore the manual side windows and low handles. The extra vertical bar in the right window belongs to the automatic option. The [Haas installation procedure](https://www.haascnc.com/service/troubleshooting-and-how-to/how-to/mini-mill-super-mini-mill---installation.html) describes latches in the raised position and locks in the lowered position. The drawing's automatic window dimensions guide the manual reconstruction. The drawing does not specify manual lift travel or handle dimensions.
-3. Omit the right-hand P-Cool unit and bracket for a flood-only machine. The Mini Mill STEP explicitly identifies the eleven solids with part number 10000247410. [Drawing page 4](https://pub-aem.haascnc.com/content/dam/haascnc/pdp_feed/mld/sminimill_mld_01_2024.pdf#page=4) shows this hardware, and [Haas AD0197](https://www.haascnc.com/service/troubleshooting-and-how-to/how-to/pcool---installation---mini-mill--super-mini-mill---ad0197.html) documents the programmable nozzle option separately from flood coolant.
-4. Use Eugene's actual stainless ring and five short nozzles. Matching the discharge ends to the SMM export places the supplied mesh 8.9 mm higher than Eugene's 483 mm reference offset. The five independent fits range from 8.896 to 8.910 mm. Use one set of coordinates for the models, stream origins and clearance checks.
-5. Check open, closed and cutting states in matching views, inspect the door pocket and window guides, and test cycle holds, coolant shutoff, chip contacts, tool changes and the existing vise and OTS.
+**Front door.** The previous STEP door moved forward by 82 mm as it opened and covered the badge and rack. The dark frame now slides 533 mm behind the fixed sheet metal. Its outer trim reaches 569 mm from the spindle axis, leaving 2.5 mm to the folded jamb. At full travel the chrome pull clears the left jamb by 10.2 mm. The sill stays fixed. Water and chip marks follow the moving glass.
+
+**Side windows.** Both manual windows move independently. The center actuator on the automatic option is gone. The fitted sheet openings measure 583 mm across. Raycasts on each side put the lower and upper edges within 1 mm of the drawing’s nominal levels. The [Haas installation procedure](https://www.haascnc.com/service/troubleshooting-and-how-to/how-to/mini-mill-super-mini-mill---installation.html) describes the raised and lowered latches. The drawing dimensions refer to the automatic option. For the manual version, the simulated 681 mm lift leaves 6 mm above the pull and about 670 mm clear beneath the glass. The lift, stops, glazing thickness and handle dimensions are estimates.
+
+**Spindle.** The unit on the right was the optional programmable coolant nozzle. The Mini Mill STEP identifies eleven solids with part number 10000247410. [Drawing page 4](https://pub-aem.haascnc.com/content/dam/haascnc/pdp_feed/mld/sminimill_mld_01_2024.pdf#page=4) depicts the hardware. [Haas AD0197](https://www.haascnc.com/service/troubleshooting-and-how-to/how-to/pcool---installation---mini-mill--super-mini-mill---ad0197.html) documents the P-Cool option. This configuration omits that unit and its bracket.
+
+**Flood coolant.** Eugene’s stainless ring and five short nozzles sit 8.9 mm above their original 483 mm reference offset. The five individual fits to the Super Mini Mill outlet faces ranged from 8.896 to 8.910 mm. [One conversion](../src/scene/cad/README.md#flood-coolant) supplies the mesh, stream origins and nozzle clearance envelopes. Three small mounting saddles bridge the gap to the STEP standoffs. These supports are reconstructed. Stream shapes, chip trajectories, timing and interlock behavior are illustrative.
+
+## Verification
+
+- [Geometry tests](../tests/access-cad.test.ts) sweep the sliding frame, pull and both raised panes past the fixed shell, roof and rack. They also check the adjusted return folds for collapsed or inverted triangles.
+- [Nozzle tests](../tests/flood-hardware.test.ts) locate the five outlet rims and check every mesh vertex against the clearance envelopes. [Access tests](../tests/manual-access.test.ts) cover reversal, simultaneous openings, coolant shutoff, chip contacts and closing travel.
+- The [Chrome checks](verification.md#reproduce) exercise both 3D handles, the panes and the menu in the web build and the standalone file. A running program pauses on opening. Resume stays blocked until all panels finish closing.
+- The matched 1280 × 800 captures use the same camera, stock, T01 and program. The cutting views pause O07911 with coolant on at X0 Y−18 Z−5 mm and 4,800 rpm. The [source images](changes/doors-coolant) include seven pairs and three extra views of the manual controls.
+
+To rebuild the panels, use a second checkout of `c0fb6b8` with its production `dist` already built. From the updated checkout, run the following commands in PowerShell.
+
+```powershell
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run build
+node scripts/capture-access.mjs ../previous-integration
+node scripts/annotate.mjs docs/changes/doors-coolant.json docs/changes/doors-coolant
+```
 
 [Machine data and limitations](machine.md) · [Earlier integration](eugene-integration.md)

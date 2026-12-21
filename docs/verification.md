@@ -1,17 +1,17 @@
 # Functional verification
 
-The [Eugene integration review](eugene-integration.md) was run locally on December 19, 2026 Pacific time. Earlier mounting and probe audits are retained below.
+The [door and coolant review](doors-coolant-review.md) extends the [Eugene integration review](eugene-integration.md). Earlier mounting and probe audits are retained below.
 
 ## Automated coverage
 
-The unit suite contains 275 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
+The unit suite contains 283 passing tests including layered STEP import, undercuts, through cuts, replay, assembly changes, fixture placement, conversational programs in both units and the [CAD/Eugene integration](eugene-integration.md). The production browser suite exercises desktop controls and touch layouts. Browser tests require the supplied machine CAD to finish loading. The standalone suite loads the HTML with networking disabled. The browser suite also accepts a public URL, allowing the same functional checks to run against GitHub Pages.
 
 | Area | Checks |
 | --- | --- |
 | Cutting | All six examples, pocket depth, hole removal, helical motion, compensation and stock volume across different simulation time steps |
 | Control | MEMORY, MDI, edit/undo, program selection, import, validation, single block, optional stop, block delete, graphics and persistent saved programs |
 | Axes | Exact travel bounds, G00 acceleration and independent axis endpoints, G01 interpolation, machine/work coordinates, jog increments, handle and soft limits |
-| Stops | Feed hold/resume, RESET, latched E-stop, power cycle, homing, door interlock and vise interlock |
+| Stops | Feed hold/resume, RESET, latched E-stop, power cycle, homing, front door, independent window holds and vise interlock |
 | Tool changer | T01–T31, physical pocket assignment, P30, empty spindle/pocket exchanges, pre-calls, feed hold and interrupted exchanges |
 | Tool setter | All 31 tools in both unit modes, pending-offset protection, successful length writes, hold/resume, door hold, RESET, E-stop and power interruption |
 | Fixtures | Manufacturer CAD jaw faces, fixed rear datum, stock dimension extremes, two-bolt mounting through the measured CAD bores and right-hand rear-row probe clearance |
@@ -20,7 +20,8 @@ The unit suite contains 275 passing tests including layered STEP import, undercu
 | Interface | Five camera views, guide tabs, sound toggle, enlarged control display/keypad, phone and tablet layouts |
 | Local routines | M97 label resolution and repeats, source mapping, invalid M99 returns and recursion limits |
 | Measurements | Opposing diameter touches, reference height, length tolerance, failed cycles, G54 Z, interrupted T31 recovery and pocket restoration |
-| Workshop | Four edge and four corner directions, bore and boss centering, aborted offsets, moving hose interference, projected STEP stock, CURRENT COMMANDS navigation |
+| Workshop | Four edge and four corner directions, bore and boss centering, aborted offsets, flood nozzle interference, projected STEP stock, CURRENT COMMANDS navigation |
+| Enclosure | CAD opening widths and levels, front and side travel past fixed surfaces, chip impacts on moving panes, stream origin at each nozzle rim and clearance envelope coverage |
 | Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and local production build |
 
 Browser automation uses installed Google Chrome with WebGL 2. Audible speaker output and other browser engines were not manually certified.
@@ -71,6 +72,8 @@ npm.cmd run test:advanced
 npm.cmd run test:advanced -- --standalone
 npm.cmd run test:collab
 npm.cmd run test:collab -- --standalone
+node scripts/capture-access.mjs
+node scripts/capture-access.mjs --standalone
 ```
 
 Screenshots are written to the ignored test-results folder. Public site captures use the live- prefix and offline captures use offline-.

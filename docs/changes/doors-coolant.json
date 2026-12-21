@@ -1,0 +1,267 @@
+{
+  "before": "EUGENE INTEGRATION · c0fb6b8",
+  "after": "MANUAL WINDOWS + FLOOD",
+  "rows": [
+    [
+      "Front",
+      674,
+      383,
+      "Dark front frame",
+      "The earlier dark frame and recessed glass now fit inside the Super Mini Mill shell.",
+      108,
+      144,
+      {
+        "span": 684,
+        "before": [
+          673,
+          389,
+          108,
+          146
+        ]
+      }
+    ],
+    [
+      "Front",
+      748,
+      426,
+      "Chrome pull",
+      "The curved pull sits on two round mounts and stays reachable when the door is open.",
+      22,
+      57,
+      {
+        "span": 284,
+        "before": [
+          747,
+          429,
+          22,
+          58
+        ]
+      }
+    ],
+    [
+      "Open",
+      516,
+      394,
+      "Clear 533 mm opening",
+      "The door now slides behind the badge and tool rack, leaving the full rack visible.",
+      122,
+      151,
+      {
+        "span": 717,
+        "before": [
+          516,
+          394,
+          122,
+          151
+        ]
+      }
+    ],
+    [
+      "Front",
+      674,
+      522,
+      "Fixed sill",
+      "A narrow steel sill stays on the enclosure while the door slides above it.",
+      99,
+      36,
+      {
+        "span": 321,
+        "before": [
+          674,
+          527,
+          103,
+          37
+        ]
+      }
+    ],
+    [
+      "Right",
+      644,
+      431,
+      "Right access window",
+      "The manual window replaces the center actuator with side guides, a perimeter seal and a low pull.",
+      109,
+      142,
+      {
+        "span": 687,
+        "before": [
+          644,
+          420,
+          108,
+          145
+        ]
+      }
+    ],
+    [
+      "Left",
+      666,
+      535,
+      "Left access window",
+      "The second sliding pane has its own pull and uses the same lower stop as the right pane.",
+      100,
+      29,
+      {
+        "span": 322,
+        "before": [
+          666,
+          509,
+          92,
+          28
+        ]
+      }
+    ],
+    [
+      "Front",
+      1245,
+      451,
+      "Side window controls",
+      "The button below the door control lets you raise either window and brings that side into view.",
+      23,
+      24,
+      {
+        "span": 287,
+        "before": [
+          1245,
+          450,
+          26,
+          50
+        ]
+      }
+    ],
+    [
+      "Head",
+      799,
+      249,
+      "Right side of the spindle",
+      "The optional P-Cool motor, angled nozzle and bracket are omitted from this flood-only setup.",
+      56,
+      84,
+      {
+        "span": 424,
+        "before": [
+          799,
+          253,
+          58,
+          86
+        ]
+      }
+    ],
+    [
+      "Head",
+      681,
+      328,
+      "Five stainless outlets",
+      "Eugene’s ring replaces the mix of short orange tips and extended blue hoses.",
+      119,
+      49,
+      {
+        "span": 414,
+        "before": [
+          682,
+          349,
+          121,
+          68
+        ]
+      }
+    ],
+    [
+      "Flood",
+      739,
+      324,
+      "Coolant delivery",
+      "Five jets now start at the measured outlet faces and follow the cutter down to the stock.",
+      128,
+      153,
+      {
+        "span": 754,
+        "before": [
+          745,
+          326,
+          132,
+          155
+        ]
+      }
+    ],
+    [
+      "Glass",
+      765,
+      375,
+      "Wet glass",
+      "Droplets and draining streaks stay inside the smaller visible area of the recessed pane.",
+      38,
+      108,
+      {
+        "span": 537,
+        "before": [
+          769,
+          375,
+          39,
+          108
+        ]
+      }
+    ]
+  ],
+  "detailsTitle": "Super Mini Mill / Using the access panels",
+  "details": [
+    [
+      "Menu",
+      1149,
+      451,
+      124,
+      61,
+      "Choose a side",
+      "In Machine view, select Side windows under the front door button. The camera turns to the side you choose.",
+      [
+        748,
+        300,
+        532,
+        299
+      ]
+    ],
+    [
+      "Open",
+      600,
+      429,
+      20,
+      59,
+      "Slide the door",
+      "Click the chrome pull to close the door. The fixed badge and rack stay in front of the parked glass.",
+      [
+        264,
+        224,
+        680,
+        382
+      ]
+    ],
+    [
+      "LeftUp",
+      653,
+      372,
+      81,
+      26,
+      "Left window raised",
+      "Click the raised pull to lower the glass. Each window moves independently.",
+      [
+        291,
+        128,
+        720,
+        405
+      ]
+    ],
+    [
+      "RightUp",
+      622,
+      233,
+      86,
+      76,
+      "Right window raised",
+      "The glass lifts above the roof. Close every access panel before resuming a held cycle.",
+      [
+        263,
+        127,
+        720,
+        405
+      ]
+    ]
+  ]
+}

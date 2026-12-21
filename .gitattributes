@@ -3,6 +3,8 @@
 *.tsx text eol=lf
 *.mts text eol=lf
 *.mjs text eol=lf
+*.js text eol=lf
+src/**/*.md text eol=lf
 *.css text eol=lf
 *.html text eol=lf
 *.json text eol=lf

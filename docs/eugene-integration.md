@@ -2,7 +2,7 @@
 
 [15 annotated changes](changes/eugene-merge.png) · [VPS checklist and generated previews](vps-forms.md) · [Operator guide](operation.md) · [Machine sources](machine.md)
 
-This review is on `eugene-collab-integration`. It builds on the published `3947f7c` application and the [collaboration plan](eugene-collab-plan.md) in `df8afd0`. It stays local. Open `release/Super-Mini-Mill-Simulator.html` in current Chrome or Edge. Keep `release/references` beside the HTML for local handbook links.
+This review records the earlier Eugene integration at `c0fb6b8`. It builds on the published `3947f7c` application and the [collaboration plan](eugene-collab-plan.md). See the [door and coolant update](doors-coolant-review.md) for the current geometry and verification results. Open `release/Super-Mini-Mill-Simulator.html` in current Chrome or Edge. Keep `release/references` beside the HTML for local handbook links.
 
 ## Try the integrated workflow
 
@@ -13,7 +13,7 @@ This review is on `eugene-collab-integration`. It builds on the published `3947f
 
 ## Reference and geometry
 
-The supplied `mini-mill-main.zip` contained Eugene’s compiled site. The [VPS interface and generators](../src/ui/eugene/vps-reference.js), [tool catalogue](../src/cnc/eugene-tools.json), [model data](../src/scene/cad/eugene-tools.json) and tooling presentation derive from that reference. The pendant, magazine and coolant integrate with this simulator’s existing control and renderer. The ZIP and extracted reference stay outside the application. Attribution and any redistribution permissions need review before public release.
+The supplied `mini-mill-main.zip` contained [Eugene’s Super Mini Mill simulator](https://super-mini-mill-sim.vercel.app/). The [VPS interface and generators](../src/ui/eugene/vps-reference.js), [tool catalogue](../src/cnc/eugene-tools.json), [model data](../src/scene/cad/eugene-tools.json) and tooling presentation derive from that reference. The pendant, magazine and coolant integrate with this simulator’s existing control and renderer. The ZIP and extracted reference stay outside the application. Attribution and any redistribution permissions need review before public release.
 
 The [January 2024 Rev 2 Haas assembly](../src/scene/cad/README.md#super-mini-mill-rev-2) supplies the enclosure, door, control housing, table, saddle, spindle head, cartridge, nozzle details and double arm. The packed asset has 185 named records and 598,784 triangles in 3,467,524 bytes. Fused, duplicate and static stand-ins are separated or excluded where moving geometry replaces them. The carousel, cutaway internals, actuators and flexible lines include reconstructed parts. Tool transfer uses the measured arm openings, a 530 mm sweep and timed pocket motion. No machine encoder data was available.
 
@@ -51,7 +51,7 @@ In the flood exercise the GPU drew 708 active frames over 12.01 seconds. On the 
 
 ### Repeat locally
 
-Run the [verification commands](verification.md) first. The following steps use the extracted Eugene site at `../eugene-reference/mini-mill-main/site` and a production build of `3947f7c` in `tmp/eugene/baseline/dist`. The plan commit `df8afd0` has the same application files. Use `--current` on the benchmark to test this build without either reference.
+Run the [verification commands](verification.md) first. The following steps use the extracted Eugene site at `../eugene-reference/mini-mill-main/site` and a production build of `3947f7c` in `tmp/eugene/baseline/dist`. The plan commit `bdefe1f` (labeled `df8afd0` in the original local screenshots) has the same application files. Use `--current` on the benchmark to test this build without either reference.
 
 ```powershell
 $env:CHROME_CHANNEL = 'chrome'
