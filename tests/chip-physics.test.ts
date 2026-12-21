@@ -1,13 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture, Vector3 } from 'three'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Raycaster,
+  Texture,
+  Vector3,
+} from 'three'
+import { decodeMesh } from '../src/scene/cadMesh'
+import { CAD_DATUM } from '../src/scene/machineCAD'
 import { Controller } from '../src/cnc/controller'
 import { point, SMM } from '../src/cnc/machine'
 import { Stock } from '../src/cnc/stock'
 import { createChipPhysics, type ChipScene } from '../src/scene/chipPhysics'
 import { channel } from '../src/scene/cuttingGeometry'
 
-function rig() {
+function rig(pan?: Mesh) {
   const s = new Controller()
   const root = new Group()
   function child(parent = root, x = 0, y = 0, z = 0) {
@@ -45,7 +60,8 @@ function rig() {
   for (const pane of [left, right, door]) face(pane, 370, 640, 5, 0, 1100, 0)
   face(enclosure, 680, 640, 5, 0, 1100, -300)
   face(head, 80, 44, 72, 0, 22, 0)
-  face(trough, 1600, 8, 130, -120, channel.floor - 4, channel.z)
+  if (pan) trough.add(pan)
+  else face(trough, 1600, 8, 130, -120, channel.floor - 4, channel.z)
   let seed = 847
   const scene: ChipScene = {
     root,
@@ -246,4 +262,34 @@ test('Replacing stock at the same generation never replays an old cut and all pa
   s.stock = replacement
   fx(s, 0.02)
   assert.equal(chips.n + drops.n, 0)
+})
+
+test('The particle grid and independent ray casts agree on the Rev 2 pan and its sloping sides', () => {
+  const bodies = JSON.parse(gunzipSync(readFileSync('src/scene/cad/haas-smm-2024.json.gz')).toString())
+  const { positions, indices } = decodeMesh(bodies[25])
+  const geometry = new BufferGeometry()
+    .setAttribute('position', new BufferAttribute(positions, 3))
+    .setIndex(new BufferAttribute(indices, 1))
+  const pan = new Mesh(geometry, new MeshStandardMaterial({ side: DoubleSide }))
+  pan.position.set(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ)
+  const { cast } = rig(pan)
+  // The impact traces must resolve solid sheet as well as the drain slots.
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 620)
+  let contacts = 0
+  for (const x of [-794.1, -473.7, 32.9, 379.7, 602.9]) {
+    for (let i = 0; i < 23; i++) {
+      const z = 346.5 + i * 9.27
+      down.ray.origin.set(x, 720, z)
+      const direct = down.intersectObject(pan, false)[0]
+      const accelerated = cast(x, 720, z, x, 100, z)
+      if (!direct) {
+        assert.equal(accelerated, null)
+        continue
+      }
+      contacts++
+      assert.equal(accelerated?.f.name, 'trough')
+      assert.ok(Math.abs(accelerated!.py - direct.point.y) < 0.01)
+    }
+  }
+  assert.ok(contacts > 90)
 })

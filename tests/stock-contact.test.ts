@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Box3, Ray, Vector3 } from 'three'
 import { Stock } from '../src/cnc/stock'
 import { stockCast, type StockHit } from '../src/scene/stockContact'
 import { fluteCap } from '../src/scene/cuttingGeometry'
@@ -48,4 +49,49 @@ test('Flat cutter tips have the fluted outline and face down', () => {
   assert.equal(cap.index?.count, 12)
   assert.deepEqual(Array.from(cap.attributes.position.array).slice(3), shape)
   for (let i = 0; i < 5; i++) assert.equal(cap.attributes.normal.getY(i), -1)
+})
+
+test('Oblique first contacts agree with an independent stack of boxes across gaps and layers', () => {
+  const stock = new Stock(),
+    solids: Box3[] = []
+  const mid = (stock.heights.length - 1) / 2
+  stock.heights.fill(-stock.height)
+  for (let j = -5; j <= 5; j++)
+    for (let i = -6; i <= 6; i++) {
+      if ((i + j) % 4 === 0) continue
+      const index = mid + j * stock.cols + i
+      const bands = [-stock.height, -8, -4, -Math.abs(i % 3)]
+      stock.layers.set(index, bands)
+      stock.heights[index] = bands[3]
+      for (const k of [0, 2])
+        solids.push(
+          new Box3(
+            new Vector3((i - 0.5) * stock.pitchX, bands[k], (-j - 0.5) * stock.pitchY),
+            new Vector3((i + 0.5) * stock.pitchX, bands[k + 1], (-j + 0.5) * stock.pitchY),
+          ),
+        )
+    }
+  let seed = 12637
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const pos = () => new Vector3(random() * 6 - 3, random() * 16 - 12, random() * 6 - 3)
+  const hit = new Vector3()
+  for (let k = 0; k < 1000; k++) {
+    const start = pos(),
+      delta = pos().sub(start),
+      limit = 0.2 + random() * 0.8
+    const line = new Ray(start, delta.clone().normalize())
+    let expected = Infinity
+    for (const box of solids) {
+      if (box.containsPoint(start)) {
+        expected = 0
+        break
+      }
+      if (line.intersectBox(box, hit)) {
+        const t = start.distanceTo(hit) / delta.length()
+        if (t <= limit) expected = Math.min(expected, t)
+      }
+    }
+    const actual = ray(stock, start.x, start.y, start.z, delta.x, delta.y, delta.z, limit)
+    assert.ok(expected === actual.t || Math.abs(expected - actual.t) < 1e-8, 'Oblique segment ' + k)
+  }
 })
