@@ -1,5 +1,5 @@
 import { spinDuring, orient, wrapAngle } from './motion'
-import { workIndex, workLabel, WORK_COUNT } from './machine'
+import { workIndex, workLabel, WORK_COUNT, WINDOW_SIDES, type WindowSide } from './machine'
 import { checkedProfile, tableProbe, type Twin } from './twin'
 import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
@@ -53,6 +53,7 @@ const HOLD = {
   pause: 'M00 program stop',
   hidden: 'Paused while tab was hidden',
   door: 'Door open · Cycle held',
+  window: 'Side window open · Cycle held',
 }
 
 export const STATUS: Record<Status, string> = {
@@ -75,6 +76,13 @@ export class Controller {
   homed = true
   doorOpen = false
   door = 0
+  readonly windows = { left: { open: false, lift: 0 }, right: { open: false, lift: 0 } }
+  get windowOpen() {
+    return WINDOW_SIDES.some((side) => this.windows[side].open || this.windows[side].lift > 0)
+  }
+  get accessOpen() {
+    return this.doorOpen || this.door > 0 || this.windowOpen
+  }
   modal = initialModal()
   machine = { ...DEFAULT_POS }
   offsets = initialOffsets()
@@ -335,7 +343,8 @@ export class Controller {
     }
     if (this.jogDir) return 'Jogging'
     if (!this.active && this.ok && this.viseOpen) return 'Vise open'
-    if (!this.active && this.ok && this.doorOpen) return 'Door open'
+    if (!this.active && this.ok && (this.doorOpen || this.door)) return 'Door open'
+    if (!this.active && this.ok && this.windowOpen) return 'Window open'
     if (!this.active && this.ok && this.modal.spindle) return 'Spindle on'
     return STATUS[this.status]
   }
@@ -545,6 +554,7 @@ export class Controller {
     this.singleBlock = this.blockDelete = this.optionalStop = false
     this.doorOpen = false
     this.door = this.wheel = 0
+    for (const side of WINDOW_SIDES) this.windows[side] = { open: false, lift: 0 }
     this.step = 2
     this.axis = 'x'
     this.parts = this.lastTime = 0
@@ -577,10 +587,18 @@ export class Controller {
   }
   toggleDoor() {
     this.doorOpen = !this.doorOpen
+    this.changeAccess(this.doorOpen, 'door')
+  }
+  toggleWindow(side: WindowSide) {
+    const win = this.windows[side]
+    win.open = !win.open
+    this.changeAccess(win.open, 'window')
+  }
+  private changeAccess(open: boolean, reason: 'door' | 'window') {
     this.jogDir = 0
     this.jogLock = false
-    if (this.doorOpen) {
-      if (this.running && !this.isGraphics) this.hold('door')
+    if (open) {
+      if (this.running && !this.isGraphics) this.hold(reason)
       if (this.active && this.doorSpindle === null) {
         this.doorSpindle = this.modal.spindle
         this.pendingCoolant = this.modal.coolant
@@ -608,7 +626,8 @@ export class Controller {
     if (!graphics && issue) return this.fault(issue)
     if (!graphics && this.viseOpen) return this.inform('Close the vise in Setup.')
     if (!home && !this.homed) return this.inform('Press POWER UP to home the axes.')
-    if (!graphics && (this.doorOpen || this.door > 0)) return this.inform('Close the door.')
+    if (!graphics && this.accessOpen)
+      return this.inform(this.windowOpen ? 'Close both side windows.' : 'Close the door.')
     return true
   }
   private begin(plan: Plan, kind: Controller['runKind'], name = 'Program') {
@@ -1517,6 +1536,12 @@ export class Controller {
     }
     if (this.door !== Number(this.doorOpen)) {
       this.door = clamp(this.door + (this.doorOpen ? 1 : -1) * seconds * 1.65, 0, 1)
+      dirty = true
+    }
+    for (const side of WINDOW_SIDES) {
+      const win = this.windows[side]
+      if (win.lift === Number(win.open)) continue
+      win.lift = clamp(win.lift + (win.open ? 1 : -1) * seconds * 1.2, 0, 1)
       dirty = true
     }
     if (this.jogDir) {

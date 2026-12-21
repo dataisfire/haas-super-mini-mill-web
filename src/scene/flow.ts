@@ -24,7 +24,7 @@ export function surfaceAt(s: Controller, x: number, z: number) {
 // surface along its path, including workholding when the cutter is in air.
 // Once past the edge, dispersed spray falls away with reduced radial speed.
 export function jetImpacts(s: Controller): Impact[] {
-  if (!s.modal.coolant || s.isGraphics || s.emergency || !s.powered) return []
+  if (!s.modal.coolant || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
   const part = s.physical,
     gauge = releasePlane(s)
   const cutter = s.cutter

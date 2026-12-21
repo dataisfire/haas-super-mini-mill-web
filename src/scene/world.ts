@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { enclosure, windowSplash, machinePanel } from './enclosure'
+import { enclosure, machinePanel } from './enclosure'
 import { cadShell } from './machineCAD'
 import { interior, table } from './table'
 import { spindle } from './spindle'
@@ -11,7 +11,7 @@ import { referenceCoolant } from './referenceCoolant'
 import { chips } from './chips'
 import { enclosureDebris } from './enclosureDebris'
 import { group, ring } from './parts'
-import { projection, SMM, TOOLS, clamp, type Point } from '../cnc/machine'
+import { projection, SMM, TOOLS, clamp, type Point, type WindowSide } from '../cnc/machine'
 import type { MachineState } from './monitor'
 import type { View } from '../cnc/types'
 import type { Plan } from '../cnc/planner'
@@ -76,7 +76,6 @@ export function createWorld(
   let cadReady = false
   cad.outer.visible = cad.fixed.visible = false
   const updateCADPanel = machinePanel(cad.outer, true)
-  const updateCADGlass = windowSplash(cad.door, [510, 815, -70.7, 1282.7, 557.8])
   cad.ready
     .then(() => {
       cadReady = true
@@ -119,6 +118,7 @@ export function createWorld(
   indicator.renderOrder = 10
 
   let view: View = 'machine'
+  let windowView: WindowSide | undefined
   let dirty = true,
     automated = true
   let transition = 0,
@@ -158,6 +158,8 @@ export function createWorld(
       s.modal.coolant,
       s.auger,
       s.door,
+      s.windows.left.lift,
+      s.windows.right.lift,
       s.powered,
       s.emergency,
       s.status,
@@ -218,7 +220,13 @@ export function createWorld(
     const offset = new T.Vector3()
     const target = new T.Vector3()
     let v, h
-    if (view === 'machine') {
+    if (view === 'machine' && windowView) {
+      const side = windowView === 'left' ? -1 : 1
+      offset.set(side, 0.08, 0.12)
+      target.set(side * 710, 1270, -90)
+      v = 2520
+      h = 2580
+    } else if (view === 'machine') {
       offset.set(0.39, 0.255, 1)
       target.set(-148, 1154, 0)
       v = 2840
@@ -255,7 +263,8 @@ export function createWorld(
     const pos = offset.normalize().multiplyScalar(dist).add(target)
     return { pos, target }
   }
-  function setView(next: View, animate = true) {
+  function setView(next: View, animate = true, side?: WindowSide) {
+    windowView = side
     fromPos.copy(camera.position)
     fromTarget.copy(controls.target)
     view = next
@@ -437,9 +446,8 @@ export function createWorld(
     cad.fixed.visible = cadReady
     base.visible = !cad.outer.visible
     auger.visible = !cad.outer.visible
-    cad.update(s.door * s.door * (3 - 2 * s.door))
     if (cad.outer.visible) updateCADPanel(s)
-    const glass = cadReady ? updateCADGlass(s) && cad.outer.visible : outer.update(s)
+    const glass = cadReady ? cad.update(s) && cad.outer.visible : outer.update(s)
     const hits = jetImpacts(s)
     const drying = work.update(s, hits)
     head.update(s)
@@ -476,6 +484,8 @@ export function createWorld(
         s.wheel,
         s.emergency,
         s.door,
+        s.windows.left.lift,
+        s.windows.right.lift,
         s.probeTriggered,
         s.workProbeMounted,
         s.drumPosition,

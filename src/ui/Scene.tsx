@@ -13,6 +13,9 @@ import {
   Minus,
   Focus,
   DoorClosed,
+  PanelTopOpen,
+  ArrowDown,
+  ArrowUp,
   DoorOpen,
   Route,
   Lightbulb,
@@ -31,7 +34,7 @@ import {
 } from 'lucide-react'
 import type { Pendant } from '../panel/pendant'
 import { createWorld, type World } from '../scene/world'
-import { clock, fmt, pad, workLabel, AXES, type Point } from '../cnc/machine'
+import { clock, fmt, pad, workLabel, AXES, WINDOW_SIDES, type Point, type WindowSide } from '../cnc/machine'
 import type { View } from '../cnc/types'
 import { programTitle } from '../cnc/programs'
 
@@ -115,6 +118,68 @@ function Playback({ s }: Props) {
     </div>
   )
 }
+function SideWindows({ s, move }: { s: Pendant; move: (side: WindowSide) => void }) {
+  const [visible, setVisible] = useState(false)
+  const menu = useRef<HTMLDivElement>(null),
+    toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!visible) return
+    function close(e: PointerEvent) {
+      if (!menu.current?.contains(e.target as Node)) setVisible(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [visible])
+  return (
+    <div
+      ref={menu}
+      className="window-control"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setVisible(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && visible && !e.shiftKey) {
+          e.preventDefault()
+          setVisible(false)
+          toggle.current?.focus()
+        }
+      }}
+    >
+      <button
+        ref={toggle}
+        title="Side windows"
+        aria-label="Side windows"
+        aria-expanded={visible}
+        className={s.windowOpen ? 'access-open' : ''}
+        onClick={() => setVisible(!visible)}
+      >
+        <PanelTopOpen />
+      </button>
+      {visible && (
+        <div className="window-menu soft" role="group" aria-label="Manual side windows">
+          {WINDOW_SIDES.map((side) => {
+            const open = s.windows[side].open
+            return (
+              <button
+                key={side}
+                aria-pressed={open}
+                onClick={() => {
+                  s.toggleWindow(side)
+                  move(side)
+                  setVisible(false)
+                  toggle.current?.focus()
+                }}
+              >
+                {open ? <ArrowDown /> : <ArrowUp />} {open ? 'Close' : 'Open'} {side} window
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Scene({ s }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const world = useRef<World | null>(null)
@@ -128,6 +193,8 @@ export function Scene({ s }: Props) {
     const container = host.current!
     const action = (what: string) => {
       if (what === 'door') s.toggleDoor()
+      else if (what === 'left-window') s.toggleWindow('left')
+      else if (what === 'right-window') s.toggleWindow('right')
       else if (what === 'panel') s.open('screen')
       else if (what === 'keypad') s.open('keypad')
     }
@@ -307,6 +374,9 @@ export function Scene({ s }: Props) {
           >
             {s.doorOpen ? <DoorOpen /> : <DoorClosed />}
           </button>
+          {s.view === 'machine' && (
+            <SideWindows s={s} move={(side) => world.current?.setView('machine', true, side)} />
+          )}
           <button
             title="Toolpath (F3)"
             aria-label="Toolpath"

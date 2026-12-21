@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowLift } from './accessGeometry'
 import type { Controller } from '../cnc/controller'
 import {
   CHAMBER,
@@ -102,7 +103,7 @@ export function enclosureDebris(parent: T.Group, part: T.Group) {
       if (!p.active) continue
       const steps = Math.max(1, Math.ceil(dt / 0.008))
       for (let i = 0; i < steps; i++) {
-        const hit = stepChip(p, dt / steps, s.door)
+        const hit = stepChip(p, dt / steps, s.door, s.windows)
         if (hit) {
           impacts.push({ ...hit, wet: 0, spin: p.spin, size: p.size })
           p.active = false
@@ -113,6 +114,8 @@ export function enclosureDebris(parent: T.Group, part: T.Group) {
           p.y <= CHAMBER.floor ||
           p.age > 2.4 ||
           p.z > CHAMBER.front + 88 ||
+          p.x > CHAMBER.right + 88 ||
+          p.x < CHAMBER.left - 88 ||
           p.y > CHAMBER.ceiling
         ) {
           p.active = false
@@ -142,9 +145,10 @@ export function enclosureDebris(parent: T.Group, part: T.Group) {
       if (!shell && hit.surface !== 'rear' && hit.surface !== 'tray') continue
       if (hit.surface === 'rear' && hit.x < -300 && hit.y > 1372) continue
       const dx = hit.surface === 'door' ? (hit.doorOffset ?? 0) - doorTravel(s.door) : 0
+      const dy = hit.windowSide ? windowLift(s.windows[hit.windowSide].lift) - (hit.liftOffset ?? 0) : 0
       obj.position.set(
         hit.x + dx + hit.normal[0] * 0.9,
-        hit.y + hit.normal[1] * 0.9,
+        hit.y + dy + hit.normal[1] * 0.9,
         hit.z + hit.normal[2] * 0.9,
       )
       normal.set(...hit.normal)

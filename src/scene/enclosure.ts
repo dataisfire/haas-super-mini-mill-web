@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { windowWetness } from './flow'
-import { SMM } from '../cnc/machine'
+import { SMM, type WindowSide } from '../cnc/machine'
+import { FRONT, GLASS, SIDE, doorTravel, windowLift } from './accessGeometry'
 import {
   group,
   box,
@@ -33,7 +34,7 @@ function shadowBelow(g: T.Group, w: number, h: number, x: number, y: number, z: 
   })
   return decal(g, map, w, h, x, y - h / 2, z, false)
 }
-function windowFilm(g: T.Group, x: number, y: number, z: number, w: number, h: number) {
+function windowFilm(g: T.Group, x: number, y: number, z: number, w: number, h: number, manual = false) {
   const map = canvasMap(512, 512, (c) => {
     const edge = c.createRadialGradient(252, 249, 145, 252, 249, 335)
     edge.addColorStop(0, '#22476200')
@@ -54,6 +55,8 @@ function windowFilm(g: T.Group, x: number, y: number, z: number, w: number, h: n
     ].forEach(([a, b]) => shine.addColorStop(Number(a), String(b)))
     c.fillStyle = shine
     c.fillRect(0, 0, 512, 512)
+    // The side glass slides above the roof, out of the header's shadow.
+    if (manual) return
     const seal = c.createLinearGradient(0, 0, 0, 80)
     seal.addColorStop(0, '#04151c99')
     seal.addColorStop(1, '#19202b00')
@@ -70,8 +73,8 @@ const leftEdge = -1005,
   rightEdge = 790
 const front = layout.spindleDepth,
   rear = front - layout.shellDepth
-const doorL = -355,
-  doorR = doorL + layout.doorOpening + 72
+const doorL = FRONT.left,
+  doorR = FRONT.right
 
 function tank(g: T.Group) {
   // 45-gallon external roll-out tank, sloped front, casters and filters.
@@ -207,29 +210,14 @@ function side(g: T.Group, sign: number) {
   panel.rotation.y = (sign * Math.PI) / 2
   const { windowBottom: lo, windowTop: hi, shellDepth: d, shellHeight: h } = layout
   const cy = (lo + hi) / 2
-  // Tall side glazing and guides. The optional automatic lift isn't driven.
+  // The manual sash and tracks attach separately after batching the walls.
   box(panel, m.enamel, d, lo - 701, 28, 0, (701 + lo) / 2, 0, 3)
   box(panel, m.enamel, d, h - hi, 28, 0, (hi + h) / 2, 0, 4)
   for (const n of [-1, 1]) {
-    const w = (d - 583) / 2
+    const w = (d - layout.windowWidth) / 2
     box(panel, m.enamel, w, hi - lo + 3, 28, (n * (d - w)) / 2, cy, 0, 3)
-    box(panel, m.satin, 16, hi - lo + 12, 32, n * 296, cy, 1, 2)
-    box(panel, m.rubber, 10, hi - lo, 20, n * 286, cy, 6, 2)
     for (const y of [728, 950, 1312, 1620, 1753]) bolt(panel, n * (d / 2 - 24), y, 15)
   }
-  box(panel, m.glass, 567, hi - lo, 9, 0, cy, 4, 2)
-  windowFilm(panel, 0, cy, 10, 567, hi - lo)
-  for (const y of [lo, hi]) box(panel, m.satin, 590, 17, 18, 0, y, 13, 2)
-  // Bottom lift handle and side trim.
-  box(panel, m.enamel, 548, 52, 18, 0, lo + 49, 16, 3)
-  tube(panel, m.satin, 10, [
-    [-75, lo + 52, 20],
-    [-70, lo + 52, 61],
-    [70, lo + 52, 61],
-    [75, lo + 52, 20],
-  ])
-  box(panel, m.enamel, 352, 55, 41, 0, hi + 87, 24, 3)
-  for (const n of [-1, 1]) bolt(panel, n * 151, hi + 88, 46)
   box(panel, m.wall, d, 12, 38, 0, h - 7, 0, 2)
   // Top panel with a central cutout for the moving head and SMTC.
   if (sign > 0) {
@@ -252,20 +240,16 @@ function frontSides(g: T.Group) {
   ]) {
     const x = (a + b) / 2,
       w = b - a
-    box(g, m.enamel, w, h - 702, 41, x, (h + 702) / 2, front - 21, 4)
+    box(g, m.enamel, w, h - 702, 21, x, (h + 702) / 2, front - 11, 4)
     box(g, m.enamel, w, 120, 76, x, 684, front - 41, 3)
     for (const px of [a + 23, b - 23]) {
       for (const y of [780, 1334, 1736]) bolt(g, px, y, front, 4)
     }
-    box(g, m.wall, 8, h - 707, 47, b === doorL ? b - 3 : a + 3, (h + 707) / 2, front - 28, 2)
+    box(g, m.wall, 8, h - 707, 23, b === doorL ? b - 3 : a + 3, (h + 707) / 2, front - 13, 2)
   }
   const cx = (doorL + doorR) / 2,
     w = doorR - doorL
-  box(g, m.carbon, w, 278, 85, cx, 697, front - 39, 4)
-  box(g, m.satin, w, 32, 113, cx, 836, front - 49, 2)
-  box(g, m.gunmetal, w, 9, 68, cx, 856, front - 53, 1)
-  box(g, m.carbon, w, 45, 83, cx, h - 24, front - 49, 3)
-  box(g, m.base, w + 4, 8, 95, cx, h - 49, front - 56, 2)
+  box(g, m.carbon, w, 267, 85, cx, 691.5, front - 39, 4)
   box(g, m.dark, w, 21, 286, cx, h - 12, front - 143, 3)
   for (const x of [doorL + 25, cx, doorR - 25]) bolt(g, x, h - 21, front - 5)
   box(g, m.carbon, 62, 72, 79, 213, h + 28, front - 43, 4)
@@ -367,44 +351,192 @@ function frontSides(g: T.Group) {
   cylinder(g, m.satin, 9, 89, 409, 964, 745)
 }
 
+// Share the earlier manual access-window styling between the fallback and
+// the STEP enclosure. The pane, clamp, handle and reflections lift together.
+function sideWindow(parent: T.Group, side: WindowSide, cad: boolean) {
+  const { sign, face, center } = SIDE[side]
+  const wall = cad ? face : sign > 0 ? rightEdge : leftEdge
+  const panel = group(parent, wall, 0, cad ? center : (front + rear) / 2)
+  panel.rotation.y = (sign * Math.PI) / 2
+  const guides = group(panel)
+  const { width: w, bottom: lo, top: hi, offset, blankHeight: h, blankWidth: blank, thickness: t } = SIDE
+  const cy = (hi + lo) / 2
+  // Two U guides grip the margins of the larger STEP-sized blank. Leave
+  // the middle of the channel open all the way to the upper stop.
+  for (const n of [-1, 1]) {
+    const edge = n * (blank / 2 + 5)
+    box(guides, m.satin, 8, hi - lo + 233, 33, edge, cy + 95, 16.5, 1.5)
+    box(
+      guides,
+      m.enamel,
+      blank / 2 - w / 2 + 6,
+      hi - lo + 233,
+      6,
+      n * ((blank + w) / 4 + 3),
+      cy + 95,
+      30,
+      1.2,
+    )
+    box(guides, m.satin, 11, hi - lo + 15, 4, n * (w / 2 + 5.5), cy, 35, 1)
+    box(guides, m.rubber, 9, hi - lo, 4, n * (w / 2 - 4.5), cy, 29, 1)
+    for (const y of [lo + 14, cy, hi - 14, hi + 182]) bolt(guides, n * (w / 2 + 22), y, 33, 3.6)
+    // Latch body and keeper are outboard of the sash's travel.
+    box(guides, m.carbon, 15, 38, 19, edge + n * 10, hi + 12, 14, 2)
+    bolt(guides, edge + n * 10, hi + 12, 24, 4)
+  }
+  box(guides, m.satin, blank + 14, 12, 32, 0, lo - SIDE.overlap - 6, 16, 1.5)
+  box(guides, m.rubber, w, 9, 13, 0, lo - 4.5, 8, 1)
+  box(guides, m.rubber, w, 7, 3, 0, hi + 3.5, 16, 1)
+  box(guides, m.satin, w + 5, 13, 3, 0, hi + 13.5, 16, 1.5)
+  // A fixed valance hides the top overlap while letting the sash lift behind it.
+  box(guides, m.enamel, w, 210, 6, 0, hi + 105, 30, 1.5)
+  box(guides, m.satin, w, 10, 5, 0, hi + 5, 35, 1)
+  box(guides, m.enamel, 352, 55, 7, 0, hi + 87, 36.5, 3)
+  for (const n of [-1, 1]) bolt(guides, n * 151, hi + 88, 40, 4)
+  batch(guides)
+  const pane = group(panel)
+  pane.name = side + ' manual side window'
+  pane.userData.action = side + '-window'
+  const bottom = lo - SIDE.overlap,
+    mid = bottom + h / 2
+  box(pane, m.glass, blank, h, t, 0, mid, offset, 1.5)
+  windowFilm(pane, 0, mid, offset + t / 2 + 0.5, blank - 2, h - 2, true)
+  box(pane, m.satin, blank, 10, 6, 0, bottom + h + 5, offset, 1.5)
+  for (const n of [-1, 1]) box(pane, m.gunmetal, 4, h, 5.5, n * (blank / 2 - 2), mid, offset, 0.8)
+  // Original low pull and painted lift rail, fastened to the outside.
+  box(pane, m.enamel, 548, 52, 16, 0, lo + SIDE.pullTop - 26, offset + t / 2 + 8, 3)
+  for (const n of [-1, 1]) {
+    bolt(pane, n * 252, lo + 49, offset + t / 2 + 16, 4)
+    cylinder(pane, m.gunmetal, 13, 4, n * 75, lo + 52, offset + 20).rotation.x = Math.PI / 2
+  }
+  tube(pane, m.satin, 10, [
+    [-75, lo + 52, offset + 21],
+    [-75, lo + 52, offset + 47],
+    [-65, lo + 52, offset + 60],
+    [65, lo + 52, offset + 60],
+    [75, lo + 52, offset + 47],
+    [75, lo + 52, offset + 21],
+  ])
+  batch(pane)
+  return pane
+}
+
 function makeDoor(parent: T.Group) {
   const d = group(parent)
-  const x = (doorL + doorR) / 2,
-    z = front - 82
-  // Single sliding door. Latch and pull handle stay at its right edge.
-  box(d, m.glass, 486, 732, 12, x, 1292, z)
-  windowFilm(d, x, 1292, z + 8, 482, 718)
+  d.name = 'Front sliding door'
+  const { left, right, back, face, bottom, top } = FRONT
+  const { x, y, z, width: w, height: h, blankWidth, blankHeight, thickness } = GLASS
+  const height = top - bottom,
+    mid = (top + bottom) / 2
+  const coverDepth = face - z - thickness
+  // The 517 x 827 mm blank sits behind the dark reveal. The visible
+  // opening is also the exact footprint of the moving wet-glass layer.
+  box(d, m.glass, blankWidth, blankHeight, thickness, x, y, z + thickness / 2, 1)
+  windowFilm(d, x, y, z + thickness + 0.6, w, h)
   for (const n of [-1, 1]) {
-    box(d, m.dark, 76, 896, 54, x + n * 276, 1299, z, 4)
-    box(d, m.rubber, 13, 767, 30, x + n * 235, 1291, z + 10, 3)
-    for (const y of [889, 1115, 1475, 1719]) bolt(d, x + n * 270, y, z + 29, 4)
+    const edge = n < 0 ? left - FRONT.overlap : right
+    const inner = x + n * (w / 2 + 11)
+    const outer = x + n * (blankWidth / 2 + 1)
+    box(
+      d,
+      m.dark,
+      Math.abs(edge - inner),
+      height,
+      coverDepth,
+      (inner + edge) / 2,
+      mid,
+      face - coverDepth / 2,
+      3,
+    )
+    box(
+      d,
+      m.dark,
+      Math.abs(edge - outer),
+      height,
+      z + thickness - back,
+      (outer + edge) / 2,
+      mid,
+      (z + thickness + back) / 2,
+      2,
+    )
+    box(d, m.rubber, 11, h + 22, 8, x + n * (w / 2 + 5.5), y, z + thickness + 4, 1.5)
+    for (const yy of [889, 1115, 1475, 1719]) bolt(d, x + n * 272, yy, face, 4)
+    const end = n < 0 ? bottom : top
+    const glassEdge = y + n * (h / 2 + 11)
+    const rearEdge = y + n * (blankHeight / 2 + 1)
+    box(
+      d,
+      m.dark,
+      w + 22,
+      Math.abs(end - glassEdge),
+      coverDepth,
+      x,
+      (glassEdge + end) / 2,
+      face - coverDepth / 2,
+      3,
+    )
+    box(
+      d,
+      m.dark,
+      blankWidth + 2,
+      Math.abs(end - rearEdge),
+      z + thickness - back,
+      x,
+      (end + rearEdge) / 2,
+      (z + thickness + back) / 2,
+      2,
+    )
+    box(d, m.rubber, w, 11, 8, x, y + n * (h / 2 + 5.5), z + thickness + 4, 1.5)
   }
-  for (const y of [895, 1695]) {
-    box(d, m.dark, 540, 86, 54, x, y, z, 5)
-    box(d, m.rubber, 479, 11, 26, x, y + (y < 1100 ? 45 : -45), z + 7, 2)
-  }
-  box(d, m.carbon, 13, 881, 23, doorR - 8, 1296, z + 20, 2)
-  const handle = doorR - 45
-  for (const y of [990, 1304]) {
-    cylinder(d, m.carbon, 27, 21, handle, y, z + 32).rotation.x = Math.PI / 2
-    cylinder(d, m.chrome, 22, 12, handle, y, z + 49).rotation.x = Math.PI / 2
+  box(d, m.carbon, 6, height - 9, 3, right - 4, mid, face + 1.5, 1)
+  const handle = right - FRONT.pullInset
+  for (const yy of [990, 1304]) {
+    cylinder(d, m.carbon, FRONT.pullRadius, 13, handle, yy, face + 6.5).rotation.x = Math.PI / 2
+    cylinder(d, m.chrome, 22, 12, handle, yy, face + 19).rotation.x = Math.PI / 2
   }
   tube(d, m.chrome, 16, [
-    [handle, 990, z + 42],
-    [handle, 990, z + 108],
-    [handle, 1022, z + 141],
-    [handle, 1100, z + 141],
-    [handle, 1250, z + 141],
-    [handle, 1290, z + 129],
-    [handle, 1304, z + 98],
-    [handle, 1304, z + 43],
+    [handle, 990, face + 24],
+    [handle, 990, face + 70],
+    [handle, 1022, face + 103],
+    [handle, 1100, face + 103],
+    [handle, 1250, face + 103],
+    [handle, 1290, face + 91],
+    [handle, 1304, face + 60],
+    [handle, 1304, face + 24],
   ])
   batch(d)
   d.userData.action = 'door'
   return d
 }
 
-export function windowSplash(door: T.Group, frame?: [number, number, number, number, number]) {
+export function accessPanels(parent: T.Group, cad: boolean) {
+  const guides = group(parent)
+  const w = FRONT.right - FRONT.left,
+    x = GLASS.x
+  box(guides, m.satin, w, 21, 109, x, 835.5, 541.5, 2)
+  box(guides, m.gunmetal, w, 6, 71, x, 849, 544, 1)
+  box(guides, m.carbon, w, 31, 90, x, 1759.5, 550, 3)
+  box(guides, m.base, w, 6, 88, x, 1741, 550, 1)
+  for (const px of [FRONT.left + 25, x, FRONT.right - 25]) bolt(guides, px, 1758, 595, 4)
+  batch(guides)
+  const door = makeDoor(parent)
+  const left = sideWindow(parent, 'left', cad)
+  const right = sideWindow(parent, 'right', cad)
+  const splash = windowSplash(door)
+  return {
+    door,
+    left,
+    right,
+    update(s: MachineState) {
+      door.position.x = -doorTravel(s.door)
+      left.position.y = windowLift(s.windows.left.lift)
+      right.position.y = windowLift(s.windows.right.lift)
+      return splash(s)
+    },
+  }
+}
+
+function windowSplash(door: T.Group) {
   // Accumulated spray moves with the door. Generate the droplet mask once,
   // then change its opacity without uploading textures at every frame.
   const map = canvasMap(512, 768, (c) => {
@@ -433,7 +565,7 @@ export function windowSplash(door: T.Group, frame?: [number, number, number, num
       c.fill()
     }
   })
-  const f = frame ?? [458, 705, (doorL + doorR) / 2, 1292, front - 73]
+  const f = [GLASS.width, GLASS.height, GLASS.x, GLASS.y, GLASS.z + GLASS.thickness + 1]
   const drops = decal(door, map, f[0], f[1], f[2], f[3], f[4], false)
   drops.renderOrder = 1
   const streak = canvasMap(24, 128, (c) => {
@@ -483,7 +615,7 @@ export function windowSplash(door: T.Group, frame?: [number, number, number, num
       clean = s.cleanup
       wet = drain = 0
     }
-    const flow = s.modal.coolant && !s.isGraphics && s.powered && !s.emergency && !s.doorOpen
+    const flow = s.modal.coolant && !s.isGraphics && s.powered && !s.emergency && !s.accessOpen
     wet = windowWetness(wet, flow, dt)
     trails.visible = wet > 0.02
     if (trails.visible) {
@@ -602,16 +734,13 @@ export function enclosure(parent: T.Group) {
   contact(g, 2670, 2140, 0, 4, -30, 0.34, 0.61)
   contact(g, 1890, 1450, 0, 5, 80, 0.65, 0.38)
   contact(g, 1490, 1100, 0, 5, -680, 0.38, 0.36)
-  const door = makeDoor(g)
-  const splash = windowSplash(door)
+  const access = accessPanels(g, false)
   const update = machinePanel(g)
   return {
     group: g,
     update(s: MachineState) {
-      const t = s.door * s.door * (3 - 2 * s.door)
-      door.position.x = -layout.doorOpening * t
       if (g.visible) update(s)
-      return splash(s) && g.visible
+      return access.update(s) && g.visible
     },
   }
 }

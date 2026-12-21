@@ -61,6 +61,7 @@ export const SMM = {
     headHeight: 2285,
     changerHeight: 2150,
     doorOpening: 533,
+    windowWidth: 583,
     windowBottom: 743,
     windowTop: 1505,
     drumDiameter: 641,
@@ -71,6 +72,8 @@ export const SMM = {
     armSwing: 341,
   },
 } as const
+export const WINDOW_SIDES = ['left', 'right'] as const
+export type WindowSide = (typeof WINDOW_SIDES)[number]
 export type SpindleRating = typeof SMM.maxRpm | typeof SMM.optionalRpm
 export const TOOL_COUNT = SMM.pockets + 1
 export const SLOT_CENTERS = Array.from(

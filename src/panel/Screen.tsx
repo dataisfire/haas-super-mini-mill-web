@@ -612,7 +612,7 @@ function PaneContent({ s }: Props) {
       <Data
         rows={[
           ['Axis reference', s.homed ? 'OK' : 'NOT ZEROED'],
-          ['Door', s.doorOpen ? 'OPEN' : 'CLOSED'],
+          ['Access', s.accessOpen ? 'OPEN' : 'CLOSED'],
           ['Air / tank', fmt(s.utilities.air, 0) + ' psi · ' + fmt(s.utilities.tank, 1) + ' L'],
           ['Lube (axis / spindle)', fmt(s.utilities.axis, 0) + '% · ' + fmt(s.utilities.spindle, 0) + '%'],
           ['Servo', s.ok ? 'ENABLED' : 'OFF'],
@@ -741,7 +741,7 @@ export function Screen({ s, expanded = false }: Props & { expanded?: boolean }) 
         <Monitor s={s} />
         <div className="lcd-icons">
           <span>
-            <LockKeyhole /> {s.doorOpen ? 'Door Open' : 'Locked'}
+            <LockKeyhole /> {s.windowOpen ? 'Window Open' : s.accessOpen ? 'Door Open' : 'Locked'}
           </span>
           <span>
             {s.running ? <CirclePlay /> : s.status === 'hold' ? <CirclePause /> : <Square />}

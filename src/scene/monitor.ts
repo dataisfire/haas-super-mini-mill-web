@@ -64,7 +64,8 @@ export function cabinetMonitor() {
       p.x,
       p.y,
       p.z,
-      s.doorOpen,
+      s.accessOpen,
+      s.windowOpen,
       s.parts,
       s.message,
       Math.floor(s.elapsed),
@@ -128,7 +129,11 @@ export function cabinetMonitor() {
     text(clock(s.elapsed), 477, 341, 20)
     text('Parts  ' + s.parts, 477, 370)
     bar(
-      s.status.toUpperCase() + '   ' + (s.doorOpen ? 'DOOR OPEN' : 'LOCKED') + '   ' + (s.message || ''),
+      s.status.toUpperCase() +
+        '   ' +
+        (s.windowOpen ? 'WINDOW OPEN' : s.accessOpen ? 'DOOR OPEN' : 'LOCKED') +
+        '   ' +
+        (s.message || ''),
       4,
       397,
       632,

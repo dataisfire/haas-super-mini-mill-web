@@ -1,10 +1,19 @@
-import { clamp, SMM, type Blank } from '../cnc/machine'
+import { clamp, type Blank, type WindowSide } from '../cnc/machine'
+import type { Controller } from '../cnc/controller'
+import { FRONT, GLASS, SIDE, doorTravel, windowLift } from './accessGeometry'
+export { GLASS, doorTravel } from './accessGeometry'
 
-// World millimetres, with Y upward and the spindle on the XZ origin.
-// The window is on the moving door, ahead of the fixed front panels.
-export const CHAMBER = { left: -975, right: 770, rear: -409, front: 554, floor: 475, ceiling: 1760 } as const
-export const GLASS = { x: -70.748, y: 1282.705, z: 633.641, width: 517, height: 827 } as const
-export const doorTravel = (open: number) => SMM.layout.doorOpening * open * open * (3 - 2 * open)
+// Inner glass faces in world millimetres. Account for the adjacent fixed
+// sheet separately, since the glazing sits on the outside of the side wall.
+const recess = SIDE.offset - SIDE.thickness / 2
+export const CHAMBER = {
+  left: SIDE.left.face - recess,
+  right: SIDE.right.face + recess,
+  rear: -409,
+  front: FRONT.fixed,
+  floor: 475,
+  ceiling: 1760,
+} as const
 export type FlyingChip = { x: number; y: number; z: number; vx: number; vy: number; vz: number }
 export type WallImpact = {
   x: number
@@ -13,6 +22,8 @@ export type WallImpact = {
   normal: [number, number, number]
   surface: 'side' | 'rear' | 'door' | 'front' | 'tray'
   doorOffset?: number
+  windowSide?: WindowSide
+  liftOffset?: number
 }
 
 export function chipLaunch(
@@ -49,7 +60,12 @@ export function chipLaunch(
 
 // Choose the first intersection, including diagonal corner strikes. Keep the
 // impact in the frame of the surface so a mark follows its sliding door.
-export function stepChip(p: FlyingChip, seconds: number, door = 0): WallImpact | undefined {
+export function stepChip(
+  p: FlyingChip,
+  seconds: number,
+  door = 0,
+  windows?: Controller['windows'],
+): WallImpact | undefined {
   const ox = p.x,
     oy = p.y,
     oz = p.z
@@ -62,7 +78,7 @@ export function stepChip(p: FlyingChip, seconds: number, door = 0): WallImpact |
   p.z += dz
   let best = Infinity,
     hit: WallImpact | undefined
-  function offer(t: number, surface: WallImpact['surface'], normal: WallImpact['normal']) {
+  function offer(t: number, surface: WallImpact['surface'], normal: WallImpact['normal'], side?: WindowSide) {
     if (t < 0 || t > 1 || t >= best) return
     const x = ox + t * dx,
       y = oy + t * dy,
@@ -71,9 +87,30 @@ export function stepChip(p: FlyingChip, seconds: number, door = 0): WallImpact |
     best = t
     hit = { x, y, z, normal, surface }
     if (surface === 'door') hit.doorOffset = doorTravel(door)
+    if (side) {
+      hit.windowSide = side
+      hit.liftOffset = windowLift(windows?.[side].lift ?? 0)
+    }
   }
-  if (dx < 0) offer((CHAMBER.left - ox) / dx, 'side', [1, 0, 0])
-  if (dx > 0) offer((CHAMBER.right - ox) / dx, 'side', [-1, 0, 0])
+  if (dx) {
+    const name = dx > 0 ? 'right' : 'left'
+    const { center, face, sign } = SIDE[name]
+    const fixedT = (face - sign * 1.9 - ox) / dx,
+      glassT = (CHAMBER[name] - ox) / dx
+    const y = oy + dy * fixedT
+    if (y < SIDE.bottom || y > SIDE.top || Math.abs(oz + dz * fixedT - center) > SIDE.width / 2) {
+      offer(fixedT, 'side', [-sign, 0, 0])
+    } else {
+      const h = oy + dy * glassT
+      if (
+        h >= SIDE.bottom - SIDE.overlap + windowLift(windows?.[name].lift ?? 0) &&
+        h <= SIDE.top &&
+        Math.abs(oz + dz * glassT - center) <= SIDE.blankWidth / 2
+      ) {
+        offer(glassT, 'side', [-sign, 0, 0], name)
+      }
+    }
+  }
   if (dz < 0) {
     const middle = Math.abs(ox + dx * ((-360 - oz) / dz)) < 300
     offer(((middle ? -360 : CHAMBER.rear) - oz) / dz, 'rear', [0, 0, 1])
@@ -81,12 +118,25 @@ export function stepChip(p: FlyingChip, seconds: number, door = 0): WallImpact |
     const t = (CHAMBER.front - oz) / dz,
       x = ox + t * dx,
       y = oy + t * dy
-    if (x < -353 || x > 250 || y < 825) offer(t, 'front', [0, 0, -1])
-    else {
-      const glassT = (GLASS.z - oz) / dz,
-        localX = ox + glassT * dx + doorTravel(door)
-      if (localX >= -386 && localX <= 283) offer(glassT, 'door', [0, 0, -1])
-    }
+    if (x < FRONT.left || x > FRONT.right || y < FRONT.bottom || y > FRONT.top) offer(t, 'front', [0, 0, -1])
+    // Test the rear frame and glass independently of the stationary face.
+    // An open door can still intercept a chip inside the left pocket.
+    const shift = doorTravel(door)
+    const frameT = (FRONT.back - oz) / dz,
+      fx = ox + dx * frameT + shift,
+      fy = oy + dy * frameT
+    const onGlass = (x: number, y: number) =>
+      Math.abs(x - GLASS.x) <= GLASS.blankWidth / 2 && Math.abs(y - GLASS.y) <= GLASS.blankHeight / 2
+    if (
+      fx >= FRONT.left - FRONT.overlap &&
+      fx <= FRONT.right &&
+      fy >= FRONT.bottom &&
+      fy <= FRONT.top &&
+      !onGlass(fx, fy)
+    )
+      offer(frameT, 'door', [0, 0, -1])
+    const glassT = (GLASS.z - oz) / dz
+    if (onGlass(ox + dx * glassT + shift, oy + dy * glassT)) offer(glassT, 'door', [0, 0, -1])
   }
   if (dy < 0) {
     // The two stainless trays slope towards the center trough.
@@ -118,5 +168,11 @@ export function washMark(hit: WallImpact, wetSeconds: number, auger: number, dt:
   }
   if (wetSeconds <= 0) return false
   hit.y -= dt * (hit.surface === 'door' ? 16 : 6)
-  return wetSeconds >= (hit.surface === 'door' ? 9 : 18) || hit.y < CHAMBER.floor
+  const bottom =
+    hit.surface === 'door'
+      ? FRONT.bottom
+      : hit.windowSide
+        ? SIDE.bottom - SIDE.overlap + (hit.liftOffset ?? 0)
+        : CHAMBER.floor
+  return wetSeconds >= (hit.surface === 'door' || hit.windowSide ? 9 : 18) || hit.y < bottom
 }

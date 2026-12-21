@@ -659,11 +659,11 @@ export class Pendant extends Controller {
         key === 'LEFT' || key === 'RIGHT',
       )
     } else if (key.startsWith('CHIP')) {
-      if (!this.ok || this.doorOpen) return this.inform('Check the door and machine status.')
+      if (!this.ok || this.accessOpen) return this.inform('Check the door and machine status.')
       this.auger = key === 'CHIP FWD' ? 1 : key === 'CHIP REV' ? -1 : 0
     } else if (key === 'JOG LOCK') {
-      if (this.mode !== 'JOG' || !this.ok || this.doorOpen)
-        return this.inform('Close the door and select HANDLE JOG.')
+      if (this.mode !== 'JOG' || !this.ok || this.accessOpen)
+        return this.inform('Close the door and windows and select HANDLE JOG.')
       this.jogLock = !this.jogLock
       if (!this.jogLock) this.releaseAxis()
     } else if (/^[+-][XYZ]$/.test(key)) {

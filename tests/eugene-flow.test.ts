@@ -46,14 +46,14 @@ test('A drained pocket, a jaw and the slot support spray at distinct heights', (
   assert.equal(windowWetness(wet, false, 45), 0)
 })
 test('An open doorway has no invisible glass, a partially open pane takes its marks along', () => {
-  const chip = () => ({ x: 0, y: 1100, z: CHAMBER.front - 5, vx: 0, vy: 0, vz: 3500 })
+  const chip = () => ({ x: 0, y: 1100, z: GLASS.z - 5, vx: 0, vy: 0, vz: 3500 })
   assert.equal(stepChip(chip(), 0.03, 1), undefined)
   const hit = stepChip(chip(), 0.03, 0.37)!
   assert.equal(hit.surface, 'door')
   assert.equal(hit.doorOffset, doorTravel(0.37))
   assert.equal(hit.z, GLASS.z)
   assert.equal(stepChip({ ...chip(), x: 308 }, 0.03, 1)?.surface, 'front')
-  const corner = stepChip({ ...chip(), x: CHAMBER.right - 30, vx: 2900 }, 0.03, 0)!
+  const corner = stepChip({ ...chip(), x: CHAMBER.right - 30, z: CHAMBER.front - 5, vx: 2900 }, 0.03, 0)!
   assert.equal(corner.surface, 'front')
   assert.ok(!washMark(hit, 0, 0, 1))
   assert.ok(washMark(hit, 10, 0, 0.1))

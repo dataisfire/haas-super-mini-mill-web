@@ -382,6 +382,31 @@ main {
   width: 18px;
   height: 18px;
 }
+.window-control {
+  position: relative;
+}
+.window-menu {
+  position: absolute;
+  right: calc(100% + 9px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px;
+  min-width: 182px;
+  display: grid;
+  gap: 3px;
+}
+.window-control .window-menu button {
+  width: 100%;
+  min-height: 34px;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 9px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tool-stack .access-open,
+.tool-stack [aria-expanded='true'],
 .tool-stack [aria-pressed='true'] {
   color: #1765ae;
   background: #e7f1fd;
