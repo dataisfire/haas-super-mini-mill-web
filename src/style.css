@@ -244,7 +244,7 @@ main {
   height: 100%;
   min-width: 0;
   user-select: none;
-  container-type: inline-size;
+  container-type: size;
 }
 .world {
   position: absolute;

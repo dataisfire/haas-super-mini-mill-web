@@ -261,6 +261,18 @@ Manufacturer geometry attributed to Haas Automation. See src/scene/cad/README.md
 
 ------------------------------------------------------------
 
+Haas Super Mini Mill manufacturer CAD geometry
+
+Simplified from smm_solid_models_01_2024_Rev_2.STEP, supplied in smm_solid_models_01_2024.zip. Manufacturer geometry attributed to Haas Automation. See src/scene/cad/README.md for conversion details.
+
+------------------------------------------------------------
+
+Eugene’s Super Mini Mill simulator
+
+Reference https://super-mini-mill-sim.vercel.app/ supplied as mini-mill-main.zip. The VPS interface and generators, tooling catalogue and models, and flood coolant hardware and presentation incorporate work from that reference. See docs/eugene-integration.md and docs/doors-coolant-review.md for details.
+
+------------------------------------------------------------
+
 occt-import-js 0.0.23 https://github.com/kovacsv/occt-import-js
 
 ------------------------------------------------------------

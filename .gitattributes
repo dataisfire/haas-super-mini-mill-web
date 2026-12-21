@@ -8,3 +8,4 @@ src/**/*.md text eol=lf
 *.css text eol=lf
 *.html text eol=lf
 *.json text eol=lf
+public/third-party.txt text eol=lf

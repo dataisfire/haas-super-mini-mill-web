@@ -468,6 +468,48 @@ async function mobile() {
   assert.match(await page.locator('.mounted strong').innerText(), /Steel.*160 × 100 × 36/)
   await tap('Cancel')
   await tap('Machine')
+  await page.locator('.speed select').selectOption('0.25')
+  await tap('Side windows')
+  await tap('Open right window')
+  await waitStatus(page, 'Window open')
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [366, 740],
+    [486, 800],
+    [621, 820],
+    [700, 716],
+    [768, 1024],
+    [956, 720],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const fits = await page.locator('.app-header').evaluate((header) => {
+      const pill = header.querySelector('.state').getBoundingClientRect()
+      const nav = header.querySelector('.utilities').getBoundingClientRect()
+      return (
+        pill.bottom <= header.getBoundingClientRect().bottom &&
+        pill.right < nav.left &&
+        nav.right <= innerWidth
+      )
+    })
+    assert.ok(fits, 'Clipped header with the right window raised at ' + width)
+    const covered = await page.locator('.view-tools button').evaluateAll((buttons) =>
+      buttons
+        .filter((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect()
+          return !button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        })
+        .map((button) => button.getAttribute('aria-label')),
+    )
+    assert.deepEqual(covered, [], 'Covered controls at ' + width + '×' + height)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Side windows')
+  await tap('Close right window')
+  await waitStatus(page, 'Ready')
+  await page.locator('.speed select').selectOption('1')
+  console.log('Touch window controls and header clearance passed at nine widths')
   await tap('Expand keypad')
   const modal = page.getByRole('dialog')
   await labeled(modal, 'HANDLE JOG').tap()

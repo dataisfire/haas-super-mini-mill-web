@@ -24,6 +24,8 @@ The unit suite contains 283 passing tests including layered STEP import, undercu
 | Enclosure | CAD opening widths and levels, front and side travel past fixed surfaces, chip impacts on moving panes, stream origin at each nozzle rim and clearance envelope coverage |
 | Runtime | Real WebGL 2 rendering, no page errors or unexpected network requests, offline HTML and local production build |
 
+The [mobile comparisons](changes/mobile-access.png) show the window status, Guide, zoom controls, Work light and playback speed. The touch test opens the right window at 0.25×, checks the header bounds at nine widths from 320 to 1,024 pixels and checks which control receives a tap at the center of every camera button.
+
 Browser automation uses installed Google Chrome with WebGL 2. Audible speaker output and other browser engines were not manually certified.
 
 The browser suite covers viewports of 1440 × 900, 1280 × 720, 390 × 844, 375 × 667, 768 × 1024, 1024 × 768, 844 × 390 and 667 × 375 pixels.

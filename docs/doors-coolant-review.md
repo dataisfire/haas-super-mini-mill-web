@@ -1,6 +1,6 @@
 # Super Mini Mill | Enclosure and flood coolant review
 
-[11 circled comparisons](changes/doors-coolant.png) · [Access controls](changes/doors-coolant-details.png) · [Operating instructions](operation.md#doors-and-windows)
+[11 circled comparisons](changes/doors-coolant.png) · [Access controls](changes/doors-coolant-details.png) · [Mobile comparisons](changes/mobile-access.png) · [Operating instructions](operation.md#doors-and-windows)
 
 The `eugene-doors-coolant-preview` branch combines the dark door and manual window styling from `3947f7c` with Eugene’s flood hardware and the January 2024 Super Mini Mill shell. The gold images show the previous integration at `c0fb6b8`. The teal images show this update.
 
@@ -36,6 +36,13 @@ $env:CHROME_CHANNEL = 'chrome'
 npm.cmd run build
 node scripts/capture-access.mjs ../previous-integration
 node scripts/annotate.mjs docs/changes/doors-coolant.json docs/changes/doors-coolant
+```
+
+The [five mobile comparisons](changes/mobile-access.png) use `4926037` as their baseline. They show 390, 700 and 990 pixel views in matched 1280 × 800 frames with the right window raised. To reproduce these images, build that commit in a second folder, then run the following from the updated checkout.
+
+```powershell
+node scripts/capture-mobile.mjs ../previous-doors
+node scripts/annotate.mjs docs/changes/mobile-access.json docs/changes/mobile-access
 ```
 
 [Machine data and limitations](machine.md) · [Earlier integration](eugene-integration.md)

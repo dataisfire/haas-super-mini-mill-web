@@ -1,6 +1,6 @@
 # Haas Super Mini Mill simulator
 
-**Doors and flood coolant** · [11 circled comparisons](docs/changes/doors-coolant.png) · [Window controls](docs/changes/doors-coolant-details.png) · [Drawing and model review](docs/doors-coolant-review.md)
+**Doors and flood coolant** · [11 circled comparisons](docs/changes/doors-coolant.png) · [Window controls](docs/changes/doors-coolant-details.png) · [5 mobile comparisons](docs/changes/mobile-access.png) · [Drawing and model review](docs/doors-coolant-review.md)
 
 To try `eugene-doors-coolant-preview` on Windows, install Node.js 22.14 or later and run `npm.cmd ci` followed by `npm.cmd run standalone` from the checkout. Open `release/Super-Mini-Mill-Simulator.html` in Chrome or Edge. GitHub Pages runs the version on `main`.
 
@@ -92,6 +92,10 @@ npm.cmd run test:advanced
 npm.cmd run standalone
 npm.cmd run test:standalone
 npm.cmd run test:advanced -- --standalone
+npm.cmd run test:collab
+npm.cmd run test:collab -- --standalone
+node scripts/capture-access.mjs
+node scripts/capture-access.mjs --standalone
 ```
 
 Screenshots go to `test-results`. The standalone test disables networking. The optional Haas and Renishaw PDFs stay outside Git and are never fetched by the build. See the [reference file list](docs/machine.md#local-reference-files) to restore PDF links in another checkout.
@@ -100,5 +104,5 @@ Screenshots go to `test-results`. The standalone test disables networking. The o
 
 - [Machine constants](src/cnc/machine.ts), [settings](src/cnc/settings.ts), [planner](src/cnc/planner.ts), [controller](src/cnc/controller.ts) and [stock model](src/cnc/stock.ts) define the simulation.
 - [Scene](src/scene), [pendant](src/panel) and [interface](src/ui) implement the machine, keyboard, control display, editor and reference panel.
-- The integration branch is `feature/setup-proveout`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
-- Haas and the machine names identify the equipment being simulated. This project is independent of Haas Automation. The upstream snapshot contains no project license file. [Third-party notices](public/third-party.txt) cover included libraries and fonts. Haas publications remain the property of their publisher.
+- The Eugene preview branch is `eugene-doors-coolant-preview`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
+- Haas and the machine names identify the equipment being simulated. This project is independent of Haas Automation. The upstream snapshot contains no project license file. [Third-party notices](public/third-party.txt) credit the included libraries, fonts, machine CAD and [Eugene’s simulator](https://super-mini-mill-sim.vercel.app/). Haas publications remain the property of their publisher.

@@ -1,0 +1,96 @@
+{
+  "before": "DOORS PREVIEW · 4926037",
+  "after": "PHONE AND TABLET CONTROLS",
+  "rows": [
+    [
+      "Phone",
+      504,
+      65,
+      "Window status on a phone",
+      "At 390 px, the open-window message sits under the machine name so the toolbar stays in place.",
+      64,
+      25,
+      {
+        "span": 328,
+        "before": [
+          557,
+          65,
+          111,
+          23
+        ]
+      }
+    ],
+    [
+      "Phone",
+      808,
+      65,
+      "Guide stays reachable",
+      "The full Guide button stays on screen when the right window opens.",
+      20,
+      20,
+      {
+        "span": 240,
+        "before": [
+          830,
+          65,
+          18,
+          20
+        ]
+      }
+    ],
+    [
+      "Tablet",
+      932,
+      177,
+      "Camera controls in a short view",
+      "Zoom and Reset view share one row to make room for the door and window controls.",
+      51,
+      23,
+      {
+        "span": 301,
+        "before": [
+          961,
+          177,
+          23,
+          53
+        ]
+      }
+    ],
+    [
+      "Tablet",
+      961,
+      307,
+      "Work light above playback",
+      "At 700 × 716, the playback bar no longer covers the Work light button.",
+      22,
+      22,
+      {
+        "span": 231,
+        "before": [
+          961,
+          337,
+          22,
+          22
+        ]
+      }
+    ],
+    [
+      "Wide",
+      1040,
+      69,
+      "Room for the speed readout",
+      "At 990 px, compact buttons keep Fullscreen visible alongside the 0.25× playback setting.",
+      86,
+      23,
+      {
+        "span": 371,
+        "before": [
+          1060,
+          69,
+          84,
+          23
+        ]
+      }
+    ]
+  ]
+}
