@@ -1,0 +1,42 @@
+{
+  "before": "MAIN · b9d72ff",
+  "after": "SLIDING ROOF",
+  "rows": [
+    [
+      "Roof",
+      682,
+      466,
+      "Front door closed",
+      "The Haas CAD roof panel covers the opening behind the front rail.",
+      128,
+      48,
+      {
+        "span": 413
+      }
+    ],
+    [
+      "Angle",
+      535,
+      382,
+      "Roof seam",
+      "The front edge of the panel meets the sliding door just behind the guide.",
+      108,
+      98,
+      {
+        "span": 505
+      }
+    ],
+    [
+      "Open",
+      500,
+      366,
+      "Front door open",
+      "The panel slides left with the door to open the loading area.",
+      93,
+      78,
+      {
+        "span": 451
+      }
+    ]
+  ]
+}

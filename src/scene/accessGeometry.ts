@@ -8,7 +8,7 @@ export const FRONT = {
   right: 249.9,
   bottom: 852,
   top: 1738,
-  back: 519.5,
+  back: 534.5,
   face: 566,
   jamb: 571.5,
   fixed: 593.8,
@@ -28,6 +28,13 @@ export const GLASS = {
 } as const
 export const eased = (t: number) => t * t * (3 - 2 * t)
 export const doorTravel = (t: number) => layout.doorOpening * eased(t)
+
+// STEP solid 40 is exported with the door parked. Center its folded
+// roof panel over the simulator jambs and seat it behind the door.
+export const roofMount = {
+  x: GLASS.x - (-880.614 - 246.613) / 2,
+  z: 0,
+}
 
 // Manual sash on exterior guides, clear of the folded lintel and roof.
 // The MLD opening is smaller than the glazing blank on both sides.

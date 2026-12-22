@@ -550,8 +550,8 @@ export function accessPanels(parent: T.Group, cad: boolean) {
     x = GLASS.x
   box(guides, m.satin, w, 21, 109, x, 835.5, 541.5, 2)
   box(guides, m.gunmetal, w, 6, 71, x, 849, 544, 1)
-  box(guides, m.carbon, w, 31, 90, x, 1759.5, 550, 3)
-  box(guides, m.base, w, 6, 88, x, 1741, 550, 1)
+  box(guides, m.carbon, w, 31, 60, x, 1759.5, 565, 3)
+  box(guides, m.base, w, 6, 59, x, 1741, 564.5, 1)
   for (const px of [FRONT.left + 25, x, FRONT.right - 25]) bolt(guides, px, 1758, 595, 4)
   batch(guides)
   const door = makeDoor(parent)

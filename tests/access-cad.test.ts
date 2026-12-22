@@ -18,6 +18,7 @@ import { CAD_DATUM } from '../src/scene/machineCAD'
 import { channel } from '../src/scene/cuttingGeometry'
 import {
   FRONT,
+  roofMount,
   SIDE,
   SIDE_PULL,
   sidePullMount,
@@ -109,6 +110,25 @@ test('The full door, pull and sash sweeps miss every fixed shell, roof and rack 
   assert.ok(parked - FRONT.pullInset - FRONT.pullRadius > FRONT.left)
   assert.ok(FRONT.face + 3 < FRONT.jamb)
   assert.equal(SIDE.bottom + SIDE.pullTop + windowLift(1), SIDE.top - SIDE.stopGap)
+  const roof = data[40].bounds
+  const sweptRoof = new Box3(
+    new Vector3(roof[0] + roofMount.x - doorTravel(1), roof[1] - footY, roof[2] - spindleZ + roofMount.z),
+    new Vector3(roof[3] + roofMount.x, roof[4] - footY, roof[5] - spindleZ + roofMount.z),
+  )
+  assert.ok(sweptRoof.min.x + doorTravel(1) < FRONT.left && sweptRoof.max.x > FRONT.right)
+  assert.ok(sweptRoof.max.z < FRONT.back)
+  // The rear folded lip passes over the fixed rail. Check each swept
+  // triangle separately so the empty space under the lip stays clear.
+  const { positions: rp, indices: ri } = decodeMesh(data[40])
+  const roofZones: Box3[] = []
+  const shift = new Vector3(roofMount.x, -footY, roofMount.z - spindleZ)
+  for (let k = 0; k < ri.length; k += 3) {
+    const t = new Triangle()
+    triangle(t, rp, ri, k)
+    const zone = new Box3().setFromPoints([t.a, t.b, t.c]).translate(shift)
+    zone.min.x -= doorTravel(1)
+    roofZones.push(zone)
+  }
   const sweeps = [
     new Box3(
       new Vector3(FRONT.left - FRONT.overlap - doorTravel(1), FRONT.bottom, FRONT.back),
@@ -149,12 +169,19 @@ test('The full door, pull and sash sweeps miss every fixed shell, roof and rack 
       new Vector3(...record.bounds.slice(3)),
     ).translate(off)
     const near = sweeps.filter((zone) => zone.intersectsBox(bounds))
-    if (!near.length) continue
+    const checkRoof = sweptRoof.intersectsBox(bounds)
+    if (!near.length && !checkRoof) continue
     for (let k = 0; k < indices.length; k += 3) {
       triangle(tri, p, indices, k)
       tri.a.add(off)
       tri.b.add(off)
       tri.c.add(off)
+      if (
+        checkRoof &&
+        sweptRoof.intersectsTriangle(tri) &&
+        roofZones.some((zone) => zone.intersectsTriangle(tri))
+      )
+        assert.fail(`roof contact on solid ${i} triangle ${k / 3}`)
       if (near.some((zone) => zone.intersectsTriangle(tri)))
         assert.fail('contact on solid ' + i + ' triangle ' + k / 3)
     }
