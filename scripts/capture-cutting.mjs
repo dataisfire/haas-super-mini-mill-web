@@ -11,7 +11,8 @@ const previous = process.argv[2]?.startsWith('--') ? null : process.argv[2]
 const standalone = process.argv.includes('--standalone')
 const publicURL = process.argv.find((a) => a.startsWith('--url='))?.slice(6)
 const spray = process.argv.includes('--spray')
-const series = spray ? 'spray' : 'cutting'
+const flow = process.argv.includes('--flow')
+const series = flow ? 'flow' : spray ? 'spray' : 'cutting'
 const out = previous
   ? 'docs/changes/' + series
   : 'test-results/' + series + (standalone ? '-offline' : publicURL ? '-live' : '')
@@ -32,7 +33,7 @@ try {
         ? pathToFileURL(resolve('release/Super-Mini-Mill-Simulator.html')).href
         : 'http://127.0.0.1:' + server.httpServer.address().port + '/')
     try {
-      const cases = spray ? ['slot', 'clear', 'stopped'] : ['dry', 'slot']
+      const cases = flow ? ['slot'] : spray ? ['slot', 'clear', 'stopped'] : ['dry', 'slot']
       for (const mode of cases) await exercise(prefix, url, mode)
     } finally {
       await server?.close()
@@ -110,7 +111,7 @@ async function exercise(prefix, url, mode) {
       'O7913 (MILLING CHECK)',
       'G90 G17 G21 G40 G80 G54',
       'T1 M06',
-      mode === 'stopped' ? 'M05' : 'S6200 M03',
+      mode === 'stopped' ? 'M05' : flow ? 'S9500 M03' : 'S6200 M03',
       'G00 G43 H01 Z8.',
       clear ? 'G00 X0. Y-18. Z18.' : 'G00 X-38. Y-18.',
       ...(wet ? ['M08'] : []),
@@ -138,7 +139,21 @@ async function exercise(prefix, url, mode) {
     await click('Pause')
     await status('Paused')
     await wait(1200)
-    if (clear) {
+    if (flow) {
+      await camera('Cut', 4, 30, -18)
+      await shot('Mist')
+      await camera('Machine', 3)
+      await shot('Glass')
+      await camera('Cut', 1, -48, 44)
+      await shot('Slots')
+      await camera('Inside', 0, 50, 82)
+      await page.mouse.move(640, 620)
+      await page.mouse.down({ button: 'right' })
+      await page.mouse.move(640, 232, { steps: 12 })
+      await page.mouse.up({ button: 'right' })
+      await wait(1100)
+      await shot('Pan')
+    } else if (clear) {
       await camera('Cut', 2, -26, 12)
       await shot(mode === 'stopped' ? 'Stopped' : 'Spinning')
     } else if (wet) {
@@ -168,6 +183,11 @@ async function exercise(prefix, url, mode) {
         stats.tris.split(' ').every((c) => +c.split(':')[1] > 0),
         'All eleven collision grids loaded',
       )
+      if (flow) {
+        assert.equal(stats.pressure, 1)
+        assert.equal(stats.mist, 1)
+        assert.ok(stats.slotCells > 0)
+      }
       if (!clear) assert.ok(deposited(stats) > 0 && stats.rest.table > 0, 'Chips settle on the machine')
       if (wet) assert.ok(stats.drops > 0 && (clear || stats.rest.trough + stats.rest.enclosure > 0))
       else assert.equal(stats.drops + stats.runners, 0)
@@ -182,6 +202,7 @@ async function exercise(prefix, url, mode) {
     if (current) {
       const stats = await read()
       assert.equal(stats.drops + stats.runners + stats.flying + deposited(stats), 0)
+      if (flow) assert.equal(stats.pressure + stats.mist + stats.slotCells, 0)
       console.log('Service cleared airborne and deposited chips and coolant')
     }
     assert.deepEqual(errors, [])

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rivulets } from './drainage'
 import { windowWetness } from './flow'
 import { SMM, type WindowSide } from '../cnc/machine'
 import { FRONT, GLASS, SIDE, LEFT_PULL, doorTravel, windowLift } from './accessGeometry'
@@ -568,11 +569,13 @@ export function accessPanels(parent: T.Group, cad: boolean) {
   const door = makeDoor(parent)
   const left = sideWindow(parent, 'left', cad)
   const right = sideWindow(parent, 'right', cad)
-  const splash = windowSplash(door)
+  const streams = rivulets()
+  const splash = windowSplash(door, streams)
   return {
     door,
     left,
     right,
+    onGlass: streams.hit,
     update(s: MachineState) {
       door.position.x = -doorTravel(s.door)
       left.position.y = windowLift(s.windows.left.lift)
@@ -582,7 +585,7 @@ export function accessPanels(parent: T.Group, cad: boolean) {
   }
 }
 
-function windowSplash(door: T.Group) {
+function windowSplash(door: T.Group, streams: ReturnType<typeof rivulets>) {
   // Accumulated spray moves with the door. Generate the droplet mask once,
   // then change its opacity without uploading textures at every frame.
   const map = canvasMap(512, 768, (c) => {
@@ -641,7 +644,7 @@ function windowSplash(door: T.Group) {
       transparent: true,
       depthWrite: false,
     }),
-    46,
+    96,
   )
   trails.visible = false
   trails.renderOrder = 2
@@ -649,7 +652,9 @@ function windowSplash(door: T.Group) {
   trails.instanceMatrix.setUsage(T.DynamicDrawUsage)
   door.add(trails)
   const drop = new T.Object3D()
-  let drain = 0
+  let rain = 0,
+    seed = 721
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   let wet = 0,
     clean = 0,
     last = performance.now()
@@ -659,24 +664,32 @@ function windowSplash(door: T.Group) {
     last = now
     if (s.cleanup !== clean) {
       clean = s.cleanup
-      wet = drain = 0
+      wet = rain = 0
+      streams.beads.length = 0
     }
     const flow = s.modal.coolant && !s.isGraphics && s.powered && !s.emergency && !s.accessOpen
     wet = windowWetness(wet, flow, dt)
-    trails.visible = wet > 0.02
-    if (trails.visible) {
-      drain += dt * wet
-      trails.material.opacity = wet * 1.45
-      for (let i = 0; i < 46; i++) {
-        const seed = (i * 0.618034) % 1
-        const phase = (i * 0.396 + drain * (0.1 + seed * 0.21)) % 1
-        const w = (0.6 + Math.sin(phase * Math.PI) * 0.7) * (0.7 + seed)
-        drop.position.set(
-          f[2] + (seed - 0.5) * (f[0] - 16) + Math.sin(phase * 9 + i) * 1.1,
-          f[3] + (0.5 - phase) * (f[1] - 108),
-          f[4] + 0.12,
+    // Fine suspended spray feeds beads between discrete glass strikes.
+    if (flow) {
+      rain += dt * (4 + Math.min(13, Math.abs(s.actualRpm) / 600))
+      while (rain >= 1) {
+        streams.hit(
+          f[2] + (random() - 0.5) * (f[0] - 18),
+          f[3] + (0.46 - Math.sqrt(random()) * 0.87) * f[1],
+          0.55 + random() * 1.4,
         )
-        drop.scale.set(5 * w, Math.min(100, 45 * w), 1)
+        rain--
+      }
+    }
+    streams.advance(dt)
+    trails.count = streams.beads.length
+    trails.visible = trails.count > 0
+    if (trails.visible) {
+      trails.material.opacity = 0.8
+      for (const [i, b] of streams.beads.entries()) {
+        const length = Math.min(105, 8 + b.start - b.y)
+        drop.position.set(b.x + Math.sin(b.y * 0.039 + i) * 0.9, b.y + length * 0.44, f[4] + 0.12)
+        drop.scale.set(5.6 * Math.sqrt(b.mass), length, 1)
         drop.updateMatrix()
         trails.setMatrixAt(i, drop.matrix)
       }
@@ -684,7 +697,7 @@ function windowSplash(door: T.Group) {
     }
     drops.visible = wet > 0
     drops.material.opacity = wet
-    return wet > 0
+    return wet > 0 || trails.visible
   }
 }
 

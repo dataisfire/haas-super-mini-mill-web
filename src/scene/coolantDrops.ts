@@ -27,6 +27,13 @@ const fragmentShader = `
   uniform float lightLevel;
   varying vec4 bead;
   void main() {
+    if(bead.w<0.) {
+      float d=dot(bead.xy,bead.xy);
+      gl_FragColor=vec4(vec3(.69,.83,.87)*lightLevel,-bead.w*pow(max(0.,1.-d),3.));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
     float t = clamp(1.+bead.y/max(.01,bead.z),0.,1.);
     float longAxis = bead.y - clamp(bead.y,-bead.z,0.);
     float taper = mix(1.,.52+.48*t,smoothstep(.2,2.,bead.z));

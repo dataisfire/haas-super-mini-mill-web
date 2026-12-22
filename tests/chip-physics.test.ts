@@ -311,3 +311,19 @@ test('A free jet picks up the signed tangential speed of a spinning tool', () =>
   assert.ok(fan(-6200) < -500)
   assert.ok(Math.abs(fan(0)) < 200)
 })
+
+test('Flood washes a pan chip into the channel without driving the stationary screw', () => {
+  const pan = new Mesh(new BoxGeometry(1400, 8, 500), new MeshStandardMaterial())
+  pan.position.set(0, channel.floor - 4, channel.z)
+  const { frame, scene, advance, addChip } = rig(pan)
+  addChip(0, channel.floor + 3, channel.z - 148, 0, -30, 0, 1, 1)
+  advance(60)
+  const rest = frame('trough').rest
+  assert.equal(rest.n, 1)
+  assert.ok(rest.p[2] < channel.z - channel.halfWidth)
+  scene.coolant.on = true
+  advance(500, 0.025)
+  assert.equal(rest.n, 1)
+  assert.ok(Math.abs(rest.p[2] - channel.z) <= channel.halfWidth)
+  assert.ok(Math.abs(rest.p[0]) < 1)
+})

@@ -18,8 +18,10 @@ export interface ChipScene {
   trace: Group
   head: Group
   headSurfaces: Object3D[]
-  coolant: { on: boolean; jets: Jet[] }
+  coolant: { pressure?: number; on: boolean; jets: Jet[] }
   material: MeshStandardMaterial
+  onTable?: (x: number, z: number, amount: number) => void
+  onGlass?: (x: number, y: number, mass: number) => void
   onStockSplash?: (x: number, y: number, speed: number, radius: number) => void
   chipColor: (material: Blank['material']) => number
   random?: () => number

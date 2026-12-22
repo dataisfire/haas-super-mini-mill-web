@@ -57,3 +57,15 @@ The first command after the build expects the previous checkout’s `dist` direc
 The renderer follows a gravity arc to the first obstruction or the tool edge. Signed spindle speed affects the sideways spray. Droplet collisions leave short-lived disturbance and a slower-drying film in workpiece coordinates. M09 ends new emission and lets airborne drops land. Service cleanup removes the film without undoing the cut.
 
 For a matching comparison, build the previous checkout and run `node scripts/capture-cutting.mjs path/to/previous --spray` followed by `node scripts/annotate.mjs docs/changes/spray.json docs/changes/spray`. The first three views hold T01 in a 5 mm slot. The last two compare the stopped and turning tool 18 mm above a fresh blank. The optional `--standalone` check runs against the local HTML file without a previous checkout.
+
+## Mist, drainage and washdown
+
+[Five annotated changes from 3a70d5d](changes/flow.png) follow T01 at 9,500 rpm in the same 5 mm slot. Reproduce the pairs with `node scripts/capture-cutting.mjs path/to/previous --flow`. Run `node scripts/annotate.mjs docs/changes/flow.json docs/changes/flow` to rebuild the panel.
+
+- **Pump** — M08 builds normalized delivery over approximately 0.42 s. M09 tapers the flow over 0.28 s. Interlocks, E-stop and power loss interrupt delivery immediately. In-flight droplets can still land. Time advances in capped display steps.
+- **Mist** — The haze follows the contact points. It scales with actual spindle speed above 2,800 rpm and reaches full intensity at 8,200 rpm.
+- **Glass** — Direct door strikes and fine spray feed a pool of up to 96 rivulets on the moving front pane. Adjacent beads merge, accelerate as they grow and drain at the sill.
+- **Table** — Each upward-facing table strike near the rail feeds the closest of the three slots. Liquid spreads between 96 cells per slot and decays within the end caps. The flow model averages across the slot width and does not resolve individual T-nuts.
+- **Pan** — Washdown releases settled chips toward the channel and slows the crosswise current as chips enter it. The auger still controls discharge and reverse travel.
+
+The timings, flow rates, mist thresholds and drainage coefficients are visual estimates. The simulation does not calculate occupational exposure or predict machining performance.

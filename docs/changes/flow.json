@@ -1,0 +1,66 @@
+{
+  "before": "MAIN · 3a70d5d",
+  "after": "MIST AND DRAINAGE",
+  "rows": [
+    [
+      "Mist",
+      634,
+      431,
+      "Mist around the cutter",
+      "At 9,500 rpm a fine haze forms around the flutes and spreads above the cut.",
+      180,
+      91,
+      {
+        "span": 564
+      }
+    ],
+    [
+      "Glass",
+      587,
+      481,
+      "Rivulets on the door",
+      "Droplets merge on the front glass and leave longer trails as they run down the pane.",
+      86,
+      73,
+      {
+        "span": 405
+      }
+    ],
+    [
+      "Slots",
+      110,
+      459,
+      "Flow in the T-slots",
+      "Coolant hitting the table spreads along the nearest slot and drains after the pump stops.",
+      60,
+      83,
+      {
+        "span": 430
+      }
+    ],
+    [
+      "Pan",
+      616,
+      444,
+      "Washdown into the auger",
+      "A transport test confirmed that flow moves a chip into the channel while the screw stays still.",
+      241,
+      42,
+      {
+        "span": 700
+      }
+    ],
+    [
+      "Mist",
+      805,
+      292,
+      "Pump response",
+      "The jets build over about 0.42 seconds and taper for 0.28 seconds after M09 in the simulation.",
+      93,
+      86,
+      {
+        "span": 490
+      }
+    ]
+  ]
+}

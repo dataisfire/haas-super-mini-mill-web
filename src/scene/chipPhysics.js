@@ -955,7 +955,9 @@ export function createChipPhysics(sc) {
     }
   }
 
-  const liquid = coolantDrops(sc.root, MAXD + MAXR)
+  const liquid = coolantDrops(sc.root, MAXD + MAXR + 128)
+  let mistTime = 0,
+    mist = 0
 
   // ----- per-run state ------------------------------------------------------
   let generation,
@@ -1084,10 +1086,10 @@ export function createChipPhysics(sc) {
   // ----- coolant spray off the tool -----------------------------------------
   function spawnDrops(st, dt) {
     var cool = sc.coolant
-    if (!st.modal.coolant || !cool || !cool.on || !cool.jets) return
+    if (!cool || !cool.on || !cool.jets) return
     var jets = cool.jets
     if (!jets.length) return
-    dropAcc = Math.min(60, dropAcc + dt * 320 * jets.length)
+    dropAcc = Math.min(60, dropAcc + dt * 320 * jets.length * (cool.pressure ?? 1))
     var n = Math.min(Math.floor(dropAcc), 60)
     dropAcc -= n
     if (!n || !fHead) return
@@ -1116,7 +1118,7 @@ export function createChipPhysics(sc) {
       rx /= rl
       rz /= rl
       var us = ((Math.abs(st.actualRpm) * Math.PI) / 30) * J.w
-      var js = uni(3500, 5200),
+      var js = uni(3500, 5200) * Math.sqrt(cool.pressure ?? 1),
         vx,
         vy,
         vz
@@ -1233,6 +1235,15 @@ export function createChipPhysics(sc) {
         vy -= cy * ad
         vz -= cz * ad
         if (washing) {
+          // Sustain cross-pan current against sliding friction. Quench
+          // it inside the channel so chips settle for the screw to pick up.
+          if (CF === fTrough && cy > 0.52 && sc.coolant.on) {
+            const dz = channel.z - C.pz[i]
+            const target = clamp(dz * 3, -230, 230) * (sc.coolant.pressure ?? 1)
+            const drag = (target - vz) * (1 - Math.exp(-18 * h))
+            vz += drag
+            vy -= (drag * cz) / cy
+          }
           // flowing coolant drags it down the surface
           var gx = cy * cn,
             gy = -1 + cy * cy,
@@ -1389,6 +1400,13 @@ export function createChipPhysics(sc) {
           ry = vy - fvy,
           rz = vz - fvz
         var vn = rx * nx + ry * ny + rz * nz
+        if (F.name === 'door' && vn < 0) sc.onGlass?.(hit.px - F.b.x, hit.py - F.b.y, 0.38 + D.size[i])
+        if (F === fTable && !hit.stock && ny > 0.6 && vn < 0 && hit.py - F.b.y < 2 && hit.py - F.b.y > -30)
+          sc.onTable?.(
+            hit.px - F.b.x + sc.part.position.x,
+            hit.pz - F.b.z + sc.part.position.z,
+            0.029 * D.size[i],
+          )
         if (hit.stock && ny > 0.5 && vn < 0)
           sc.onStockSplash?.(hit.px - F.b.x, F.b.z - hit.pz, -vn, D.size[i])
         if (vn < -700 && D.gen[i] < 2) {
@@ -1586,6 +1604,17 @@ export function createChipPhysics(sc) {
         var j = F.scan++
         dirWorld(F, R.nrm[j * 3], R.nrm[j * 3 + 1], R.nrm[j * 3 + 2], _v2)
         var ny = _v2.y
+        // Pan wash follows the local slope toward the channel. Leave
+        // transport along the screw axis entirely to the auger drive.
+        if (F === fTrough && ny > 0.52) {
+          const dz = channel.z - R.p[j * 3 + 2],
+            distance = Math.abs(dz)
+          if (distance > channel.halfWidth && rnd() < 1 - Math.exp(-dt * visits * 0.86)) {
+            const along = Math.sign(dz) * uni(125, 245)
+            if (wake(F, j, 0, (-along * _v2.z) / ny, along, uni(0.55, 1.3)) >= 0) F.scan--
+          }
+          continue
+        }
         if (ny > 0.97) continue // level: coolant pools, chips stay
         if (rnd() < (ny < 0.6 ? pSteep : pSlope)) {
           var nx = _v2.x,
@@ -1697,6 +1726,24 @@ export function createChipPhysics(sc) {
         0.68 * Math.min(1, Rn.life[r] * 6),
       )
     }
+    if (mist > 0.001 && sc.coolant.jets.length) {
+      for (let j = 0; j < 128; j++) {
+        const jet = sc.coolant.jets[j % sc.coolant.jets.length]
+        const u = (j * 0.618034 + mistTime * (1.4 + (j % 7) * 0.17)) % 1
+        const a = j * 2.4 + 0.85 * u,
+          spread = u * (34 + (j % 53))
+        liquid.add(
+          jet.to.x + spread * Math.cos(a),
+          jet.to.y + u * (9 + (j % 32)),
+          jet.to.z + spread * Math.sin(a),
+          0,
+          0,
+          0,
+          6 + u * 24,
+          -0.118 * mist * Math.sin(Math.PI * u),
+        )
+      }
+    }
     liquid.flush(visible, light)
     for (const frame of frames) {
       frame.rest.flush()
@@ -1707,6 +1754,11 @@ export function createChipPhysics(sc) {
   // ----- per frame ----------------------------------------------------------
   function update(st, dtIn, inspecting = false) {
     const dt = effectStep(dtIn || 0)
+    mistTime = (mistTime + dt) % 600
+    mist =
+      sc.coolant.on && st.cutter && !st.workProbeMounted
+        ? (sc.coolant.pressure ?? 1) * clamp((Math.abs(st.actualRpm) - 2800) / 5400, 0, 1)
+        : 0
     visible = !inspecting
     light = st.powered && st.light
     const replaced = stock !== st.stock || generation !== st.stock.generation
@@ -1786,7 +1838,7 @@ export function createChipPhysics(sc) {
     }
     if (Rn.n) stepRunners(dt)
     disturbTable(st, dt)
-    if (sc.coolant.on) washSlopes(dt)
+    if (sc.coolant.on) washSlopes(dt * (sc.coolant.pressure ?? 1))
     var moving = convey(st, dt)
     drawChips()
     return C.n + D.n + Rn.n > 0 || moving
@@ -1796,6 +1848,7 @@ export function createChipPhysics(sc) {
     var rest = {}
     for (var k = 0; k < frames.length; k++) rest[frames[k].name] = frames[k].rest.n
     return {
+      mist,
       flying: C.n,
       drops: D.n,
       runners: Rn.n,
@@ -1810,6 +1863,7 @@ export function createChipPhysics(sc) {
   update.prepare = prepare
   update.clear = () => {
     clearAll()
+    mist = 0
     drawChips()
   }
   update.debug = function () {

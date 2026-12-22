@@ -42,8 +42,8 @@ export function jetAim(s: Controller) {
 // Direct each stream at the cutter perimeter. Find the first obstructing
 // surface along its path, including workholding when the cutter is in air.
 // Once past the edge, dispersed spray falls away with reduced radial speed.
-export function jetImpacts(s: Controller): Impact[] {
-  if (!s.modal.coolant || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
+export function jetImpacts(s: Controller, residual = false): Impact[] {
+  if ((!s.modal.coolant && !residual) || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
   const part = s.physical,
     gauge = releasePlane(s)
   const { length, radius } = jetAim(s)

@@ -42,6 +42,7 @@ const vertexShader = `
   uniform vec3 tip[NOZZLES];
   uniform vec4 target[NOZZLES];
   uniform float seconds;
+  uniform float pressure;
   varying vec3 wetNormal;
   varying vec3 sight;
   varying vec4 flow;
@@ -103,12 +104,12 @@ const vertexShader = `
       radius = (.27+.53*phase)*(.18+.82*pulse);
       alpha = peel*(.24+.54*pulse);
     }
-    vec2 dev = wobble+axis*spread+radial*radius;
+    vec2 dev = wobble+axis*spread*pressure+radial*radius*sqrt(pressure);
     vec3 p = centre + side*dev.x+up*dev.y;
     vec4 view = modelViewMatrix*vec4(p,1.);
     wetNormal = normalMatrix*(side*radial.x+up*radial.y+tangent*(.04+.2*u)*churn);
     sight = -view.xyz;
-    flow = vec4(q,u,alpha,id);
+    flow = vec4(q,u,alpha*smoothstep(0.,.28,pressure),id);
     gl_Position = projectionMatrix*view;
   }
 `
@@ -148,6 +149,7 @@ export function referenceCoolant(parent: T.Group) {
     uniforms: {
       tip: { value: tips },
       target: { value: targets },
+      pressure: { value: 0 },
       seconds: { value: 0 },
       lightLevel: { value: 1 },
     },
@@ -166,10 +168,12 @@ export function referenceCoolant(parent: T.Group) {
   spray.visible = false
   const coolant = {
     on: false,
+    pressure: 0,
     jets: outlets.map(() => ({ from: new T.Vector3(), to: new T.Vector3(), w: 0, blocked: false, arc: 0 })),
   }
-  function update(s: Controller, dt: number, hits: Impact[], inspecting = false) {
+  function update(s: Controller, dt: number, hits: Impact[], inspecting = false, pressure = 1) {
     coolant.on = hits.length === tips.length
+    coolant.pressure = material.uniforms.pressure.value = coolant.on ? pressure : 0
     spray.visible = coolant.on && !inspecting
     if (!coolant.on) return false
     material.uniforms.seconds.value = (material.uniforms.seconds.value + dt) % 240

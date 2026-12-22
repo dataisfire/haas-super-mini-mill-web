@@ -6,6 +6,7 @@ import { interior, table } from './table'
 import { spindle } from './spindle'
 import { studio } from './studio'
 import { previewLines } from './toolpath'
+import { pump, slotFlow } from './drainage'
 import { jetImpacts } from './flow'
 import { referenceCoolant } from './referenceCoolant'
 import { chips } from './chips'
@@ -94,6 +95,9 @@ export function createWorld(
   const inside = group(body)
   const { auger, lens, base, fallbackPan } = interior(inside)
   const work = table(inside, s.stock)
+  const slots = slotFlow(work.slide)
+  let pressure = 0,
+    lastClean = s.cleanup
   const head = spindle(inside)
   const path = previewLines(work.trace)
   const flood = referenceCoolant(head.moving)
@@ -124,11 +128,18 @@ export function createWorld(
         headSurfaces: head.impactSurfaces,
         coolant: flood.coolant,
         material: metal(0xe1ebf5, 0.85, 0.26),
+        onGlass: cad.onGlass,
+        onTable: slots.collect,
         onStockSplash: work.splash,
         chipColor: (material) => finishes[material].chip,
       })
       const active = particles(s, interval, inspecting)
-      if (inspectParticles) host.dataset.chips = JSON.stringify(particles.stats())
+      if (inspectParticles)
+        host.dataset.chips = JSON.stringify({
+          ...particles.stats(),
+          pressure,
+          slotCells: slots.levels.filter((v) => v > 0.006).length,
+        })
       return active
     }
     if (host.dataset.machineCad !== 'error') return false
@@ -498,12 +509,18 @@ export function createWorld(
     auger.visible = cadReady
     if (cad.outer.visible) updateCADPanel(s)
     const glass = cadReady ? cad.update(s) && cad.outer.visible : outer.update(s)
-    const hits = jetImpacts(s)
+    if (lastClean !== s.cleanup) {
+      lastClean = s.cleanup
+      pressure = 0
+    }
+    pressure = pump(pressure, s, interval)
+    const hits = pressure > 0 ? jetImpacts(s, true) : []
+    const draining = slots.update(effectStep(interval), s.cleanup)
     const drying = work.update(s, hits)
     head.update(s)
-    const flow = flood.update(s, interval, hits, view === 'top' && !!points)
+    const flow = flood.update(s, interval, hits, view === 'top' && !!points, pressure)
     particleMotion = updateParticles(interval)
-    drifting = particleMotion || drying || glass || flow
+    drifting = draining || particleMotion || drying || glass || flow
     auger.rotation.x += (s.auger * effectStep(interval) * 2 * Math.PI * channel.speed) / channel.pitch
     path(s.plan ?? planned, trace)
     if (software) {
