@@ -391,22 +391,29 @@ function sideWindow(parent: T.Group, side: WindowSide, cad: boolean) {
   box(guides, m.rubber, w, 9, 13, 0, lo - 4.5, 8, 1)
   box(guides, m.rubber, w, 7, 3, 0, hi + 3.5, 16 + reach, 1)
   box(guides, m.satin, w + 5, 13, 3, 0, hi + 13.5, 16 + reach, 1.5)
-  // The center spring travels into a relieved header.
+  // A continuous folded cover hides the spring pocket. Leave its underside
+  // open so the latch can travel behind it at full lift.
   const pocket = SIDE_PULL.pocketHeight
-  const capY = hi + 125
+  const faceZ = SIDE_PULL.headerInside
+  const backZ = 33 + reach
+  const depth = faceZ - backZ
   box(guides, m.enamel, w, 210 - pocket, 6, 0, hi + 105 + pocket / 2, 30 + reach, 1.5)
-  {
-    // Close the back of the recess behind the rising glass.
-    box(guides, m.enamel, SIDE_PULL.latchPocket + 4, pocket, 2, 0, hi + pocket / 2, 30, 1)
-    const width = (w - SIDE_PULL.latchPocket) / 2
-    for (const n of [-1, 1]) {
-      const x = (n * (w - width)) / 2
-      box(guides, m.enamel, width, pocket, 6, x, hi + pocket / 2, 30 + reach, 1)
-      box(guides, m.satin, width, 10, 5, x, hi + 5, 35 + reach, 1)
-    }
+  box(guides, m.enamel, w, pocket, 3, 0, hi + pocket / 2, faceZ + 1.5, 1)
+  box(guides, m.enamel, w, 3, depth, 0, hi + pocket - 1.5, backZ + depth / 2, 1)
+  for (const n of [-1, 1]) {
+    box(
+      guides,
+      m.enamel,
+      3,
+      pocket - 3,
+      depth,
+      n * (w / 2 - 1.5),
+      hi + (pocket - 3) / 2,
+      backZ + depth / 2,
+      1,
+    )
+    bolt(guides, n * 151, hi + pocket / 2, faceZ + 3, 4)
   }
-  box(guides, m.enamel, 352, 55, 7, 0, capY, 36.5 + reach, 3)
-  for (const n of [-1, 1]) bolt(guides, n * 151, capY + 1, 40 + reach, 4)
   batch(guides)
   const pane = group(panel)
   pane.name = side + ' manual side window'

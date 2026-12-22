@@ -97,9 +97,10 @@ test('Original left channel seats on the sill and its spring enters the header p
   assert.ok(clearance >= 0 && clearance < 0.1)
   assert.ok(rail.max.y + windowLift(1) < SIDE.top)
   assert.ok(rail.min.z > 14 && rail.max.z > SIDE_PULL.skin + 30)
-  assert.ok(tab.min.x > -SIDE_PULL.latchPocket / 2 && tab.max.x < SIDE_PULL.latchPocket / 2)
+  assert.ok(tab.min.x > -SIDE.width / 2 + 3 && tab.max.x < SIDE.width / 2 - 3)
+  assert.ok(tab.max.z + 3 < SIDE_PULL.headerInside)
   const top = tab.max.y + windowLift(1)
-  assert.ok(top > SIDE.top && top < SIDE.top + SIDE_PULL.pocketHeight)
+  assert.ok(top > SIDE.top && top < SIDE.top + SIDE_PULL.pocketHeight - 3)
 })
 
 test('The full door, pull and sash sweeps miss every fixed shell, roof and rack triangle', () => {

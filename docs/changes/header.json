@@ -1,0 +1,42 @@
+{
+  "before": "MAIN · 05e8466",
+  "after": "WINDOW HEADERS",
+  "rows": [
+    [
+      "Right",
+      646,
+      273,
+      "Right window",
+      "A continuous cover closes the visible gap above the glass.",
+      60,
+      34,
+      {
+        "span": 380
+      }
+    ],
+    [
+      "Left",
+      674,
+      276,
+      "Left window",
+      "The left window has the same uninterrupted top edge.",
+      60,
+      34,
+      {
+        "span": 380
+      }
+    ],
+    [
+      "RightUp",
+      623,
+      353,
+      "Full lift",
+      "The latch slides behind the cover when the window opens.",
+      48,
+      28,
+      {
+        "span": 255
+      }
+    ]
+  ]
+}

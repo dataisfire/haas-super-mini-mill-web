@@ -54,7 +54,7 @@ export const SIDE_PULL = {
   origin: [-979.914, 262.396, 504.579],
   seat: SIDE.bottom - 1.5,
   lowerFold: 11.33,
-  latchPocket: 52,
+  headerInside: 85,
   pocketHeight: 90,
   skin: SIDE.left.offset + SIDE.thickness / 2,
 } as const
