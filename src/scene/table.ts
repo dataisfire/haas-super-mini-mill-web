@@ -1,3 +1,4 @@
+import { pocketWater } from './pockets'
 import { channel } from './cuttingGeometry'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import type { Impact } from './flow'
@@ -77,6 +78,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   geo.setAttribute('color', color)
   geo.boundingSphere = new T.Sphere(new T.Vector3(), Math.hypot(halfX, halfY, size.height))
   const top = mesh(parent, metalTop, geo, 0, stock.top, 0)
+  const pool = pocketWater(parent, stock)
   // Sides follow edge cuts rather than leaving a solid bounding box behind.
   const border: number[] = []
   for (let x = 0; x < cols - 1; x++) border.push(x)
@@ -167,7 +169,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
         }
       }
     if (added || stock.imported || stock.through) rebuild()
-    // Approximate local occlusion from nearby walls. Revisit the border too
+    // Sample local occlusion from nearby walls. Revisit the border too
     // when a neighboring pass uncovers a portion of the pocket floor.
     const lo = Math.max(0, bottom - 10),
       hi = Math.min(rows - 1, ymax + 10)
@@ -181,7 +183,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
         if (z >= 0) color.setXYZ(i, 1, 1, 1)
         else {
           let wall = 0
-          for (const step of [2, 5, 10]) {
+          for (const step of [1, 3, 6, 10]) {
             const invX = 1 / (step * pitchX)
             const invY = 1 / (step * pitchY)
             if (col >= step) wall += T.MathUtils.clamp((h[i - step] - z) * invX, 0, 1)
@@ -190,7 +192,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
             if (row < rows - step) wall += T.MathUtils.clamp((h[i + step * cols] - z) * invY, 0, 1)
           }
           const f =
-            (0.68 + stock.marks[i] * 0.00125 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) * (1 - 0.073 * wall)
+            (0.76 + stock.marks[i] * 0.0015 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) *
+            Math.exp(-0.091 * wall)
           color.setXYZ(i, f * 0.83, f * 0.95, f)
         }
       }
@@ -204,9 +207,17 @@ export function stockMesh(parent: T.Group, stock: Stock) {
   return {
     stock,
     update,
-    coolant: film.update,
-    splash: film.deposit,
+    spills: pool.spills,
+    coolant(s: Controller, hits: Impact[]) {
+      const hasWater = pool.update(s, hits)
+      return film.update(s, hits) || hasWater
+    },
+    splash(x: number, y: number, speed: number, radius: number) {
+      film.deposit(x, y, speed, radius)
+      pool.add(x, y, Math.min(1, speed / 3000) * radius * 0.42)
+    },
     dispose() {
+      pool.dispose()
       film.map.dispose()
       for (const tile of pieces.values()) tile.geometry.dispose()
       pieces.clear()
@@ -448,6 +459,9 @@ export function table(parent: T.Group, stock: Stock) {
     },
     get surface() {
       return sync.surface
+    },
+    get spills() {
+      return sync.spills
     },
     dispose() {
       sync.dispose()

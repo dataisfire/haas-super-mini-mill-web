@@ -133,6 +133,8 @@ export class Pendant extends Controller {
   }
   setView(view: View) {
     this.follow = false
+    if (view !== 'tool') this.realism.lens = 'normal'
+    if (view === 'machine' || view === 'changer') this.realism.air = false
     this.view = view
     this.viewId++
     this.changed()

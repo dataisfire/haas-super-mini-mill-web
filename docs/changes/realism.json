@@ -1,0 +1,150 @@
+{
+  "before": "MAIN · 8a80054",
+  "after": "PHYSICAL REALISM",
+  "rows": [
+    [
+      "Pool",
+      490,
+      483,
+      "Coolant in the cut",
+      "Coolant collects in the slot and escapes through open cuts or over an edge.",
+      118,
+      39,
+      {
+        "span": 424
+      }
+    ],
+    [
+      "Residue",
+      554,
+      471,
+      "After the pump stops",
+      "The tool drips briefly and the pocket stays wet after the spray stops.",
+      158,
+      48,
+      {
+        "span": 500
+      }
+    ],
+    [
+      "Lighting",
+      620,
+      515,
+      "Enclosure lighting",
+      "Shadows under the fixture and highlights on wet metal give the table more depth.",
+      217,
+      93,
+      {
+        "span": 642
+      }
+    ],
+    [
+      "Alloys",
+      841,
+      480,
+      "Stainless stock",
+      "Stainless joins the material selector and produces longer strands during cutting.",
+      105,
+      44,
+      {
+        "span": 409
+      }
+    ],
+    [
+      "Finish",
+      561,
+      484,
+      "Machined surfaces",
+      "The finish follows the tool path, feed, spindle speed and cutter geometry.",
+      172,
+      45,
+      {
+        "span": 506
+      }
+    ],
+    [
+      "Chips",
+      539,
+      451,
+      "Material-specific chips",
+      "Short brass chips collect in the cut while other alloys produce different shapes.",
+      129,
+      49,
+      {
+        "span": 400
+      }
+    ],
+    [
+      "Tools",
+      1099,
+      352,
+      "Cameras and slow motion",
+      "Choose Macro cut or Follow spindle and slow playback to one tenth speed.",
+      107,
+      65,
+      {
+        "span": 427
+      }
+    ],
+    [
+      "Tools",
+      1099,
+      498,
+      "Chatter and cleanup",
+      "Watch the load and chatter estimates, then stop motion to use the air gun.",
+      107,
+      66,
+      {
+        "span": 442
+      }
+    ],
+    [
+      "Service",
+      523,
+      276,
+      "Spindle warmup",
+      "Track temperature and optionally apply estimated growth to tool length.",
+      186,
+      76,
+      {
+        "span": 487
+      }
+    ],
+    [
+      "Service",
+      928,
+      277,
+      "Coolant reservoir",
+      "The gauge shows remaining coolant and the filter reading tracks blockage.",
+      183,
+      73,
+      {
+        "span": 491
+      }
+    ],
+    [
+      "Service",
+      523,
+      452,
+      "Manual tool handling",
+      "Move the spindle tool to the hand rack and load it again from Service.",
+      187,
+      78,
+      {
+        "span": 510
+      }
+    ],
+    [
+      "Service",
+      930,
+      450,
+      "Impact training",
+      "Enable simulated damage to practice recovering from a broken tool or dented blank.",
+      185,
+      78,
+      {
+        "span": 514
+      }
+    ]
+  ]
+}

@@ -3,6 +3,8 @@ import { workIndex, workLabel, WORK_COUNT, WINDOW_SIDES, type WindowSide } from 
 import { checkedProfile, tableProbe, type Twin } from './twin'
 import type { ProbeOptions } from './probing'
 import { Recording, inspect } from './review'
+import { projection } from './machine'
+import { Realism, chatter, dent } from './realism'
 import { newService, consume, serviceIssue } from './service'
 import { type Accessory, placementError } from './fixture'
 import { recordMargins, keepMargin } from './clearance'
@@ -143,8 +145,29 @@ export class Controller {
   recordRuns = true
   dynamics = new Dynamics()
   utilities = newService()
+  realism = new Realism()
+  get chatter() {
+    return this.running && this.stock.cutting && !this.isGraphics
+      ? chatter(this.dynamics.current, this.actualRpm, this.cutter)
+      : 0
+  }
+  get airReady() {
+    return (
+      this.canConfigure && !this.actualRpm && !this.auger && !this.modal.coolant && this.utilities.air >= 80
+    )
+  }
+  blast() {
+    if (!this.airReady) return false
+    this.realism.burst++
+    this.realism.airTime = 0.28
+    this.changed()
+    return true
+  }
   get cutter() {
-    return actualTool(this.modal.tool, this.dynamics.rack)
+    const t = actualTool(this.modal.tool, this.dynamics.rack)
+    return t && this.realism.applyGrowth && !this.workProbeMounted
+      ? { ...t, length: t.length + this.realism.growth }
+      : t
   }
   collision?: string
   headHit?: HeadHit
@@ -530,6 +553,7 @@ export class Controller {
     this.variables = {}
     this.dynamics = new Dynamics()
     this.utilities = newService()
+    this.realism = new Realism()
     this.resetOverrides()
     this.status = 'ready'
     this.workProbeMounted = false
@@ -586,6 +610,7 @@ export class Controller {
     this.changed()
   }
   toggleDoor() {
+    this.realism.touches = Math.min(1, this.realism.touches + 0.16)
     this.doorOpen = !this.doorOpen
     this.changeAccess(this.doorOpen, 'door')
   }
@@ -883,6 +908,22 @@ export class Controller {
       this.machine = { ...this.machine }
       for (const a of AXES) this.machine[a] += (to[a] - this.machine[a]) * result.at
       onHit?.(result.at)
+      if (
+        this.realism.impacts &&
+        !this.probing &&
+        !this.workProbeMounted &&
+        !this.isGraphics &&
+        this.cutter &&
+        ['Stock contact without cutting', 'Collision with vise or table'].includes(result.reason)
+      ) {
+        const point = this.physical,
+          tool = this.modal.tool,
+          edge = this.cutter
+        const lost = Math.min(Math.max(0, edge.length - projection(edge)) * 0.35, edge.diameter * 0.46)
+        const volume = result.reason.startsWith('Stock') ? dent(this.stock, point, edge.diameter, 0.18) : 0
+        this.dynamics.rack[tool - 1].broken += lost
+        this.realism.lastImpact = { point, tool, lost, volume, reason: result.reason }
+      }
       if (!this.running || !['program', 'mdi'].includes(this.runKind)) this.recording = undefined
       this.capture(feed, result.reason)
       return this.fault(
@@ -1526,6 +1567,19 @@ export class Controller {
   tick(seconds: number) {
     let dirty = false
     let idleTime = seconds * this.speed
+    if (!this.airReady) this.realism.air = false
+    if (this.realism.airTime > 0) {
+      this.realism.airTime = Math.max(0, this.realism.airTime - seconds)
+      dirty = true
+    }
+    if (!this.isGraphics)
+      this.realism.advance(
+        seconds * (this.running ? this.speed : 1),
+        this.actualRpm,
+        this.running ? this.dynamics.current.load : 0,
+        this.modal.coolant,
+        this.running && this.stock.cutting,
+      )
     if (this.powered && !this.running && !this.isGraphics && (this.rpm || this.modal.coolant)) {
       consume(this.utilities, seconds, 0, this.rpm, this.modal.coolant, 0)
       const issue = serviceIssue(this.utilities, this.modal.coolant)

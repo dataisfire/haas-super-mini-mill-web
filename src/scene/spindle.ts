@@ -3,6 +3,7 @@ import { floodHardware } from './floodHardware'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
+import { toolEvents } from '../cnc/realism'
 import { group, box, bolt, profile, batch, cylinder, m, metal, decal, mesh } from './parts'
 import { towerBadge, warnings } from './labels'
 import { sideMountChanger } from './smtc'
@@ -310,8 +311,10 @@ export function spindle(parent: T.Group) {
       incoming.rotation.y = pose.turn - Math.PI
       const target = s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
-      const unlock =
-        T.MathUtils.smoothstep(s.toolChange, 0.34, 0.39) - T.MathUtils.smoothstep(s.toolChange, 0.75, 0.8)
+      const unlock = toolEvents(s.toolChange).release
+      const growth = s.realism.applyGrowth ? s.realism.growth : 0
+      const vibration = s.chatter * 0.21
+      const angle = T.MathUtils.degToRad(s.spindleAngle) + s.elapsed * 51
       drawbar.position.y = 197 - unlock * 8
       for (const finger of fingers) {
         finger.position.z = 6.6 + unlock * 4
@@ -323,7 +326,7 @@ export function spindle(parent: T.Group) {
         if (edge) {
           const wear = s.dynamics.rack[active - 1],
             gauge = projection(tool)
-          const axial = 1 - (wear.broken + Math.floor(wear.used * 50) / 1000) / (tool.length - gauge)
+          const axial = 1 - (wear.broken - growth + Math.floor(wear.used * 50) / 1000) / (tool.length - gauge)
           const radial = 1 - Math.floor(wear.used * 80) / 1000 / tool.diameter
           edge.scale.set(radial, axial, radial)
           edge.position.y = -gauge * (1 - axial)
@@ -347,7 +350,7 @@ export function spindle(parent: T.Group) {
       if (pose.carrying) {
         shaft.position.copy(pose.outgoing).sub(moving.position)
         incoming.position.copy(pose.incoming).sub(moving.position)
-      } else shaft.position.set(0, 0, 0)
+      } else shaft.position.set(vibration * Math.sin(angle), 0, vibration * Math.cos(angle * 1.19))
       probe.g.position.copy(arriving ? incoming.position : shaft.position)
       bits.forEach((bit, i) => {
         if (fitted[i] !== TOOLS[i]) {
@@ -363,7 +366,7 @@ export function spindle(parent: T.Group) {
         if (bit.visible) {
           const tool = TOOLS[i],
             state = s.dynamics.rack[i]
-          const loss = state.broken + Math.floor(state.used * 50) / 1000
+          const loss = state.broken - (carried ? 0 : growth) + Math.floor(state.used * 50) / 1000
           const gauge = projection(tool)
           const ratio = 1 - loss / (tool.length - gauge)
           bit.scale.x = bit.scale.z = 1 - Math.floor(state.used * 80) / 1000 / tool.diameter

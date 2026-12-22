@@ -15,7 +15,7 @@ export function fluteCap(points: number[], count: number) {
 
 // Keep the reference curl's 64 triangles per instance. Taper the strip
 // toward the free end and ease the curl open as it leaves the flute.
-export function chipCurl() {
+export function chipCurl(material: import('../cnc/machine').Blank['material'] = 'aluminum') {
   const arc = Math.PI * 1.44
   const shape = new TorusGeometry(0.84, 0.22, 4, 8, arc)
   const p = shape.attributes.position,
@@ -24,7 +24,19 @@ export function chipCurl() {
     const u = uv.getX(i),
       a = u * arc
     const r = 0.61 + 0.34 * u + 0.18 * (1 - 0.38 * u) * Math.cos(uv.getY(i) * Math.PI * 2)
-    p.setXYZ(i, r * Math.cos(a), r * Math.sin(a), p.getZ(i) * 0.68 + 0.36 * u * u)
+    const cross = uv.getY(i) * 2 * Math.PI
+    if (material === 'brass')
+      p.setXYZ(i, (u - 0.5) * 1.12, 0.28 * Math.cos(cross), 0.13 * Math.sin(cross) + 0.15 * u * u)
+    else if (material === 'stainless')
+      p.setXYZ(
+        i,
+        (u - 0.5) * 4.6,
+        0.49 * Math.sin(2.1 * a) + 0.13 * Math.cos(cross),
+        0.25 + 0.2 * Math.cos(2.1 * a) + 0.09 * Math.sin(cross),
+      )
+    else if (material === 'steel')
+      p.setXYZ(i, 0.82 * r * Math.cos(a * 1.22), 0.82 * r * Math.sin(a * 1.22), p.getZ(i) * 0.64 + 0.6 * u)
+    else p.setXYZ(i, r * Math.cos(a), r * Math.sin(a), p.getZ(i) * 0.68 + 0.36 * u * u)
   }
   shape.computeVertexNormals()
   return shape

@@ -12,7 +12,8 @@ const standalone = process.argv.includes('--standalone')
 const publicURL = process.argv.find((a) => a.startsWith('--url='))?.slice(6)
 const spray = process.argv.includes('--spray')
 const flow = process.argv.includes('--flow')
-const series = flow ? 'flow' : spray ? 'spray' : 'cutting'
+const realism = process.argv.includes('--realism')
+const series = realism ? 'realism' : flow ? 'flow' : spray ? 'spray' : 'cutting'
 const out = previous
   ? 'docs/changes/' + series
   : 'test-results/' + series + (standalone ? '-offline' : publicURL ? '-live' : '')
@@ -33,7 +34,13 @@ try {
         ? pathToFileURL(resolve('release/Super-Mini-Mill-Simulator.html')).href
         : 'http://127.0.0.1:' + server.httpServer.address().port + '/')
     try {
-      const cases = flow ? ['slot'] : spray ? ['slot', 'clear', 'stopped'] : ['dry', 'slot']
+      const cases = realism
+        ? ['slot', 'dry']
+        : flow
+          ? ['slot']
+          : spray
+            ? ['slot', 'clear', 'stopped']
+            : ['dry', 'slot']
       for (const mode of cases) await exercise(prefix, url, mode)
     } finally {
       await server?.close()
@@ -53,6 +60,17 @@ async function exercise(prefix, url, mode) {
   })
   const page = await context.newPage()
   const errors = []
+  if (realism && current)
+    await page.addInitScript(() => {
+      const original = AudioContext.prototype.decodeAudioData
+      AudioContext.prototype.decodeAudioData = function (...args) {
+        const decoded = original.apply(this, args)
+        decoded.then((buffer) => {
+          window.decodedSeconds = buffer.duration
+        })
+        return decoded
+      }
+    })
   page.setDefaultTimeout(45000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
@@ -92,7 +110,17 @@ async function exercise(prefix, url, mode) {
     await page.locator('.world[data-machine-cad="ready"]').waitFor()
     await page.evaluate(() => document.fonts.ready)
     await click('Hide pendant')
-    if (!wet) {
+    if (realism) {
+      await click('Sound')
+      if (!wet) {
+        await click('Setup')
+        await click('Brass')
+        await shot('Alloys')
+        await click('Open vise')
+        await click('Replace and clamp')
+      }
+    }
+    if (!wet && !realism) {
       await camera('Machine', 3, 214, -18)
       await shot('Left')
       await click('Side windows')
@@ -139,7 +167,36 @@ async function exercise(prefix, url, mode) {
     await click('Pause')
     await status('Paused')
     await wait(1200)
-    if (flow) {
+    if (realism) {
+      await camera('Cut', 4, 30, -18)
+      await shot(wet ? 'Pool' : 'Finish')
+      if (current) assert.ok(await page.evaluate(() => window.decodedSeconds > 2), 'Real CNC loop decodes')
+      if (!wet) {
+        await camera('Cut', 3, 0, 6)
+        await shot('Chips')
+      }
+      if (wet) {
+        await camera('Cut', 1)
+        if (current) await click('Camera and air tools')
+        await shot('Tools')
+        if (current) {
+          await click('Macro cut')
+          await click('0.1×')
+          await click('Close camera tools')
+          await wait(1000)
+          await mkdir('test-results/realism', { recursive: true })
+          await page.screenshot({ path: 'test-results/realism/macro.png' })
+          await click('Camera and air tools')
+          await click('Follow spindle')
+          await click('1×')
+          await click('Close camera tools')
+          await wait(900)
+          await page.screenshot({ path: 'test-results/realism/spindle.png' })
+        }
+        await camera('Inside')
+        await shot('Lighting')
+      }
+    } else if (flow) {
       await camera('Cut', 4, 30, -18)
       await shot('Mist')
       await camera('Machine', 3)
@@ -194,8 +251,37 @@ async function exercise(prefix, url, mode) {
     }
     await click('Reset')
     await status('Ready')
+    if (realism && wet) {
+      await wait(2400)
+      await camera('Cut', 3, 30, -18)
+      await shot('Residue')
+      if (current) {
+        await click('Camera and air tools')
+        await click('Air gun')
+        await click('Close camera tools')
+        await page.mouse.click(600, 480)
+        await wait(400)
+        await click('Camera and air tools')
+        await click('Air gun')
+        await click('Close camera tools')
+      }
+    }
     await click('Workshop')
     await page.locator('.workshop nav').getByRole('button', { name: 'Service', exact: true }).click()
+    if (realism && wet) {
+      await shot('Service')
+      if (current) {
+        await page.getByLabel('Simulate impact damage').check()
+        await page.getByLabel('Simulate impact damage').uncheck()
+        await page.getByLabel('Apply growth to tool length').check()
+        await page.getByLabel('Apply growth to tool length').uncheck()
+      }
+    }
+    if (realism && !wet && current) {
+      await page.getByRole('button', { name: 'Unload to hand rack' }).click({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Load from hand rack' }).click({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Unload to hand rack' }).waitFor({ timeout: 5000 })
+    }
     await click('Clear chips and coolant')
     await click('Close')
     await wait(950)
@@ -204,6 +290,14 @@ async function exercise(prefix, url, mode) {
       assert.equal(stats.drops + stats.runners + stats.flying + deposited(stats), 0)
       if (flow) assert.equal(stats.pressure + stats.mist + stats.slotCells, 0)
       console.log('Service cleared airborne and deposited chips and coolant')
+    }
+    if (realism && current && !wet) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await click('Camera and air tools')
+      await click('Macro cut')
+      const box = await page.locator('.lens-panel').boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= 390)
+      await page.screenshot({ path: 'test-results/realism/mobile.png' })
     }
     assert.deepEqual(errors, [])
   } catch (err) {

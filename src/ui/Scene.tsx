@@ -1,3 +1,5 @@
+import { CameraTools } from './Realism'
+import { toolEvents } from '../cnc/realism'
 import { exchangePhase } from '../scene/smtc'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -260,7 +262,10 @@ export function Scene({ s }: Props) {
   const tag = (tool: number) => (tool ? 'T' + pad(tool) : 'Empty')
   return (
     <section aria-label="Machine simulator" className={'workspace view-' + s.view}>
-      <div className={'world' + (points ? ' measuring' : '')} ref={host} />
+      <div
+        className={'world' + (s.realism.air ? ' air-mode' : '') + (points ? ' measuring' : '')}
+        ref={host}
+      />
       <svg ref={markers} className="probe-markers" aria-hidden="true">
         <line stroke="#bc172a" strokeWidth="2" strokeDasharray="4 3" visibility={b ? 'visible' : 'hidden'} />
         {['A', 'B'].map((label, i) => (
@@ -347,11 +352,23 @@ export function Scene({ s }: Props) {
             {s.emergency || s.alarm ? 'Stopped' : s.status === 'hold' ? 'Held · ' : ''}
             {!s.emergency && !s.alarm ? phase : ''}
           </strong>
+          {changing && (
+            <small>
+              {toolEvents(exchange).purge
+                ? 'Taper air on'
+                : toolEvents(exchange).orienting
+                  ? 'Orienting'
+                  : toolEvents(exchange).release > 0.5
+                    ? 'Drawbar open'
+                    : 'Clamped'}
+            </small>
+          )}
           {changing && <progress max="1" value={exchange} aria-label="Exchange progress" />}
         </div>
       )}
       <div className="view-tools">
         <div className="tool-stack soft">
+          <CameraTools s={s} />
           <button title="Zoom in" aria-label="Zoom in" onClick={() => world.current?.zoom(0.8)}>
             <Plus />
           </button>

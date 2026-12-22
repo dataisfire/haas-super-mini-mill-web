@@ -576,7 +576,19 @@ export class Stock {
           const phase =
             ((along + Math.sqrt(Math.max(0, r * r - normal2))) * Math.PI * 2) /
             Math.max(0.75, this.feedPerTooth * 16)
-          this.marks[i] = Math.round(100 * Math.cos(phase))
+          // Local immersion and tooth spacing vary across overlapping passes.
+          // A ball nose leaves stronger scallops at the edge of each pass.
+          const radial = Math.min(1, Math.sqrt(normal2) / Math.max(r, 0.001))
+          const bite = Math.min(1, (previous - depth) / Math.max(0.02, r * 0.16))
+          const gain = Math.min(
+            1,
+            0.26 +
+              this.feedPerTooth * 3.2 +
+              bite * 0.21 +
+              radial * (cutter.kind === 'Ball Mill' ? 0.46 : 0.15),
+          )
+          const runout = Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3)
+          this.marks[i] = Math.round(100 * gain * (0.81 * Math.cos(phase) + 0.19 * runout))
         }
         if (tangent && !wall) this.putFace(i, intervals(this, i).slice())
         const layered = slot || this.layers.has(i)

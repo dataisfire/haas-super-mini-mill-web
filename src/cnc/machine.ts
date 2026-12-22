@@ -126,7 +126,7 @@ export const PROBE = {
   deflection: 0.1,
   baseRadius: 31.25,
 } as const
-export const MATERIALS = { aluminum: 'Aluminum', steel: 'Steel', brass: 'Brass' }
+export const MATERIALS = { aluminum: 'Aluminum', steel: 'Steel', stainless: 'Stainless', brass: 'Brass' }
 export type Blank = Readonly<{
   width: number
   depth: number

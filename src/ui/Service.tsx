@@ -1,3 +1,4 @@
+import { PhysicalService } from './Realism'
 import { useState } from 'react'
 import { fmt } from '../cnc/machine'
 import { tasks, serviceIssue, maintain, serviceDay, serviceEvent, checks, type Task } from '../cnc/service'
@@ -24,6 +25,7 @@ export function Service({ s }: { s: Pendant }) {
           {fmt(u.run / 3600, 2)} spindle hours · {fmt(u.distance / 1000, 1)} m traveled
         </span>
       </div>
+      <PhysicalService s={s} locked={locked} />
       {issue && <p role="alert">{issue}</p>}
       <div className="job-fields">
         {(
@@ -99,6 +101,7 @@ export function Service({ s }: { s: Pendant }) {
           disabled={locked}
           onClick={() => {
             s.cleanup++
+            s.realism.clean()
             serviceEvent(u, 'Cleaned work area')
             s.changed()
           }}

@@ -1,0 +1,171 @@
+import * as T from 'three'
+import type { Stock } from '../cnc/stock'
+import type { Impact } from './flow'
+import type { Controller } from '../cnc/controller'
+
+// Shallow volumes in workpiece space, at most 224 x 160 cells.
+// Pairwise transfers use free-surface height and cannot climb a dry wall.
+export function pocketWater(parent: T.Group, stock: Stock) {
+  const w = Math.min(224, Math.ceil(stock.blank.width)),
+    h = Math.min(160, Math.ceil(stock.blank.depth))
+  const dx = stock.blank.width / w,
+    dy = stock.blank.depth / h
+  const count = w * h
+  const depth = new Float32Array(count),
+    floor = new Float32Array(count)
+  const geometry = new T.BufferGeometry()
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage)
+  const indices = new T.BufferAttribute(new Uint32Array(count * 6), 1).setUsage(T.DynamicDrawUsage)
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', pos)
+  geometry.setDrawRange(0, 0)
+  const water = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({
+      color: 0x77a7b7,
+      transparent: true,
+      opacity: 0.48,
+      metalness: 0.21,
+      roughness: 0.09,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  )
+  water.userData.noCollide = true
+  water.raycast = () => {}
+  water.position.y = stock.top
+  water.frustumCulled = water.visible = false
+  water.renderOrder = 1
+  parent.add(water)
+  let revision = -1,
+    clean = -1,
+    active = false,
+    last = 0,
+    time = 0
+  const edge = (x: number, y: number) =>
+    Math.floor((x + stock.halfX) / dx) + w * Math.floor((y + stock.halfY) / dy)
+  function refresh() {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = x + y * w
+        pos.setXYZ(i, dx * (x + 0.5) - stock.halfX, 0, stock.halfY - dy * (y + 0.5))
+        floor[i] =
+          stock.heights[
+            Math.round(((y + 0.5) * (stock.rows - 1)) / h) * stock.cols +
+              Math.round(((x + 0.5) * (stock.cols - 1)) / w)
+          ]
+        if (floor[i] <= -stock.height + 0.001) depth[i] = 0
+      }
+    revision = stock.revision
+  }
+  function add(x: number, y: number, volume: number) {
+    if (Math.abs(x) >= stock.halfX || Math.abs(y) >= stock.halfY || volume <= 0) return
+    const i = edge(x, y)
+    if (floor[i] <= -stock.height + 0.001) return
+    depth[i] += volume / (dx * dy)
+    active = true
+  }
+  // Batch runoff samples before handing them to the existing ballistic solver.
+  const spills: number[] = []
+  let carry = 0
+  function drain(i: number, amount: number, hole: boolean) {
+    carry += amount * dx * dy
+    if (carry < 3 || spills.length >= 96) return
+    carry -= 3
+    const x = i % w,
+      y = Math.floor(i / w)
+    const sx = hole ? 0 : x === 0 ? -1 : x === w - 1 ? 1 : 0
+    const sz = hole ? 0 : y === 0 ? 1 : y === h - 1 ? -1 : 0
+    spills.push(
+      pos.getX(i) + sx * (dx * 0.5 + 0.7),
+      stock.top + (hole ? -stock.height - 0.6 : floor[i]),
+      pos.getZ(i) + sz * (dy * 0.5 + 0.7),
+    )
+  }
+  function transfer(i: number, j: number) {
+    const d = floor[i] + depth[i] - floor[j] - depth[j]
+    const a = d > 0 ? i : j,
+      b = d > 0 ? j : i
+    const v = Math.min(depth[a] * 0.38, Math.abs(d) * 0.21)
+    depth[a] -= v
+    if (floor[b] > -stock.height + 0.001) depth[b] += v
+    else if (v > 0) drain(b, v, true)
+  }
+  function update(s: Controller, hits: Impact[], now = performance.now()) {
+    spills.length = 0
+    if (clean !== s.cleanup) {
+      carry = 0
+      clean = s.cleanup
+      depth.fill(0)
+      active = water.visible = false
+    }
+    if (revision !== stock.revision) refresh()
+    const dt = Math.min(0.15, (now - last) / 1000)
+    if (dt < 0.032) return active
+    last = now
+    const p = s.physical
+    for (const hit of hits)
+      if (hit.onStock && hit.y >= -(s.cutter?.length ?? 100) - 0.2) add(p.x + hit.x, p.y - hit.z, dt * 245)
+    if (!active) return false
+    time += dt
+    const steps = Math.ceil(dt * 60)
+    for (let k = 0; k < steps; k++) {
+      for (let i = 0; i < count; i++) {
+        if (i % w) transfer(i, i - 1)
+        if (i >= w) transfer(i, i - w)
+        if (depth[i] && (i < w || i >= count - w || i % w === 0 || i % w === w - 1)) {
+          drain(i, depth[i] * 0.55, false)
+          depth[i] *= 0.45
+        }
+        depth[i] = Math.max(0, depth[i] - (dt / steps) * (floor[i] < -0.1 ? 0.052 : 0.58))
+      }
+    }
+    let used = 0
+    active = false
+    for (let i = 0; i < count; i++) {
+      if (depth[i] > 0.002) active = true
+      pos.setY(i, floor[i] + depth[i] + 0.014 * Math.sin(time * 8 + i * 0.76))
+      if (i < w || !(i % w) || Math.min(depth[i], depth[i - 1], depth[i - w], depth[i - w - 1]) < 0.07)
+        continue
+      // Cull steep discontinuities at a drain or freshly machined step.
+      if (Math.abs(pos.getY(i) - pos.getY(i - w - 1)) > 1.3) continue
+      indices.setXYZ(used, i - w - 1, i - w, i - 1)
+      indices.setXYZ(used + 3, i - 1, i - w, i)
+      used += 6
+    }
+    water.visible = used > 0
+    geometry.setDrawRange(0, used)
+    if (used) {
+      pos.needsUpdate = indices.needsUpdate = true
+      indices.clearUpdateRanges()
+      indices.addUpdateRange(0, used)
+      // Compute only active faces. Inactive indices still contain old triangles.
+      const index = indices.array
+      const normals = geometry.getAttribute('normal') as T.BufferAttribute | undefined
+      const norm = normals ?? new T.BufferAttribute(new Float32Array(count * 3), 3)
+      if (!normals) geometry.setAttribute('normal', norm)
+      for (let k = 0; k < used; k++) {
+        const i = index[k]
+        norm.setXYZ(
+          i,
+          i % w && depth[i - 1] > 0.05 ? (pos.getY(i - 1) - pos.getY(i)) / dx : 0,
+          1,
+          i >= w && depth[i - w] > 0.05 ? (pos.getY(i) - pos.getY(i - w)) / dy : 0,
+        )
+      }
+      norm.needsUpdate = true
+    }
+    return active
+  }
+  return {
+    depth,
+    spills,
+    add,
+    update,
+    dispose() {
+      water.removeFromParent()
+      geometry.dispose()
+      water.material.dispose()
+    },
+  }
+}

@@ -268,7 +268,10 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     ${
       work
         ? `metalnessFactor*=1.-.65*bubbles;
-    normal=normalize(normal+vec3(-.54*slope,.0));`
+    normal=normalize(normal+vec3(-.54*slope,.0));
+    vec2 toolSlope=vec2(dFdx(track),dFdy(track))/max(vec2(.3),vec2(length(dFdx(coord)),length(dFdy(coord))));
+    normal=normalize(normal+.042*vec3(toolSlope,0.));
+`
         : ''
     }
     normal=normalize(normal+vec3(grain.b*${brush ? '.022' : '.054'},g*${brush ? '.105' : '.053'},grain.g*.018));

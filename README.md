@@ -108,3 +108,7 @@ Screenshots go to `test-results`. The standalone test disables networking. The o
 - [Scene](src/scene), [pendant](src/panel) and [interface](src/ui) implement the machine, keyboard, control display, editor and reference panel.
 - The Eugene integration was developed on `eugene-doors-coolant-preview`. The original repository is the `upstream` remote. Its original commit history remains intact. GitHub Pages builds the public site from the fork’s main branch with the workflow in `.github/workflows/pages.yml`.
 - Haas and the machine names identify the equipment being simulated. This project is independent of Haas Automation. The upstream snapshot contains no project license file. [Third-party notices](public/third-party.txt) credit the included libraries, fonts, machine CAD and [Eugene’s simulator](https://super-mini-mill-sim.vercel.app/). Haas publications remain the property of their publisher.
+
+## Physical realism
+
+[Annotated comparison](docs/changes/realism.png) · [Controls, audio credits and simulation limits](docs/realism.md)

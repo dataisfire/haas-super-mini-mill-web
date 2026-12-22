@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { residue } from './residue'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { enclosure, machinePanel } from './enclosure'
 import { cadShell } from './machineCAD'
@@ -98,6 +99,7 @@ export function createWorld(
   const slots = slotFlow(work.slide)
   let pressure = 0,
     lastClean = s.cleanup
+  const aging = residue(work.slide, cad.door)
   const head = spindle(inside)
   const path = previewLines(work.trace)
   const flood = referenceCoolant(head.moving)
@@ -108,6 +110,7 @@ export function createWorld(
   let fallbackChips: ReturnType<typeof chips> | undefined
   let fallbackDebris: ReturnType<typeof enclosureDebris> | undefined
   const inspectParticles = new URLSearchParams(location.search).has('chipStats')
+  const drainPoint = new T.Vector3()
   function updateParticles(interval: number) {
     const inspecting = view === 'top' && !!points
     if (cadReady) {
@@ -133,6 +136,14 @@ export function createWorld(
         onStockSplash: work.splash,
         chipColor: (material) => finishes[material].chip,
       })
+      const spills = work.spills
+      if (spills.length) {
+        work.part.updateWorldMatrix(true, false)
+        for (let i = 0; i < spills.length; i += 3) {
+          drainPoint.fromArray(spills, i).applyMatrix4(work.part.matrixWorld)
+          particles.runoff(drainPoint.x, drainPoint.y, drainPoint.z)
+        }
+      }
       const active = particles(s, interval, inspecting)
       if (inspectParticles)
         host.dataset.chips = JSON.stringify({
@@ -199,6 +210,11 @@ export function createWorld(
       s.machine.z,
       s.configuration,
       s.cleanup,
+      s.realism.burst,
+      s.realism.air,
+      s.realism.touches,
+      s.realism.soil,
+      s.realism.applyGrowth,
       s.cinematic,
       s.collision,
       s.stock.generation,
@@ -265,6 +281,7 @@ export function createWorld(
     s.cinematic = false
     automated = false
   })
+  let lastTip = 0
   let lastIdle = 0
   const lastWork = new T.Vector3()
 
@@ -300,6 +317,12 @@ export function createWorld(
       target.set(38, SMM.tableHeight + s.stock.twin.setterZ - 37, 0)
       v = 200
       h = 200
+    } else if (view === 'tool' && s.realism.lens !== 'normal') {
+      const mounted = s.realism.lens === 'spindle'
+      offset.set(mounted ? 0.73 : 0.25, mounted ? 0.64 : 0.27, 1)
+      target.set(0, stockY + (mounted ? p.z : Math.max(-8, Math.min(31, p.z))) + 4, 0)
+      v = mounted ? 77 : 115
+      h = mounted ? 118 : 175
     } else if (view === 'tool') {
       offset.set(0.48, 0.65, 1)
       target.set(-p.x * 0.57, stockY + 8, p.y * 0.57)
@@ -341,6 +364,7 @@ export function createWorld(
     head.cutaway(view === 'changer')
     head.moving.visible = view !== 'top'
     indicator.visible = view === 'top'
+    lastTip = s.realism.lens === 'spindle' ? s.physical.z : Math.max(-8, Math.min(31, s.physical.z))
     if (!transition) snapView(1)
   }
   function snapView(t: number) {
@@ -389,6 +413,23 @@ export function createWorld(
       new T.Vector2(((ev.clientX - rect.left) / width) * 2 - 1, 1 - ((ev.clientY - rect.top) / height) * 2),
       displayCamera,
     )
+    if (s.realism.air && s.airReady && particles && view !== 'machine') {
+      const target = hit.intersectObjects([work.slide, cad.trough], true).find((h) => {
+        let o: T.Object3D | null = h.object
+        while (o) {
+          if (!o.visible || o.userData.noCollide) return false
+          o = o.parent
+        }
+        return true
+      })
+      if (target && s.blast()) {
+        const { x, y, z } = target.point
+        const n = particles.blast(x, y, z)
+        s.inform(n + ' chips lifted')
+        dirty = true
+      }
+      return
+    }
     if (view === 'top' && points && !s.running && !s.jogDir) {
       const p = hit.intersectObject(work.surface)[0]?.point
       if (p) {
@@ -432,6 +473,14 @@ export function createWorld(
       snapView(t)
       dirty = true
       if (t >= 1) transition = 0
+    } else if (view === 'tool' && s.realism.lens !== 'normal' && !s.probing) {
+      const tip = s.realism.lens === 'spindle' ? s.physical.z : Math.max(-8, Math.min(31, s.physical.z))
+      const dy = tip - lastTip
+      if (dy) {
+        camera.position.y += dy
+        controls.target.y += dy
+        dirty = true
+      }
     } else if (view === 'top' || (view === 'tool' && (!s.probing || s.workCycle))) {
       const p = s.physical,
         k = view === 'top' ? 1 : 0.57
@@ -443,6 +492,7 @@ export function createWorld(
       }
     }
     lastWork.set(s.physical.x, 0, s.physical.y)
+    lastTip = s.realism.lens === 'spindle' ? s.physical.z : Math.max(-8, Math.min(31, s.physical.z))
     controls.autoRotate = s.cinematic && view !== 'top' && !transition && !s.collision
     controls.autoRotateSpeed = 0.42
     if (controls.autoRotate) dirty = true
@@ -517,6 +567,7 @@ export function createWorld(
     const hits = pressure > 0 ? jetImpacts(s, true) : []
     const draining = slots.update(effectStep(interval), s.cleanup)
     const drying = work.update(s, hits)
+    aging(s.realism)
     head.update(s)
     const flow = flood.update(s, interval, hits, view === 'top' && !!points, pressure)
     particleMotion = updateParticles(interval)

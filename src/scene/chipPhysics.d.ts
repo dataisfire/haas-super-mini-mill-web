@@ -44,6 +44,8 @@ export type ChipStats = {
 export interface ChipUpdate {
   (s: Controller, dt: number, inspecting?: boolean): boolean
   prepare(): boolean
+  runoff(x: number, y: number, z: number): number
+  blast(x: number, y: number, z: number): number
   stats(): ChipStats
   clear(): void
   debug(): {

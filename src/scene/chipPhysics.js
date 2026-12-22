@@ -26,6 +26,7 @@
  */
 import * as three from 'three'
 import { collisionMesh } from './collisionMesh'
+import { toolEvents } from '../cnc/realism'
 import { coolantDrops } from './coolantDrops'
 import { stockCast } from './stockContact'
 import { channel, chipCurl, effectStep } from './cuttingGeometry'
@@ -389,7 +390,9 @@ export function createChipPhysics(sc) {
     Matrix4 = three.Matrix4,
     Quaternion = three.Quaternion
   const chipGeo = chipCurl()
+  let alloy = 'aluminum'
   var chipMat = sc.material
+  const _temper = new three.Color(0x54538e)
 
   var _m = new Matrix4(),
     _q = new Quaternion(),
@@ -955,7 +958,7 @@ export function createChipPhysics(sc) {
     }
   }
 
-  const liquid = coolantDrops(sc.root, MAXD + MAXR + 128)
+  const liquid = coolantDrops(sc.root, MAXD + MAXR + 174)
   let mistTime = 0,
     mist = 0
 
@@ -981,7 +984,36 @@ export function createChipPhysics(sc) {
   }
   var eng = new Float32Array(32)
 
+  const puff = new Vector3()
+  let burst = 0,
+    wetTool = 0,
+    drip = 0,
+    dripTool = 0,
+    airPulse = false
+  function blast(x, y, z) {
+    puff.set(x, y, z)
+    burst = 0.26
+    let moved = 0
+    for (const frame of [fJaw, fTable, fCover, fTrough]) {
+      if (!frame) continue
+      const rest = frame.rest
+      for (let j = rest.n - 1; j >= 0; j--) {
+        toWorld(frame, rest.p[3 * j], rest.p[3 * j + 1], rest.p[3 * j + 2], _v1)
+        const dx = _v1.x - x,
+          dz = _v1.z - z,
+          dy = _v1.y - y
+        const distance = Math.hypot(dx, dz, dy)
+        if (distance > 105 || Math.abs(dy) > 48) continue
+        const kick = (1 - distance / 118) * 1350
+        const scale = kick / Math.max(2, Math.hypot(dx, dz))
+        if (wake(frame, j, dx * scale + uni(-180, 180), kick * 0.42, dz * scale - 280, 0.35) >= 0) moved++
+      }
+    }
+    return moved
+  }
   function clearAll() {
+    burst = wetTool = drip = dripTool = 0
+    airPulse = false
     C.n = 0
     D.n = 0
     Rn.n = 0
@@ -1015,6 +1047,10 @@ export function createChipPhysics(sc) {
     const load = clamp(Math.sqrt((cut.feedPerTooth || 0.05) / 0.05), 0.7, 1.25)
     var size0 = clamp(r / 3, 0.8, 2.2) * load
     var wet = (cut.coolant ?? st.modal.coolant) ? 1 : 0
+    if (alloy === 'steel') {
+      const heat = clamp((vs - 1600) / 4600, 0, 1) * (wet ? 0.26 : 1)
+      chipMat.color.setHex(sc.chipColor(alloy)).lerp(_temper, heat)
+    }
     var fv = fTable.vel,
       top = stock.top
 
@@ -1580,7 +1616,10 @@ export function createChipPhysics(sc) {
         wake(fTable, j, spin * -uz * s + ux * s * 0.3, uni(200, 900), spin * ux * s + uz * s * 0.3, 0)
         continue
       }
-      if (cool && d < flushR && y > bot - 30 && rnd() < flushP) {
+      // Sheltered chips below a slot lip or between the jaw and the
+      // blank remain until a direct blast, cleaning or a setup change.
+      const sheltered = y < -0.5 || (Math.abs(Math.abs(z) - hz) < 3 && y < top - 3)
+      if (!sheltered && cool && d < flushR && y > bot - 30 && rnd() < flushP) {
         // flood coolant flushes chips away from the cut
         var fs = uni(250, 850),
           fx = d > 0.01 ? ddx / d : rnd() - 0.5,
@@ -1744,6 +1783,21 @@ export function createChipPhysics(sc) {
         )
       }
     }
+    if (burst > 0)
+      for (let j = 0; j < 46; j++) {
+        const a = j * 2.4,
+          u = (j * 0.618 + burst * 3) % 1
+        liquid.add(
+          puff.x + u * 68 * Math.cos(a),
+          puff.y + 2 + u * 24,
+          puff.z + u * 68 * Math.sin(a),
+          14 * Math.cos(a),
+          3,
+          14 * Math.sin(a),
+          0.41,
+          burst * 2,
+        )
+      }
     liquid.flush(visible, light)
     for (const frame of frames) {
       frame.rest.flush()
@@ -1766,7 +1820,16 @@ export function createChipPhysics(sc) {
     if (replaced || cleanup !== st.cleanup) {
       cleanup = st.cleanup
       generation = stock.generation
-      chipMat.color.setHex(sc.chipColor(stock.blank.material))
+      if (alloy !== stock.blank.material) {
+        alloy = stock.blank.material
+        const form = chipCurl(alloy)
+        chipGeo.attributes.position.copyArray(form.attributes.position.array)
+        chipGeo.attributes.normal.copyArray(form.attributes.normal.array)
+        chipGeo.attributes.position.needsUpdate = chipGeo.attributes.normal.needsUpdate = true
+        chipGeo.computeBoundingSphere()
+        form.dispose()
+      }
+      chipMat.color.setHex(sc.chipColor(alloy))
       clearAll()
     }
     // Rebuild only the affected grids. A sliding jaw and sash need
@@ -1800,6 +1863,54 @@ export function createChipPhysics(sc) {
 
     surfWet = sc.coolant.on ? Math.min(1, surfWet + dt / 1.5) : Math.max(0, surfWet - dt / 90)
     spawnChips(st)
+    burst = Math.max(0, burst - dt)
+    const purge = toolEvents(st.toolChange).purge
+    if (purge && !airPulse && fHead) {
+      puff.copy(fHead.pos)
+      puff.y -= 20
+      burst = 0.24
+      for (let j = 0; j < 32; j++) {
+        const a = j * 2.4
+        addDrop(
+          puff.x + Math.cos(a) * 12,
+          puff.y,
+          puff.z + Math.sin(a) * 12,
+          Math.cos(a) * 460,
+          -uni(600, 1500),
+          Math.sin(a) * 460,
+          0.095,
+          3,
+        )
+      }
+    }
+    airPulse = purge
+    // Residual liquid clings to the same tool until it drips off or the
+    // tool leaves the spindle. A dry exchange never transfers this state.
+    if (sc.coolant.on && st.cutter) {
+      wetTool = 1.68
+      dripTool = st.modal.tool
+      drip = 0.12
+    } else if (wetTool > 0) {
+      wetTool = Math.max(0, wetTool - dt)
+      if (!st.cutter || st.modal.tool !== dripTool || st.toolChange) wetTool = 0
+      drip -= dt
+      if (wetTool > 0 && drip <= 0 && fHead) {
+        const a = (st.spindleAngle * Math.PI) / 180 + wetTool * 7
+        const r = st.cutter.diameter * 0.46
+        const speed = (st.actualRpm * Math.PI * r) / 30
+        addDrop(
+          fHead.pos.x + r * Math.cos(a),
+          fHead.pos.y - st.cutter.length - 0.6,
+          fHead.pos.z + r * Math.sin(a),
+          -speed * Math.sin(a),
+          -38,
+          speed * Math.cos(a),
+          1.1,
+          0,
+        )
+        drip = uni(0.19, 0.37) * (2 - wetTool * 0.42)
+      }
+    }
 
     let f
     const cutter = st.cutter,
@@ -1841,14 +1952,18 @@ export function createChipPhysics(sc) {
     if (sc.coolant.on) washSlopes(dt * (sc.coolant.pressure ?? 1))
     var moving = convey(st, dt)
     drawChips()
-    return C.n + D.n + Rn.n > 0 || moving
+    return C.n + D.n + Rn.n > 0 || moving || burst > 0 || wetTool > 0
   }
 
+  update.runoff = (x, y, z) => addDrop(x, y, z, uni(-22, 22), -92, uni(-22, 22), 0.96, 2)
+  update.blast = blast
   update.stats = function () {
     var rest = {}
     for (var k = 0; k < frames.length; k++) rest[frames[k].name] = frames[k].rest.n
     return {
       mist,
+      burst,
+      wetTool,
       flying: C.n,
       drops: D.n,
       runners: Rn.n,

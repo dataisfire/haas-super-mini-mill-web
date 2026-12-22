@@ -10,6 +10,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
     frames = tape?.frames ?? []
   const [index, seek] = useState(Math.max(0, frames.length - 1))
   const [playing, play] = useState(false)
+  const [tolerance, setTolerance] = useState(0.1)
   const [target, setTarget] = useState<Profile>()
   const [error, report] = useState('')
   const [loading, busy] = useState(false)
@@ -217,6 +218,33 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
               <p>🟠 Excess {fmt(diff.extra, 1)} mm³</p>
               <p>🔴 Missing {fmt(diff.missing, 1)} mm³</p>
               <p>Peak column error {fmt(diff.peak)}</p>
+              <label>
+                Column tolerance (mm)
+                <input
+                  type="number"
+                  min="0"
+                  step=".01"
+                  value={tolerance}
+                  onChange={(e) => setTolerance(Math.max(0, +e.target.value || 0))}
+                />
+              </label>
+              <p>
+                <b>{diff.peak <= tolerance ? 'Within tolerance' : 'Outside tolerance'}</b>
+              </p>
+              <p>
+                Picked column · {fmt(Math.abs(diff.delta[y * w + x]), 3)} mm{' '}
+                {diff.delta[y * w + x] > 0 ? 'excess' : diff.delta[y * w + x] < 0 ? 'missing' : 'match'}
+              </p>
+              <button
+                onClick={() => {
+                  let worst = 0
+                  for (let i = 1; i < diff.delta.length; i++)
+                    if (Math.abs(diff.delta[i]) > Math.abs(diff.delta[worst])) worst = i
+                  setPins([[worst % w, Math.floor(worst / w)]])
+                }}
+              >
+                Locate peak error
+              </button>
             </>
           )}
           <p>

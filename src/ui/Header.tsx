@@ -76,7 +76,7 @@ export function Header({ s }: { s: Pendant }) {
               s.changed()
             }}
           >
-            {[0.25, 0.5, 1, 2, 5, 10, 20].map((n) => (
+            {[0.1, 0.25, 0.5, 1, 2, 5, 10, 20].map((n) => (
               <option key={n} value={n}>
                 {n}×
               </option>

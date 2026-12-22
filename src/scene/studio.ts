@@ -24,6 +24,10 @@ function lightbox() {
       if (x < 0 && Math.abs(z) < 0.43 && Math.abs(y - 0.36) < 0.3 && Math.abs(Math.sin(z * 22)) < 0.12)
         intensity *= 0.18
       if (y < 0.5 && Math.abs(x) > 0.3 && Math.abs(x) < 0.36) intensity *= 0.31
+      // Narrow diffusers and a warm floor bounce break up the broad
+      // softbox reflection on turned tools and wet, machined edges.
+      if (y > 0.21 && y < 0.76 && Math.abs(Math.abs(x) - 0.76) < 0.033) intensity += 4.8
+      if (y < -0.22) intensity *= 0.78
       data.set([intensity * 0.98, intensity, intensity * 1.035, 1], 4 * (j * w + i))
     }
   const map = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType)
@@ -99,7 +103,11 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   // The windowed machine uses the full workshop light rig. Inside, use a
   // smaller shadow frustum for the moving head, vise and cutter. The work
   // light switch only controls the light bars and their interior bounce.
-  const lights = [lamp, otherLamp]
+  const rear = new T.SpotLight(0xe0f1ff, 165000, 1300, 0.76, 0.74, 2)
+  rear.position.set(-270, 1620, -325)
+  rear.target.position.set(0, 955, 0)
+  scene.add(rear, rear.target)
+  const lights = [lamp, otherLamp, rear]
   let previous = ''
   function illuminate(view: string, lit: boolean, cinematic: boolean) {
     const id = view + Number(lit) + Number(cinematic)
@@ -107,7 +115,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     previous = id
     const inside = view !== 'machine',
       close = view === 'top' || view === 'tool'
-    const half = close ? 450 : inside ? 1200 : 1750
+    const half = close ? 385 : inside ? 1200 : 1750
     const vertical = inside ? half : 1960
     Object.assign(key.shadow.camera, { left: -half, right: half, top: vertical, bottom: -vertical })
     key.shadow.camera.updateProjectionMatrix()
@@ -117,7 +125,7 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     if (inside) key.position.set(-3090, 3630, 2040)
     else key.position.set(-2250, 4770, 3030)
     key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55
-    fill.intensity = inside ? (lit ? 0.42 : 0.22) : 0.46
+    fill.intensity = inside ? (lit ? 0.34 : 0.22) : 0.46
     rim.intensity = inside ? (lit ? 0.78 : 0.28) : 1.15
     lamp.intensity = inside ? 350000 : 310000
     otherLamp.intensity = inside ? 410000 : 335000

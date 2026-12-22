@@ -35,6 +35,7 @@ export function torqueAt(rpm: number) {
 // edge geometry, runout, coolant delivery and machine compliance are unknown.
 export const cuttingData = {
   aluminum: { kc: 1340, exponent: 0.25, lifeMinutes: 55, referenceSpeed: 240 },
+  stainless: { kc: 3280, exponent: 0.31, lifeMinutes: 19, referenceSpeed: 95 },
   steel: { kc: 2920, exponent: 0.29, lifeMinutes: 28, referenceSpeed: 135 },
   brass: { kc: 1300, exponent: 0.22, lifeMinutes: 48, referenceSpeed: 210 },
 }
