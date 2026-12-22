@@ -1,6 +1,6 @@
 # Haas Super Mini Mill simulator
 
-**[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Circled comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)
+**[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Coolant comparison](docs/changes/spray.png) · [Previous comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)
 
 Select **Machine → Side windows → Open left window** to see the folded sheet-metal pull. Close the window, start O01001 and select **Cut** to watch the chips and five coolant jets. After the cycle, use **Workshop → Service → Clear chips and coolant** to inspect the machined part.
 

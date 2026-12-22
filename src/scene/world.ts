@@ -10,7 +10,7 @@ import { jetImpacts } from './flow'
 import { referenceCoolant } from './referenceCoolant'
 import { chips } from './chips'
 import { enclosureDebris } from './enclosureDebris'
-import { group, ring, canvasMap, metal } from './parts'
+import { group, ring, metal } from './parts'
 import { createChipPhysics, type ChipUpdate } from './chipPhysics'
 import { channel, effectStep } from './cuttingGeometry'
 import { finishes } from './materials'
@@ -124,7 +124,7 @@ export function createWorld(
         headSurfaces: head.impactSurfaces,
         coolant: flood.coolant,
         material: metal(0xe1ebf5, 0.85, 0.26),
-        texture: canvasMap,
+        onStockSplash: work.splash,
         chipColor: (material) => finishes[material].chip,
       })
       const active = particles(s, interval, inspecting)
@@ -501,7 +501,7 @@ export function createWorld(
     const hits = jetImpacts(s)
     const drying = work.update(s, hits)
     head.update(s)
-    const flow = flood.update(s, interval, hits)
+    const flow = flood.update(s, interval, hits, view === 'top' && !!points)
     particleMotion = updateParticles(interval)
     drifting = particleMotion || drying || glass || flow
     auger.rotation.x += (s.auger * effectStep(interval) * 2 * Math.PI * channel.speed) / channel.pitch

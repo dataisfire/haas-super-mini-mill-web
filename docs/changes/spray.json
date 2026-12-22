@@ -1,0 +1,66 @@
+{
+  "before": "MAIN · c9b5d2a",
+  "after": "FLOOD COOLANT",
+  "rows": [
+    [
+      "Flood",
+      763,
+      287,
+      "Flow from the nozzle",
+      "The stream leaves the nozzle in a narrow core and begins separating as it travels.",
+      53,
+      86,
+      {
+        "span": 490
+      }
+    ],
+    [
+      "Jet",
+      731,
+      386,
+      "Stream breakup",
+      "Thin strands and smaller beads separate along the last stretch toward the cutter.",
+      88,
+      73,
+      {
+        "span": 420
+      }
+    ],
+    [
+      "Impact",
+      623,
+      468,
+      "Splash in the slot",
+      "The jets scatter off the stock around the flutes and leave a wet trail along the slot.",
+      161,
+      69,
+      {
+        "span": 530
+      }
+    ],
+    [
+      "Stopped",
+      622,
+      462,
+      "Stationary tool",
+      "With the spindle stopped, the liquid falls below the tool and wets separate patches on the blank.",
+      117,
+      65,
+      {
+        "span": 438
+      }
+    ],
+    [
+      "Spinning",
+      622,
+      439,
+      "Spindle at 6,200 rpm",
+      "The turning cutter throws droplets sideways while some coolant continues down onto the work.",
+      196,
+      86,
+      {
+        "span": 586
+      }
+    ]
+  ]
+}

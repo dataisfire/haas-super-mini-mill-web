@@ -1,8 +1,8 @@
-import type { Group, InstancedMesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from 'three'
+import type { Group, InstancedMesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
 import type { Controller } from '../cnc/controller'
 import type { Blank } from '../cnc/machine'
 
-type Jet = { from: Vector3; to: Vector3; w: number; blocked: boolean }
+type Jet = { from: Vector3; to: Vector3; w: number; blocked: boolean; arc?: number }
 export interface ChipScene {
   root: Group
   statics: Group
@@ -20,7 +20,7 @@ export interface ChipScene {
   headSurfaces: Object3D[]
   coolant: { on: boolean; jets: Jet[] }
   material: MeshStandardMaterial
-  texture: (w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) => Texture
+  onStockSplash?: (x: number, y: number, speed: number, radius: number) => void
   chipColor: (material: Blank['material']) => number
   random?: () => number
 }

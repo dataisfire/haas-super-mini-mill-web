@@ -11,7 +11,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   Raycaster,
-  Texture,
   Vector3,
 } from 'three'
 import { decodeMesh } from '../src/scene/cadMesh'
@@ -80,7 +79,6 @@ function rig(pan?: Mesh) {
     cover,
     material,
     chipColor: () => 0xe1ebf5,
-    texture: () => new Texture(),
     coolant: { on: false, jets: [] },
     random: () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
   }
@@ -292,4 +290,24 @@ test('The particle grid and independent ray casts agree on the Rev 2 pan and its
     }
   }
   assert.ok(contacts > 90)
+})
+
+test('A free jet picks up the signed tangential speed of a spinning tool', () => {
+  function fan(rpm: number) {
+    const { scene, s, fx, drops } = rig()
+    scene.coolant.jets.push({
+      from: new Vector3(50, 1200, 0),
+      to: new Vector3(7, 1130, 0),
+      w: 7,
+      blocked: false,
+    })
+    scene.coolant.on = s.modal.coolant = true
+    s.actualRpm = rpm
+    fx(s, 0.03)
+    assert.ok(drops.n > 5)
+    return drops.vz.slice(0, drops.n).reduce((sum, v) => sum + v, 0) / drops.n
+  }
+  assert.ok(fan(6200) > 500)
+  assert.ok(fan(-6200) < -500)
+  assert.ok(Math.abs(fan(0)) < 200)
 })

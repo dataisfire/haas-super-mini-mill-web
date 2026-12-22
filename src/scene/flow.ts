@@ -20,6 +20,25 @@ export function surfaceAt(s: Controller, x: number, z: number) {
   return landing(stock, x, z)
 }
 
+// Millimetres and seconds. Speed is a visual calibration, not a pump rating.
+// Use the low trajectory of a projectile aimed at (run, -fall). This form
+// of the quadratic avoids cancellation on short nozzle-to-stock flights.
+export const floodSpeed = 5200
+export const gravity = 9810
+export function flightTime(run: number, fall: number) {
+  const d2 = run * run + fall * fall
+  const c = floodSpeed * floodSpeed + gravity * fall
+  return Math.sqrt((2 * d2) / (c + Math.sqrt(Math.max(0, c * c - gravity * gravity * d2))))
+}
+
+export function jetAim(s: Controller) {
+  const cutter = s.cutter
+  return {
+    length: s.workProbeMounted ? s.stock.twin.sensorLength : (cutter?.length ?? 100),
+    radius: s.workProbeMounted ? s.stock.twin.ball / 2 : clamp((cutter?.diameter ?? 8) * 0.5 + 1, 2, 32),
+  }
+}
+
 // Direct each stream at the cutter perimeter. Find the first obstructing
 // surface along its path, including workholding when the cutter is in air.
 // Once past the edge, dispersed spray falls away with reduced radial speed.
@@ -27,13 +46,12 @@ export function jetImpacts(s: Controller): Impact[] {
   if (!s.modal.coolant || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
   const part = s.physical,
     gauge = releasePlane(s)
-  const cutter = s.cutter
-  const length = s.workProbeMounted ? s.stock.twin.sensorLength : (cutter?.length ?? 100)
-  const radius = clamp((cutter?.diameter ?? 8) * 0.5 + 1, 2, 32)
+  const { length, radius } = jetAim(s)
   return outlets.map(([x, y, z]) => {
     const distance = Math.hypot(x, z),
       drop = Math.max(8, length + y)
     const slope = (distance - radius) / drop
+    const arc = 0.5 * gravity * flightTime(distance - radius, drop) ** 2
     function trace(depth: number) {
       const radial = depth <= drop ? distance - depth * slope : radius + Math.min(75, (depth - drop) * 0.14)
       const px = (x * radial) / distance,
@@ -42,7 +60,9 @@ export function jetImpacts(s: Controller): Impact[] {
         localZ = pz - part.y
       const floor = surfaceAt(s, localX, localZ)
       const height = Math.max(CHAMBER.floor - SMM.tableHeight, floor)
-      return { x: px, y: y - depth, z: pz, localX, localZ, height, blocked: gauge + y - depth <= height }
+      const t = Math.min(1, depth / drop)
+      const py = y - depth + arc * t * (1 - t)
+      return { x: px, y: py, z: pz, localX, localZ, height, blocked: gauge + py <= height }
     }
     let low = 0,
       high = 0

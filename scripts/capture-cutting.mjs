@@ -10,9 +10,11 @@ import { preview } from 'vite'
 const previous = process.argv[2]?.startsWith('--') ? null : process.argv[2]
 const standalone = process.argv.includes('--standalone')
 const publicURL = process.argv.find((a) => a.startsWith('--url='))?.slice(6)
+const spray = process.argv.includes('--spray')
+const series = spray ? 'spray' : 'cutting'
 const out = previous
-  ? 'docs/changes/cutting'
-  : 'test-results/cutting' + (standalone ? '-offline' : publicURL ? '-live' : '')
+  ? 'docs/changes/' + series
+  : 'test-results/' + series + (standalone ? '-offline' : publicURL ? '-live' : '')
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || 'chrome',
@@ -30,7 +32,8 @@ try {
         ? pathToFileURL(resolve('release/Super-Mini-Mill-Simulator.html')).href
         : 'http://127.0.0.1:' + server.httpServer.address().port + '/')
     try {
-      for (const wet of [false, true]) await exercise(prefix, url, wet)
+      const cases = spray ? ['slot', 'clear', 'stopped'] : ['dry', 'slot']
+      for (const mode of cases) await exercise(prefix, url, mode)
     } finally {
       await server?.close()
     }
@@ -39,7 +42,9 @@ try {
   await browser.close()
 }
 
-async function exercise(prefix, url, wet) {
+async function exercise(prefix, url, mode) {
+  const wet = mode !== 'dry'
+  const clear = mode === 'clear' || mode === 'stopped'
   const current = prefix === 'dev'
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -51,7 +56,7 @@ async function exercise(prefix, url, wet) {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || /WebGL: INVALID|shader error/i.test(m.text()))
-      errors.push(m.text().slice(0, 450))
+      errors.push(m.text().slice(0, 2400))
   })
   page.on('request', (r) => {
     if (/^https?:/.test(r.url()) && !r.url().startsWith(url))
@@ -105,12 +110,11 @@ async function exercise(prefix, url, wet) {
       'O7913 (MILLING CHECK)',
       'G90 G17 G21 G40 G80 G54',
       'T1 M06',
-      'S6200 M03',
+      mode === 'stopped' ? 'M05' : 'S6200 M03',
       'G00 G43 H01 Z8.',
-      'G00 X-38. Y-18.',
+      clear ? 'G00 X0. Y-18. Z18.' : 'G00 X-38. Y-18.',
       ...(wet ? ['M08'] : []),
-      'G01 Z-5. F360.',
-      'G01 X0. F880.',
+      ...(clear ? [] : ['G01 Z-5. F360.', 'G01 X0. F880.']),
       ...(wet ? [] : ['G00 Z18.']),
       'G04 P120.',
       'G00 Z24.',
@@ -127,16 +131,26 @@ async function exercise(prefix, url, wet) {
     await page.waitForFunction(
       (target) =>
         [...document.querySelectorAll('.dro div span')].map((x) => x.textContent).join(',') === target,
-      wet ? '0.000,-18.000,-5.000' : '0.000,-18.000,18.000',
+      wet && !clear ? '0.000,-18.000,-5.000' : '0.000,-18.000,18.000',
     )
+    if (clear)
+      await page.waitForFunction(() => JSON.parse(document.querySelector('.world').dataset.chips).drops > 0)
     await click('Pause')
     await status('Paused')
     await wait(1200)
-    await shot(wet ? 'Flood' : 'Dry')
-    if (wet) {
+    if (clear) {
+      await camera('Cut', 2, -26, 12)
+      await shot(mode === 'stopped' ? 'Stopped' : 'Spinning')
+    } else if (wet) {
+      await shot('Flood')
       await camera('Cut', 2, -26, 12)
       await shot('Jet')
+      if (spray) {
+        await camera('Cut', 4, 30, -18)
+        await shot('Impact')
+      }
     } else {
+      await shot('Dry')
       await camera('Cut', 1, -48, 44)
       await shot('Table')
       await camera('Inside', 0, 50, 82)
@@ -154,8 +168,8 @@ async function exercise(prefix, url, wet) {
         stats.tris.split(' ').every((c) => +c.split(':')[1] > 0),
         'All eleven collision grids loaded',
       )
-      assert.ok(deposited(stats) > 0 && stats.rest.table > 0, 'Chips settle on the machine')
-      if (wet) assert.ok(stats.drops > 0 && stats.rest.trough + stats.rest.enclosure > 0)
+      if (!clear) assert.ok(deposited(stats) > 0 && stats.rest.table > 0, 'Chips settle on the machine')
+      if (wet) assert.ok(stats.drops > 0 && (clear || stats.rest.trough + stats.rest.enclosure > 0))
       else assert.equal(stats.drops + stats.runners, 0)
     }
     await click('Reset')
@@ -174,7 +188,7 @@ async function exercise(prefix, url, wet) {
   } catch (err) {
     console.error(errors)
     await mkdir('test-results', { recursive: true })
-    await page.screenshot({ path: 'test-results/cutting-error.png' }).catch(() => {})
+    await page.screenshot({ path: 'test-results/' + series + '-error.png' }).catch(() => {})
     throw err
   } finally {
     await context.close()

@@ -49,3 +49,11 @@ node scripts/annotate.mjs docs/changes/cutting.json docs/changes/cutting
 ```
 
 The first command after the build expects the previous checkout’s `dist` directory under `../previous-preview`. Omitting the argument writes the current build’s screenshots to `test-results/cutting`. The script adds `?chipStats` to read aggregate counts from the scene. Ordinary sessions skip that diagnostic output.
+
+## Flood coolant
+
+[Compare the five spray views with c9b5d2a](changes/spray.png). Choose **Cut** during O01001 to follow the jets. The [Haas installation guide](https://haascnc.com/service/troubleshooting-and-how-to/how-to/mini-mill-super-mini-mill---installation.html) shows how the ring attaches to the spindle head. The simulator takes the five outlet positions from the registered assembly. It assumes an aimed stream for each tool, a nominal 5.2 m/s launch speed and approximate breakup, impact and drainage rates. These parameters describe the visualization and cannot predict pump output or cooling performance.
+
+The renderer follows a gravity arc to the first obstruction or the tool edge. Signed spindle speed affects the sideways spray. Droplet collisions leave short-lived disturbance and a slower-drying film in workpiece coordinates. M09 ends new emission and lets airborne drops land. Service cleanup removes the film without undoing the cut.
+
+For a matching comparison, build the previous checkout and run `node scripts/capture-cutting.mjs path/to/previous --spray` followed by `node scripts/annotate.mjs docs/changes/spray.json docs/changes/spray`. The first three views hold T01 in a 5 mm slot. The last two compare the stopped and turning tool 18 mm above a fresh blank. The optional `--standalone` check runs against the local HTML file without a previous checkout.

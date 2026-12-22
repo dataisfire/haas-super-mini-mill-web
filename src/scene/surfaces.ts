@@ -33,9 +33,9 @@ function grainTexture() {
 }
 const texture = grainTexture()
 
-// The part remains in local millimetres, regardless of table travel. A
-// separate film grid covers uncut faces, height fields and remounted solids.
-// The controller owns material removal. No render effect changes the stock.
+// The red channel is retained liquid. Green records short-lived disturbance
+// at the individual contacts. Both are in workpiece coordinates and never
+// change the stock height field or the volume reported to the controller.
 export function coolantFilm(stock: Stock) {
   const {
     blank: { width, depth },
@@ -44,76 +44,135 @@ export function coolantFilm(stock: Stock) {
   } = stock
   const cols = Math.ceil(width),
     rows = Math.ceil(depth)
-  const data = new Uint8Array(cols * rows)
-  const depthAt = new Float32Array(data.length)
-  const map = new T.DataTexture(data, cols, rows, T.RedFormat)
+  const data = new Uint8Array(cols * rows * 2)
+  const samples = new Uint32Array(cols * rows)
+  const spread = new Uint8Array(cols * rows)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      samples[y * cols + x] =
+        Math.round(((y + 0.5) * (stock.rows - 1)) / rows) * stock.cols +
+        Math.round(((x + 0.5) * (stock.cols - 1)) / cols)
+    }
+  }
+  const map = new T.DataTexture(data, cols, rows, T.RGFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   map.needsUpdate = true
   let last = 0,
-    prevX = 0,
-    prevY = 0,
-    flow = false,
     wet = false,
-    clean = -1
+    clean = -1,
+    marked = false
+  const previous: { x: number; y: number; active: boolean }[] = []
+  function mark() {
+    if (!marked) map.needsUpdate = true
+    marked = true
+  }
+
+  // Diffuse the film along each face. A lower neighbour can receive
+  // runoff but cannot feed liquid back over the lip of the pocket.
+  function neighbour(i: number, level: number) {
+    return stock.heights[samples[i]] < level - 0.1 ? 0 : spread[i]
+  }
+  function patch(x: number, y: number, radius: number, liquid: number, energy: number) {
+    const cx = ((x + halfX) * cols) / width
+    const cy = ((y + halfY) * rows) / depth
+    const rx = (radius * cols) / width,
+      ry = (radius * rows) / depth
+    const endX = Math.min(cols - 1, Math.floor(cx + rx)),
+      endY = Math.min(rows - 1, Math.floor(cy + ry))
+    for (let j = Math.max(0, Math.floor(cy - ry)); j <= endY; j++) {
+      const line = 1 - ((j + 0.5 - cy) / ry) ** 2
+      for (let i = Math.max(0, Math.floor(cx - rx)); i <= endX; i++) {
+        const reach = line - ((i + 0.5 - cx) / rx) ** 2
+        if (reach <= 0) continue
+        const pixel = j * cols + i
+        if (stock.heights[samples[pixel]] <= -stock.height + 0.0001) continue
+        const at = 2 * pixel
+        data[at] = Math.min(255, data[at] + Math.round(liquid * reach * reach))
+        data[at + 1] = Math.max(data[at + 1], Math.round(energy * reach ** 3))
+        if (data[at] || data[at + 1]) wet = true
+      }
+    }
+  }
+
   return {
     map,
-    update(s: Controller, hits?: Impact[]) {
-      const contacts = hits?.filter((h) => h.onStock)
-      const spraying = contacts ? contacts.length > 0 : s.modal.coolant
-      const now = performance.now()
+    // Only the winning stock collision calls this. A splash on the vise
+    // or the table below a through cut cannot wet the blank above it.
+    deposit(x: number, y: number, speed: number, radius: number) {
+      const force = clamp(speed / 3200, 0, 1)
+      patch(x, y, 1.25 + radius * (1.7 + 3.4 * force), 46 + 82 * force, 25 + 200 * force)
+      mark()
+    },
+    update(s: Controller, hits?: Impact[], now = performance.now()) {
+      marked = false
       if (clean !== s.cleanup) {
         clean = s.cleanup
         data.fill(0)
-        map.needsUpdate = true
-        flow = wet = false
+        previous.length = 0
+        wet = false
+        mark()
       }
-      if (!wet && !spraying) return false
-      const delta = clamp((now - last) / 1000, 0.001, 0.85)
-      if (delta < 0.032 && wet && flow === spraying) return true
+      const contacts = hits ?? (s.modal.coolant ? [{ x: 0, y: 0, z: 0, onStock: true }] : [])
+      const delta = clamp((now - last) / 1000, 0.001, 1)
+      if (!contacts.length) previous.length = 0
+      if (!wet && !contacts.length) return false
+      if (delta < 0.032 && wet && previous.length === contacts.length) return true
       last = now
       if (wet) {
         wet = false
-        for (let i = 0; i < data.length; i++) {
-          if (!data[i]) continue
-          data[i] = Math.max(0, data[i] - Math.max(1, Math.round(delta * (depthAt[i] < -0.1 ? 10 : 26))))
-          if (data[i]) wet = true
-        }
-      }
-      if (spraying) {
-        const p = s.physical
-        if (contacts?.length) {
-          for (const hit of contacts) {
-            p.x += hit.x / contacts.length
-            p.y -= hit.z / contacts.length
+        const drain = Math.max(1, Math.round(25 * delta))
+        const trapped = Math.max(1, Math.round(10 * delta))
+        const settle = Math.max(1, Math.round(660 * delta))
+        const amount = Math.min(0.23, 3.7 * delta)
+        for (let i = 0; i < spread.length; i++) spread[i] = data[2 * i]
+        for (let i = 0; i < data.length; i += 2) {
+          const j = i / 2
+          const h = stock.heights[samples[j]]
+          if (h <= -stock.height + 0.0001) data[i] = data[i + 1] = 0
+          else {
+            const x = j % cols
+            const total =
+              (x ? neighbour(j - 1, h) : 0) +
+              (x + 1 < cols ? neighbour(j + 1, h) : 0) +
+              (j >= cols ? neighbour(j - cols, h) : 0) +
+              (j + cols < spread.length ? neighbour(j + cols, h) : 0)
+            const pooled = Math.round(spread[j] + amount * (total - 4 * spread[j]))
+            data[i] = Math.max(0, pooled - (h < -0.1 ? trapped : drain))
+            data[i + 1] = Math.max(0, data[i + 1] - settle)
           }
+          if (data[i] || data[i + 1]) wet = true
         }
-        const dx = flow ? p.x - prevX : 0,
-          dy = flow ? p.y - prevY : 0
-        const steps = Math.min(40, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8)))
-        for (let k = 0; k < steps; k++) {
-          const cx = p.x + halfX - (dx * k) / steps,
-            cy = p.y + halfY - (dy * k) / steps
-          for (let j = Math.max(0, Math.floor(cy - 23)); j <= Math.min(rows - 1, cy + 23); j++)
-            for (let i = Math.max(0, Math.floor(cx - 30)); i <= Math.min(cols - 1, cx + 30); i++) {
-              const reach = 1 - ((i + 0.5 - cx) / 30) ** 2 - ((j + 0.5 - cy) / 23) ** 2
-              if (reach <= 0) continue
-              const a = j * cols + i
-              const height =
-                stock.heights[
-                  Math.round(((j + 0.5) * (stock.rows - 1)) / rows) * stock.cols +
-                    Math.round(((i + 0.5) * (stock.cols - 1)) / cols)
-                ]
-              if (height <= -stock.height + 0.0001) continue
-              depthAt[a] = height
-              data[a] = Math.min(255, data[a] + Math.round(255 * reach * reach * Math.min(1, 5 * delta)))
-              wet = true
-            }
-        }
-        prevX = p.x
-        prevY = p.y
+        mark()
       }
-      flow = spraying
-      map.needsUpdate = true
+      // Trace each core separately through table motion. When the tool is
+      // above the part only the simulated free droplets leave marks.
+      const p = s.physical
+      for (let k = 0; k < contacts.length; k++) {
+        const h = contacts[k]
+        const prev = (previous[k] ??= { x: 0, y: 0, active: false })
+        if (!h.onStock || (s.cutter && h.y < -s.cutter.length - 0.15)) {
+          prev.active = false
+          continue
+        }
+        const x = p.x + h.x,
+          y = p.y - h.z
+        const dx = prev.active ? x - prev.x : 0,
+          dy = prev.active ? y - prev.y : 0
+        const steps = Math.min(32, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4)))
+        for (let j = 0; j < steps; j++) {
+          patch(
+            x - (dx * j) / steps,
+            y - (dy * j) / steps,
+            12,
+            Math.min(255, (delta * 1160) / steps),
+            Math.min(85, (delta * 590) / steps),
+          )
+        }
+        prev.x = x
+        prev.y = y
+        prev.active = true
+        mark()
+      }
       return wet
     },
   }
@@ -168,11 +227,23 @@ export function surface<TMat extends T.MeshStandardMaterial>(
       work
         ? `
     vec2 partUv=.5+vec2(coord.x,-coord.z)/partSize;
-    dampness=texture2D(millFilm,partUv).r;
+    vec2 film=texture2D(millFilm,partUv).rg;
+    dampness=film.r;
+    // Disturbance is confined to the receiving face. Side walls get
+    // tapering rivulets only where the wet footprint reaches an edge.
+    float horizontal=step(max(face.x,face.z),face.y);
+    float rivulet=texture2D(millGrain,vec2((coord.x+coord.z)/510.,coord.y/7100.)).g;
+    dampness*=mix(smoothstep(.18,.92,rivulet+coord.y*.016),1.,horizontal);
+    film.g*=horizontal;
+    float bubbles=smoothstep(.02,.85,film.g) * (.39+.34*grain.g);
+    float wave=dampness*.17+film.g*(.65+.23*grain.b);
+    vec2 slope=vec2(dFdx(wave),dFdy(wave))/
+      max(vec2(.18),vec2(length(dFdx(coord)),length(dFdy(coord))));
     float mottle=texture2D(millGrain,finishUv/vec2(360.,340.)).g-.5;
     dampness=smoothstep(.01,.93,dampness*(1.16+mottle*.5)+.20*mottle*step(.001,dampness));
     ${cut ? 'track=striation;' : ''}
-    diffuseColor.rgb*=vec3(1.+.23*g+.045*mottle)*mix(vec3(1.),vec3(.73,.88,.96),dampness);
+    diffuseColor.rgb*=vec3(1.+.23*g+.045*mottle)*mix(vec3(1.),vec3(.70,.81,.87),dampness);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.83,.87),bubbles);
     vec2 drop=partUv*partSize*.28;
     vec3 seed=texture2D(millGrain,(floor(drop)+.5)/512.).rgb;
     float bead=length(fract(drop)-.5+.5*(seed.gb-.5));
@@ -181,7 +252,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     grain.gb+=gloss*(fract(drop)-.5)*26.;
     float seam = min(partSize.x*.5-abs(coord.x),partSize.y*.5-abs(coord.z));
     if(coord.y>-.1)diffuseColor.rgb*=1.+.22*(1.-smoothstep(.0,.38,seam));
-    roughnessFactor=clamp(roughnessFactor+g*.27+track*.092-dampness*.25,.075,.84);
+    roughnessFactor=clamp(roughnessFactor+g*.27+track*.092-dampness*.215+bubbles*.19,.11,.84);
     `
         : `
     diffuseColor.rgb*=1.+g*${brush ? '.21' : '.14'};
@@ -194,6 +265,12 @@ export function surface<TMat extends T.MeshStandardMaterial>(
           '#include <normal_fragment_maps>',
           `
     #include <normal_fragment_maps>
+    ${
+      work
+        ? `metalnessFactor*=1.-.65*bubbles;
+    normal=normalize(normal+vec3(-.54*slope,.0));`
+        : ''
+    }
     normal=normalize(normal+vec3(grain.b*${brush ? '.022' : '.054'},g*${brush ? '.105' : '.053'},grain.g*.018));
     `,
         )

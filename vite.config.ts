@@ -11,6 +11,10 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: (id) => {
+          if (
+            /\/scene\/(chipPhysics|coolantDrops|stockContact|collisionMesh|cuttingGeometry)\.[jt]s$/.test(id)
+          )
+            return 'cutting'
           if (id.includes('node_modules/three/')) return 'three'
           if (id.endsWith('/cad/eugene-flood.json')) return 'flood'
           if (id.includes('smm-cad/')) return id.includes('haas-05-0002') ? 'vise' : 'holders'

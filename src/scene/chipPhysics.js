@@ -26,6 +26,7 @@
  */
 import * as three from 'three'
 import { collisionMesh } from './collisionMesh'
+import { coolantDrops } from './coolantDrops'
 import { stockCast } from './stockContact'
 import { channel, chipCurl, effectStep } from './cuttingGeometry'
 
@@ -634,8 +635,9 @@ export function createChipPhysics(sc) {
   // ----- cast a world segment against every frame ---------------------------
   // hit.px/py/pz: the contact point where it lies on the frame at the end of
   // the step (the frame may have moved or turned since the segment started)
-  var hit = { t: 1, x: 0, y: 1, z: 0, f: null, fix: NaN, px: 0, py: 0, pz: 0 }
+  var hit = { stock: false, t: 1, x: 0, y: 1, z: 0, f: null, fix: NaN, px: 0, py: 0, pz: 0 }
   function castAll(ax, ay, az, bx, by, bz, settled) {
+    hit.stock = false
     var best = 1,
       fr = null,
       nx = 0,
@@ -682,6 +684,7 @@ export function createChipPhysics(sc) {
         if (t < best) {
           best = t
           fr = F
+          hit.stock = false
           nx = F.grid.hx
           ny = F.grid.hy
           nz = F.grid.hz
@@ -699,6 +702,7 @@ export function createChipPhysics(sc) {
         if (t < best || (t === 0 && best === 0)) {
           best = t
           fr = F
+          hit.stock = true
           nx = sHit.x
           ny = sHit.y
           nz = sHit.z
@@ -725,6 +729,7 @@ export function createChipPhysics(sc) {
         hit.x = 0
         hit.y = 1
         hit.z = 0
+        hit.stock = false
         hit.f = fStatic
         hit.fix = NaN
         hit.px = ax + (bx - ax) * tf
@@ -884,6 +889,8 @@ export function createChipPhysics(sc) {
     vz: new Float32Array(MAXD),
     life: new Float32Array(MAXD),
     gen: new Uint8Array(MAXD),
+    size: new Float32Array(MAXD),
+    age: new Float32Array(MAXD),
     n: 0,
   }
   var Rn = {
@@ -898,7 +905,7 @@ export function createChipPhysics(sc) {
     ph: new Float32Array(MAXR),
     n: 0,
   }
-  function addDrop(x, y, z, vx, vy, vz, life, gen) {
+  function addDrop(x, y, z, vx, vy, vz, life, gen, delay = 0) {
     if (D.n >= MAXD) return -1
     var i = D.n++
     D.px[i] = x
@@ -909,6 +916,8 @@ export function createChipPhysics(sc) {
     D.vz[i] = vz
     D.life[i] = life
     D.gen[i] = gen
+    D.age[i] = -delay
+    D.size[i] = 0.32 + 0.54 * ((life * 17.33) % 1) ** 2
     return i
   }
   function removeDrop(i) {
@@ -922,6 +931,8 @@ export function createChipPhysics(sc) {
     D.vz[i] = D.vz[l]
     D.life[i] = D.life[l]
     D.gen[i] = D.gen[l]
+    D.size[i] = D.size[l]
+    D.age[i] = D.age[l]
   }
   function addRunner(x, y, z, nx, ny, nz) {
     if (Rn.n >= MAXR) return
@@ -944,38 +955,7 @@ export function createChipPhysics(sc) {
     }
   }
 
-  var sprite = sc.texture(32, 32, function (g) {
-    var r = g.createRadialGradient(16, 16, 1, 16, 16, 15)
-    r.addColorStop(0, '#fff')
-    r.addColorStop(1, '#fff0')
-    g.fillStyle = r
-    g.fillRect(0, 0, 32, 32)
-  })
-  function makePoints(cap, size, opacity) {
-    var geo = new three.BufferGeometry()
-    var attr = new three.BufferAttribute(new Float32Array(cap * 3), 3)
-    attr.setUsage(three.DynamicDrawUsage)
-    geo.setAttribute('position', attr)
-    geo.setDrawRange(0, 0)
-    var pts = new three.Points(
-      geo,
-      new three.PointsMaterial({
-        color: 13759231,
-        size: size,
-        opacity: opacity,
-        transparent: true,
-        depthWrite: false,
-        map: sprite,
-      }),
-    )
-    pts.frustumCulled = false
-    pts.userData.noCollide = 1
-    pts.raycast = function () {}
-    sc.root.add(pts)
-    return pts
-  }
-  var dropPts = makePoints(MAXD, 3.3, 0.76)
-  var runPts = makePoints(MAXR, 3.2, 0.5)
+  const liquid = coolantDrops(sc.root, MAXD + MAXR)
 
   // ----- per-run state ------------------------------------------------------
   let generation,
@@ -990,7 +970,8 @@ export function createChipPhysics(sc) {
   var surfWet = 0 // how wet the machine's surfaces are, 0..1
   let nextFrame = 0,
     jetIndex = 0
-  let visible = true
+  let visible = true,
+    light = true
   function prepare() {
     while (nextFrame < frames.length && frames[nextFrame].built) nextFrame++
     if (nextFrame < frames.length) frames[nextFrame++].build()
@@ -1122,7 +1103,7 @@ export function createChipPhysics(sc) {
         ty = J.to.y,
         tz = J.to.z
       var dx = tx - fx,
-        dy = ty - fy,
+        dy = ty - fy - (J.arc || 0),
         dz = tz - fz,
         dl = Math.sqrt(dx * dx + dy * dy + dz * dz)
       if (dl < 1) continue
@@ -1152,6 +1133,7 @@ export function createChipPhysics(sc) {
           dz * js,
           uni(1.2, 2.6),
           0,
+          rnd() * dt,
         )
         continue
       }
@@ -1177,7 +1159,35 @@ export function createChipPhysics(sc) {
       vx += uni(-220, 220)
       vy += uni(-160, 160)
       vz += uni(-220, 220)
-      addDrop(tx + uni(-1.2, 1.2), ty + uni(-1.5, 1.5), tz + uni(-1.2, 1.2), vx, vy, vz, uni(1.2, 2.6), 0)
+      addDrop(
+        tx + uni(-1.2, 1.2),
+        ty + uni(-1.5, 1.5),
+        tz + uni(-1.2, 1.2),
+        vx,
+        vy,
+        vz,
+        uni(1.2, 2.6),
+        0,
+        rnd() * dt,
+      )
+      // A wet cutter sheds a short skirt of fine drops in addition to
+      // the larger ballistic drops. Sample different instants within this
+      // step so even a 6 ms fall is visible on a slower display.
+      for (let j = 0; j < 3 && D.n < MAXD * 0.85; j++) {
+        const tangential = spin * us * uni(0.02, 0.48)
+        const radial = uni(-160, 780)
+        addDrop(
+          tx + uni(-1.2, 1.2),
+          ty + uni(-0.8, 0.8),
+          tz + uni(-1.2, 1.2),
+          rx * radial - rz * tangential,
+          dy * js * uni(0.44, 0.88),
+          rz * radial + rx * tangential,
+          uni(0.017, 0.035),
+          3,
+          (dt * (j + rnd())) / 3,
+        )
+      }
     }
   }
 
@@ -1341,8 +1351,10 @@ export function createChipPhysics(sc) {
   }
 
   // ----- one physics step for droplets and runners --------------------------
-  function stepDrops(h) {
+  function stepDrops(dt, cutter, omega) {
     for (var i = D.n - 1; i >= 0; i--) {
+      const h = dt + Math.min(0, D.age[i])
+      D.age[i] += dt
       var vx = D.vx[i],
         vy = D.vy[i] - G * h,
         vz = D.vz[i]
@@ -1377,12 +1389,47 @@ export function createChipPhysics(sc) {
           ry = vy - fvy,
           rz = vz - fvz
         var vn = rx * nx + ry * ny + rz * nz
+        if (hit.stock && ny > 0.5 && vn < 0)
+          sc.onStockSplash?.(hit.px - F.b.x, F.b.z - hit.pz, -vn, D.size[i])
         if (vn < -700 && D.gen[i] < 2) {
           // splash: most of the drop's momentum skims along the surface
           var tx = rx - vn * nx,
             ty = ry - vn * ny,
             tz = rz - vn * nz
+          // In a slot the stock can intercept the core before it reaches
+          // the flutes. The fraction washing across the edge picks up
+          // tangential momentum. A distant face cannot inherit spindle RPM.
+          if (hit.stock && ny > 0.5 && cutter && omega && fHead && D.gen[i] === 0) {
+            const x = hx - fHead.b.x,
+              z = hz - fHead.b.z
+            const reach = Math.sqrt(x * x + z * z)
+            const edge = cutter.diameter * 0.5
+            const overlap = clamp((edge + 7 - reach) / 7, 0, 1)
+            if (overlap && hy >= fHead.b.y - cutter.length - 1) {
+              const entrained = omega * overlap * Math.min(1, edge / Math.max(reach, 0.01))
+              tx -= z * entrained
+              tz += x * entrained
+            }
+          }
           var vl = Math.sqrt(rx * rx + ry * ry + rz * rz) * 0.18
+          // First-generation hard impacts break into a small spray fan.
+          // The fine fraction (generation 3) cannot bounce or seed runoff.
+          if (D.gen[i] === 0 && vn < -1400 && D.n < MAXD * 0.85) {
+            for (let j = 0; j < 3; j++) {
+              const lift = -vn * uni(0.08, 0.28)
+              const scatter = -vn * 0.25
+              addDrop(
+                hx,
+                hy,
+                hz,
+                tx * 0.25 + nx * lift + uni(-scatter, scatter) + fvx,
+                ty * 0.25 + ny * lift + uni(-scatter, scatter) + fvy,
+                tz * 0.25 + nz * lift + uni(-scatter, scatter) + fvz,
+                uni(0.016, 0.044),
+                3,
+              )
+            }
+          }
           var g2 = D.gen[i] + 1
           for (var c = 0; c < 2; c++) {
             var ft = uni(0.25, 0.55),
@@ -1398,12 +1445,13 @@ export function createChipPhysics(sc) {
               D.vy[i] = sy
               D.vz[i] = sz
               D.gen[i] = g2
+              D.age[i] = 0
               D.life[i] = Math.min(D.life[i], uni(0.3, 0.9))
             } else if (rnd() < 0.55) addDrop(hx, hy, hz, sx, sy, sz, uni(0.25, 0.8), g2)
           }
           continue
         }
-        if (ny < 0.8) addRunner(hx, hy, hz, nx, ny, nz)
+        if (ny < 0.8 && D.gen[i] !== 3) addRunner(hx, hy, hz, nx, ny, nz)
         removeDrop(i)
         continue
       }
@@ -1619,24 +1667,37 @@ export function createChipPhysics(sc) {
     flyMesh.count = C.n
     flyMesh.visible = visible && C.n > 0
     upload(flyMesh.instanceMatrix, C.n)
-    var a = dropPts.geometry.attributes.position.array
-    for (var d = 0; d < D.n; d++) {
-      a[d * 3] = D.px[d]
-      a[d * 3 + 1] = D.py[d]
-      a[d * 3 + 2] = D.pz[d]
+    for (let d = 0; d < D.n; d++) {
+      // A short exposure keeps slow spray round and stretches fast ejecta.
+      const fresh = D.gen[d] === 0 || D.gen[d] === 3
+      const radius = D.size[d] * (D.gen[d] === 3 ? 0.79 : 0.93 - 0.15 * D.gen[d])
+      const exposure = Math.min(D.age[d], fresh && D.age[d] < 0.025 ? 0.0038 : 0.00155)
+      liquid.add(
+        D.px[d],
+        D.py[d],
+        D.pz[d],
+        D.vx[d] * exposure,
+        D.vy[d] * exposure,
+        D.vz[d] * exposure,
+        radius,
+        0.89 * Math.min(1, D.life[d] * (D.gen[d] === 3 ? 100 : 15)),
+      )
     }
-    dropPts.geometry.setDrawRange(0, D.n)
-    upload(dropPts.geometry.attributes.position, D.n)
-    dropPts.visible = visible && D.n > 0
-    var b = runPts.geometry.attributes.position.array
-    for (var r = 0; r < Rn.n; r++) {
-      b[r * 3] = Rn.px[r]
-      b[r * 3 + 1] = Rn.py[r]
-      b[r * 3 + 2] = Rn.pz[r]
+    for (let r = 0; r < Rn.n; r++) {
+      const ny = Rn.ny[r]
+      const tail = (1.4 + 0.028 * Rn.sp[r]) / Math.max(0.1, Math.sqrt(1 - ny * ny))
+      liquid.add(
+        Rn.px[r],
+        Rn.py[r],
+        Rn.pz[r],
+        tail * ny * Rn.nx[r],
+        tail * (ny * ny - 1),
+        tail * ny * Rn.nz[r],
+        0.36 + 0.002 * Rn.sp[r],
+        0.68 * Math.min(1, Rn.life[r] * 6),
+      )
     }
-    runPts.geometry.setDrawRange(0, Rn.n)
-    upload(runPts.geometry.attributes.position, Rn.n)
-    runPts.visible = visible && Rn.n > 0
+    liquid.flush(visible, light)
     for (const frame of frames) {
       frame.rest.flush()
       frame.rest.mesh.visible = visible && frame.rest.n > 0
@@ -1647,6 +1708,7 @@ export function createChipPhysics(sc) {
   function update(st, dtIn, inspecting = false) {
     const dt = effectStep(dtIn || 0)
     visible = !inspecting
+    light = st.powered && st.light
     const replaced = stock !== st.stock || generation !== st.stock.generation
     stock = st.stock
     if (replaced || cleanup !== st.cleanup) {
@@ -1688,6 +1750,8 @@ export function createChipPhysics(sc) {
     spawnChips(st)
 
     let f
+    const cutter = st.cutter,
+      omega = (st.actualRpm * Math.PI) / 30
     // Preserve the original short-frame cadence. Cap each longer
     // substep at 12.5 ms so drops and chips see the same moving faces.
     const nsub = Math.max(Math.min(Math.ceil(dt / 0.006), 4), Math.ceil(dt / 0.0125)),
@@ -1710,7 +1774,7 @@ export function createChipPhysics(sc) {
       // the stream at impact instead of an isolated cloud far below it.
       spawnDrops(st, h)
       if (C.n) stepChips(h)
-      if (D.n) stepDrops(h)
+      if (D.n) stepDrops(h, cutter, omega)
     }
     for (f = 0; f < frames.length; f++) {
       frames[f].a.copy(frames[f].pos)

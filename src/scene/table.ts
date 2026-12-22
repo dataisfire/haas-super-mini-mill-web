@@ -205,6 +205,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     stock,
     update,
     coolant: film.update,
+    splash: film.deposit,
     dispose() {
       film.map.dispose()
       for (const tile of pieces.values()) tile.geometry.dispose()
@@ -442,6 +443,9 @@ export function table(parent: T.Group, stock: Stock) {
     slide,
     trace,
     part,
+    splash(x: number, y: number, speed: number, radius: number) {
+      sync.splash(x, y, speed, radius)
+    },
     get surface() {
       return sync.surface
     },
