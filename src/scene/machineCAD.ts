@@ -2,7 +2,7 @@ import * as T from 'three'
 import { modelBadge } from './labels'
 import { m, group, mesh, box, contact, decal } from './parts'
 import { accessPanels } from './enclosure'
-import { fitSideAperture, LEFT_PULL, leftPullMount } from './accessGeometry'
+import { fitSideAperture, SIDE_PULL, sidePullMount } from './accessGeometry'
 import { decodeMesh, type MachineBody as Body } from './cadMesh'
 const geometryCache = new Map<number, T.BufferGeometry>()
 let pending: Promise<Body[]> | undefined
@@ -154,15 +154,17 @@ export function cadShell(parent: T.Group) {
   )
   // Install just the two folded pieces. The glass and its guides are
   // already part of the moving sash, independent of the fixed enclosure.
-  const mount = leftPullMount()
+  const mount = sidePullMount()
   const handle = cadAssembly(
     access.left,
-    (_, i) => LEFT_PULL.solids.some((id) => id === i),
+    (_, i) => SIDE_PULL.solids.some((id) => id === i),
     new T.Vector3(mount.x, mount.y, mount.z),
   )
   handle.group.rotation.y = mount.angle
   handle.group.name = 'Haas 10000244561 · sheet-metal pull and latch'
-  const ready = Promise.all([skin.ready, fixed.ready, handle.ready, pan.ready])
+  // Both sashes have outward-facing local axes. Share geometry, not motion.
+  const pulls = handle.ready.then((pull) => access.right.add(pull.clone()))
+  const ready = Promise.all([skin.ready, fixed.ready, pulls, pan.ready])
   return {
     outer,
     trough,

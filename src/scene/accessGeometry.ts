@@ -33,7 +33,7 @@ export const doorTravel = (t: number) => layout.doorOpening * eased(t)
 // The MLD opening is smaller than the glazing blank on both sides.
 export const SIDE = {
   left: { face: -985.5, center: 3.45, sign: -1, offset: 37.5 },
-  right: { face: 780.5, center: 0.9, sign: 1, offset: 20.5 },
+  right: { face: 780.5, center: 0.9, sign: 1, offset: 37.5 },
   bottom: layout.windowBottom,
   top: layout.windowTop,
   width: layout.windowWidth,
@@ -49,7 +49,7 @@ export const windowLift = (t: number) => (SIDE.top - SIDE.bottom - SIDE.pullTop 
 // Rev 2 left window, part 10000244561. Use the outer face, bottom and
 // mid-width of glass solid 45 to register the original pull and latch.
 // The folded channel sits 11.33 mm below the nominal glass datum.
-export const LEFT_PULL = {
+export const SIDE_PULL = {
   solids: [43, 44],
   origin: [-979.914, 262.396, 504.579],
   seat: SIDE.bottom - 1.5,
@@ -59,11 +59,11 @@ export const LEFT_PULL = {
   skin: SIDE.left.offset + SIDE.thickness / 2,
 } as const
 
-// Convert from the assembly axes to the moving left window's local axes.
+// Convert from the assembly axes to the moving window's local axes.
 // The channel has a 5.08 mm gap with a 0.79 mm spring at the center.
-export function leftPullMount() {
-  const [x, y, z] = LEFT_PULL.origin
-  return { x: -z, y: LEFT_PULL.seat - y, z: x + LEFT_PULL.skin + 0.05, angle: Math.PI / 2 }
+export function sidePullMount() {
+  const [x, y, z] = SIDE_PULL.origin
+  return { x: -z, y: SIDE_PULL.seat - y, z: x + SIDE_PULL.skin + 0.05, angle: Math.PI / 2 }
 }
 
 // Fit the two return folds and adjacent locator cutouts of the automatic

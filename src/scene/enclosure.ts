@@ -2,7 +2,7 @@ import * as T from 'three'
 import { rivulets } from './drainage'
 import { windowWetness } from './flow'
 import { SMM, type WindowSide } from '../cnc/machine'
-import { FRONT, GLASS, SIDE, LEFT_PULL, doorTravel, windowLift } from './accessGeometry'
+import { FRONT, GLASS, SIDE, SIDE_PULL, doorTravel, windowLift } from './accessGeometry'
 import {
   group,
   box,
@@ -356,8 +356,7 @@ function frontSides(g: T.Group) {
 // the STEP enclosure. The pane, clamp, handle and reflections lift together.
 function sideWindow(parent: T.Group, side: WindowSide, cad: boolean) {
   const { sign, face, center, offset } = SIDE[side]
-  const left = side === 'left'
-  const reach = offset - SIDE.right.offset
+  const reach = offset - 20.5
   const wall = cad ? face : sign > 0 ? rightEdge : leftEdge
   const panel = group(parent, wall, 0, cad ? center : (front + rear) / 2)
   panel.rotation.y = (sign * Math.PI) / 2
@@ -387,34 +386,34 @@ function sideWindow(parent: T.Group, side: WindowSide, cad: boolean) {
     box(guides, m.carbon, 15, 38, 19, edge + n * 10, hi + 12, 14, 2)
     bolt(guides, edge + n * 10, hi + 12, 24, 4)
   }
-  const sill = left ? LEFT_PULL.seat - LEFT_PULL.lowerFold : lo - SIDE.overlap
+  const sill = SIDE_PULL.seat - SIDE_PULL.lowerFold
   box(guides, m.satin, blank + 14, 12, 32 + reach, 0, sill - 6, (32 + reach) / 2, 1.5)
   box(guides, m.rubber, w, 9, 13, 0, lo - 4.5, 8, 1)
   box(guides, m.rubber, w, 7, 3, 0, hi + 3.5, 16 + reach, 1)
   box(guides, m.satin, w + 5, 13, 3, 0, hi + 13.5, 16 + reach, 1.5)
-  // The center spring on the left travels into a relieved header.
-  const pocket = left ? LEFT_PULL.pocketHeight : 0
-  const capY = hi + (left ? 125 : 87)
+  // The center spring travels into a relieved header.
+  const pocket = SIDE_PULL.pocketHeight
+  const capY = hi + 125
   box(guides, m.enamel, w, 210 - pocket, 6, 0, hi + 105 + pocket / 2, 30 + reach, 1.5)
-  if (left) {
+  {
     // Close the back of the recess behind the rising glass.
-    box(guides, m.enamel, LEFT_PULL.latchPocket + 4, pocket, 2, 0, hi + pocket / 2, 30, 1)
-    const width = (w - LEFT_PULL.latchPocket) / 2
+    box(guides, m.enamel, SIDE_PULL.latchPocket + 4, pocket, 2, 0, hi + pocket / 2, 30, 1)
+    const width = (w - SIDE_PULL.latchPocket) / 2
     for (const n of [-1, 1]) {
       const x = (n * (w - width)) / 2
       box(guides, m.enamel, width, pocket, 6, x, hi + pocket / 2, 30 + reach, 1)
       box(guides, m.satin, width, 10, 5, x, hi + 5, 35 + reach, 1)
     }
-  } else box(guides, m.satin, w, 10, 5, 0, hi + 5, 35, 1)
+  }
   box(guides, m.enamel, 352, 55, 7, 0, capY, 36.5 + reach, 3)
   for (const n of [-1, 1]) bolt(guides, n * 151, capY + 1, 40 + reach, 4)
   batch(guides)
   const pane = group(panel)
   pane.name = side + ' manual side window'
   pane.userData.action = side + '-window'
-  const bottom = left ? lo : lo - SIDE.overlap,
+  const bottom = lo,
     mid = bottom + h / 2
-  if (left) {
+  {
     // Relief on the hidden inside toe keeps the 4.5 mm blank clear of the
     // rear return of the folded rail and its bend radius.
     const glass = profile(
@@ -431,38 +430,20 @@ function sideWindow(parent: T.Group, side: WindowSide, cad: boolean) {
       blank,
       0,
       bottom,
-      LEFT_PULL.skin + blank / 2,
+      SIDE_PULL.skin + blank / 2,
     )
     glass.geometry.translate(0, 0, -blank / 2)
     glass.rotation.y = Math.PI / 2
-  } else box(pane, m.glass, blank, h, t, 0, mid, offset, 1.5)
+  }
   windowFilm(pane, 0, mid, offset + t / 2 + 0.5, blank - 2, h - 2, true)
   box(pane, m.satin, blank, 10, 6, 0, bottom + h + 5, offset, 1.5)
   for (const n of [-1, 1]) box(pane, m.gunmetal, 4, h, 5.5, n * (blank / 2 - 2), mid, offset, 0.8)
-  if (left) {
-    // cadShell attaches the original two STEP bodies after loading. The
-    // procedural fallback also uses a folded lip, never the right-hand tube.
-    if (!cad) {
-      const z = LEFT_PULL.skin
-      box(pane, m.enamel, 618, 26, 2, 0, lo + 12, z + 1.8)
-      box(pane, m.enamel, 411, 48, 2, 0, lo + 49, z + 1.8)
-      box(pane, m.enamel, 391, 2, 32, 0, lo + 70, z + 17).rotation.x = 0.5
-      box(pane, m.enamel, 38, 91, 2, 0, lo + 112, z + 13).rotation.x = 0.29
-    }
-  } else {
-    box(pane, m.enamel, 548, 52, 16, 0, lo + SIDE.pullTop - 26, offset + t / 2 + 8, 3)
-    for (const n of [-1, 1]) {
-      bolt(pane, n * 252, lo + 49, offset + t / 2 + 16, 4)
-      cylinder(pane, m.gunmetal, 13, 4, n * 75, lo + 52, offset + 20).rotation.x = Math.PI / 2
-    }
-    tube(pane, m.satin, 10, [
-      [-75, lo + 52, offset + 21],
-      [-75, lo + 52, offset + 47],
-      [-65, lo + 52, offset + 60],
-      [65, lo + 52, offset + 60],
-      [75, lo + 52, offset + 47],
-      [75, lo + 52, offset + 21],
-    ])
+  if (!cad) {
+    const z = SIDE_PULL.skin
+    box(pane, m.enamel, 618, 26, 2, 0, lo + 12, z + 1.8)
+    box(pane, m.enamel, 411, 48, 2, 0, lo + 49, z + 1.8)
+    box(pane, m.enamel, 391, 2, 32, 0, lo + 70, z + 17).rotation.x = 0.5
+    box(pane, m.enamel, 38, 91, 2, 0, lo + 112, z + 13).rotation.x = 0.29
   }
   batch(pane)
   return pane

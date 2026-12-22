@@ -1,0 +1,30 @@
+{
+  "before": "MAIN · 3f0adfc",
+  "after": "RIGHT WINDOW",
+  "rows": [
+    [
+      "Right",
+      646,
+      570,
+      "Right window closed",
+      "The right window now has the same folded sheet-metal pull and center latch as the left.",
+      121,
+      46,
+      {
+        "span": 374
+      }
+    ],
+    [
+      "RightUp",
+      623,
+      364,
+      "Right window raised",
+      "The pull rises with the glass and the latch fits into the recess above the opening.",
+      73,
+      31,
+      {
+        "span": 257
+      }
+    ]
+  ]
+}
