@@ -1,6 +1,7 @@
+import { bearingSection, drawbarAssembly } from './cartridge'
 import { energyChain } from './carrier'
 import { fluteCap } from './cuttingGeometry'
-import { floodHardware } from './floodHardware'
+import { floodHardware, floodFittings } from './floodHardware'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
 import { workSensor } from './workSensor'
 import * as T from 'three'
@@ -173,7 +174,7 @@ function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, ba
 }
 export function cutawayCartridge(parent: T.Group) {
   const g = group(parent)
-  sleeve(g, m.cast, 87, 210, 205, 87)
+  bearingSection(g)
   cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
   cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
   cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
@@ -181,7 +182,6 @@ export function cutawayCartridge(parent: T.Group) {
   for (let i = 0; i < 10; i++) cylinder(g, m.cast, 112, 9, 0, 425 + i * 24, 0, 112, 48)
   cylinder(g, m.gunmetal, 110, 26, 0, 688, 0, 110, 48)
   cylinder(g, m.cast, 78, 85, 0, 735, 0, 78, 48)
-  box(g, m.dark, 184, 150, 255, 0, 240, -210, 10)
   box(g, m.cast, 212, 510, 86, 0, 427, -334, 6)
   batch(g)
   return g
@@ -203,14 +203,20 @@ function nose(parent: T.Group) {
 // Rev 2 body 32 has ten folds at ~67 mm pitch in the extended position.
 // Move intact leaves, keeping the wiper overlap even at full Z travel.
 export const wayY = (z: number, i: number) =>
-  781.367 + 92 + (i * (SMM.tableHeight + SMM.maxNose + 103 - 781.367 - 92 + z)) / 9
+  781.367 + 92 + (i * (SMM.tableHeight + SMM.maxNose + 91.87 - 781.367 - 92 + z)) / 9
 function zCover(parent: T.Group) {
   const leaves = Array.from({ length: 10 }, (_, i) => {
     const g = group(parent, 0, 0, -409 + i * 2)
     const width = 373.412 - 4 * (9 - i)
     box(g, m.steel, width, 92, 1.55, 0, -46, 0, 0.5)
-    box(g, m.rubber, width, 3, 1.4, 0, -90, 1.5, 0.5)
-    box(g, m.satin, width, 3, 1, 0, -86, 1)
+    g.name = 'Z way ' + i
+    if (i) {
+      // The next smaller leaf is 2 mm behind this one. The lip bridges
+      // the 0.45 mm gap and the front strip retains it.
+      box(g, m.rubber, width - 4, 3, 0.45, 0, -90, -1)
+      box(g, m.satin, width, 5, 1, 0, -89, 1.275, 0.35)
+      for (const x of [-1, 1]) bolt(g, x * (width / 2 - 10), -89, 1.89, 1.8)
+    }
     batch(g)
     return g
   })
@@ -225,7 +231,8 @@ export function spindle(parent: T.Group) {
   // Keep the standoffs and spindle. The flood ring includes its own
   // inlet elbow. Rev 2 body 92 and 125–135 belong to optional P-Cool.
   const flood = group(tipAssembly)
-  floodHardware(flood)
+  const manifold = floodHardware(flood)
+  const fittings = floodFittings(flood, manifold)
   const cadHead = cadAssembly(
     moving,
     (_, i) => (i >= 79 && i <= 85) || i === 87 || i === 88 || (i >= 94 && i <= 103),
@@ -235,8 +242,8 @@ export function spindle(parent: T.Group) {
   const spindleAxis = group(tipAssembly)
   // Opposed keyways at +/-X in ct40.json. Stay inside the narrow slot.
   for (const sign of [-1, 1]) {
-    box(spindleAxis, m.gunmetal, 9, 7, 14, sign * 29, -3.5, 0, 0.6)
-    cylinder(spindleAxis, m.black, 2.8, 0.5, sign * 29, -7.15, 0, 2.8, 6)
+    box(spindleAxis, m.gunmetal, 6.6, 7, 14, sign * 27.8, -3.5, 0, 0.6)
+    cylinder(spindleAxis, m.black, 2.8, 0.5, sign * 27.8, -7.15, 0, 2.8, 6)
   }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cutawayCartridge(moving)
@@ -256,6 +263,7 @@ export function spindle(parent: T.Group) {
     cadHead.group.visible = nozzleNose.group.visible = spindleAxis.visible = trim.visible = cadReady && !open
     fallback.visible = !cadReady || open
     changer.shroud.visible = !open
+    fittings.visible = !open
     inner.visible = open
   }
   // Reuse the same 31 cutter meshes during a transfer. Only the two
@@ -264,12 +272,7 @@ export function spindle(parent: T.Group) {
   const incoming = group(moving)
   const mounted = holder(shaft),
     nextHolder = holder(incoming)
-  const drawbar = cylinder(moving, m.steel, 10, 175, 0, 197, 0)
-  const fingers = Array.from({ length: 6 }, (_, i) => {
-    const jaw = group(moving)
-    jaw.rotation.y = (i * Math.PI) / 3
-    return box(jaw, m.steel, 4, 6, 3, 0, 90, 6.6, 0.3)
-  })
+  const drawbar = drawbarAssembly(moving)
   const probe = workSensor(moving)
   const fitted = TOOLS.slice()
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
@@ -279,9 +282,17 @@ export function spindle(parent: T.Group) {
   trim.visible = false
   // The source meshes stop at the mounting posts (103.6) and tube crown
   // (98.2). Bridge them with three reconstructed stainless saddles.
-  box(trim, m.satin, 14, 5.5, 29, 0, 100.85, 109, 1)
-  for (const side of [-1, 1]) box(trim, m.satin, 29, 5.5, 13, side * 96.8, 100.85, -107, 1)
-  decal(trim, warnings(), 127, 110, 0, 242, 118)
+  box(trim, m.satin, 14, 5.39, 29, 0, 100.885, 109, 1)
+  for (const side of [-1, 1]) box(trim, m.satin, 29, 5.39, 13, side * 96.8, 100.885, -107, 1)
+  // Front access sheet (79). Two 8.8 mm holes and the round access
+  // opening are in the STEP export. Seat the trim on its outer face.
+  const face = group(trim)
+  for (const side of [-1, 1]) bolt(face, side * 44.45, 165.56, 117.34, 5.6)
+  cylinder(face, m.gunmetal, 17.6, 2.4, 71.17, 178.29, 118.14, 17.6, 48).rotation.x = Math.PI / 2
+  cylinder(face, m.satin, 14.8, 1.5, 71.17, 178.29, 120.09, 14.8, 48).rotation.x = Math.PI / 2
+  cylinder(face, m.black, 11.5, 2, 71.17, 178.29, 121.84, 11.5, 48).rotation.x = Math.PI / 2
+  batch(face)
+  decal(trim, warnings(), 127, 110, 0, 258, 117.04)
   decal(trim, towerBadge(), 175, 172, 0, 753, 118)
   const changer = sideMountChanger(parent)
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
@@ -305,11 +316,7 @@ export function spindle(parent: T.Group) {
       const growth = s.realism.applyGrowth ? s.realism.growth : 0
       const vibration = s.chatter * 0.21
       const angle = T.MathUtils.degToRad(s.spindleAngle) + s.elapsed * 51
-      drawbar.position.y = 197 - unlock * 8
-      for (const finger of fingers) {
-        finger.position.z = 6.6 + unlock * 4
-        finger.position.y = 90 - unlock * 2
-      }
+      drawbar(unlock, spindleAxis.rotation.y, inner.visible)
       if (active) {
         const tool = TOOLS[active - 1],
           edge = mounted(tool)

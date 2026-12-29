@@ -10,7 +10,7 @@ export function toolEvents(f: number) {
     return t * t * (3 - 2 * t)
   }
   return {
-    release: ramp(0.35, 0.39) - ramp(0.75, 0.79),
+    release: ramp(0.365, 0.39) - ramp(0.75, 0.775),
     purge: f >= 0.445 && f < 0.695,
     orienting: f > 0 && f < 0.23,
   }
@@ -44,6 +44,7 @@ export class Realism {
   applyGrowth = false
   impacts = false
   photo = false
+  finePhoto = false
   blur = false
   adaptive = true
   lens: 'normal' | 'macro' | 'spindle' = 'normal'

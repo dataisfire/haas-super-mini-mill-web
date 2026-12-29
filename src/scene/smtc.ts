@@ -30,7 +30,7 @@ const smooth = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a,
 // them out, exchanges, seats, releases and tips the return pocket back up.
 export function exchangePose(f: number) {
   const tip = smooth(0.13, 0.3, f) - smooth(0.85, 0.95, f)
-  const engaged = smooth(0.29, 0.39, f) - smooth(0.75, 0.85, f)
+  const engaged = smooth(0.3, 0.35, f) - smooth(0.79, 0.85, f)
   const down = smooth(0.39, 0.48, f) - smooth(0.66, 0.75, f)
   const turn = Math.PI * smooth(0.48, 0.66, f)
   const angle = axisAngle + turn
@@ -39,8 +39,10 @@ export function exchangePose(f: number) {
   return {
     tip: ((1 - tip) * Math.PI) / 2,
     turn,
-    latch: smooth(0.35, 0.39, f) - smooth(0.75, 0.79, f),
-    yaw: angle - (Math.PI / 2) * (1 - engaged),
+    latch: smooth(0.35, 0.365, f) - smooth(0.775, 0.79, f),
+    // Park fore/aft. A quarter turn relative to the diagonal exchange
+    // axis puts the rear gripper inside the descending head cover.
+    yaw: angle - (Math.PI / 2 + axisAngle) * (1 - engaged),
     doors: smooth(0.08, 0.13, f) - smooth(0.95, 1, f),
     height: pivotY - lift * down,
     carrying: f >= 0.39 && f < 0.75,
@@ -55,7 +57,9 @@ export function exchangePose(f: number) {
 export const GRIPPER = {
   x: -255.108,
   z: 435.931,
-  mid: 726.75,
+  // The 29.1 mm radius gripping land spans Y732.0 to 735.7.
+  // Its center sits 7.1 mm above the middle of the arm casting.
+  mid: 733.85,
   dx: -29.992,
   dz: 263.419,
   get rotation() {
@@ -265,15 +269,39 @@ function drum(parent: T.Group) {
     // Low-detail version of the 04-0010 for the thirty parked tools.
     cylinder(stored, m.steel, 12.27, 68.25, 0, 34.125, 0, 22.225, 24)
     cylinder(stored, m.chrome, 22, 3.175, 0, -1.5875, 0, 22, 24)
-    cylinder(stored, m.chrome, 31.75, 5, 0, -5.675, 0, 31.75, 28)
-    cylinder(stored, m.gunmetal, 28, 5.875, 0, -11.1125, 0, 28, 28)
-    cylinder(stored, m.chrome, 31.75, 5, 0, -16.55, 0, 31.75, 28)
+    // Trace the shoulders of ct40.json. A square-edged flange catches
+    // the gripper at the start and end of the drawbar stroke.
+    const flange = [
+      [0, -19.05],
+      [30.75, -19.05],
+      [31.75, -18.05],
+      [31.75, -14.94],
+      [31.5, -14.507],
+      [28.99, -13.055],
+      [28.18, -13.055],
+      [28.18, -9.195],
+      [28.99, -9.195],
+      [31.5, -7.743],
+      [31.75, -7.31],
+      [31.75, -4.175],
+      [30.75, -3.175],
+      [0, -3.175],
+    ]
+    mesh(
+      stored,
+      m.chrome,
+      new T.LatheGeometry(
+        flange.map(([r, y]) => new T.Vector2(r, y)),
+        28,
+      ),
+    )
     const extension = group(stored, 0, -19.05, 0)
     cylinder(extension, m.steel, 23, 20.45, 0, -10.225, 0, 20, 20)
     cylinder(extension, m.gunmetal, 25, 21, 0, -30.95, 0, 25, 24)
     cylinder(extension, m.gunmetal, 25, 3, 0, -42.95, 0, 18.46, 24)
     stored.remove(extension)
     batch(stored)
+    stored.name = 'Pocket CT40 flange'
     batch(extension)
     stored.add(extension)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
@@ -334,7 +362,7 @@ export function sideMountChanger(parent: T.Group) {
       arm.position.y = pose.height
       arm.rotation.y = pose.yaw
       for (const { pad } of clamps) {
-        pad.position.z = -19 * (1 - pose.latch)
+        pad.position.z = -6 * (1 - pose.latch)
         pad.visible = pose.latch > 0
       }
       marker.rotation.x = s.drumPosition * pitch

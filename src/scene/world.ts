@@ -655,7 +655,7 @@ export function createWorld(
     } else shadowPose = ''
     if (s.realism.photo) {
       s.realism.photo = false
-      photograph(renderer, scene, displayCamera, controls.target, s.realism.blur)
+      photograph(renderer, scene, displayCamera, controls.target, s.realism.blur, s.realism.finePhoto)
       renderedState = ''
     }
     renderer.render(scene, displayCamera)

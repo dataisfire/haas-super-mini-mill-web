@@ -3,8 +3,8 @@ import * as T from 'three'
 // Softbox lighting in linear space. The synthetic map also provides distinct
 // reflections on the collet, brushed sheet metal and door handles.
 function lightbox() {
-  const w = 512,
-    h = 256,
+  const w = 1024,
+    h = 512,
     data = new Float32Array(w * h * 4)
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -24,6 +24,8 @@ function lightbox() {
       if (x < 0 && Math.abs(z) < 0.43 && Math.abs(y - 0.36) < 0.3 && Math.abs(Math.sin(z * 22)) < 0.12)
         intensity *= 0.18
       if (y < 0.5 && Math.abs(x) > 0.3 && Math.abs(x) < 0.36) intensity *= 0.31
+      if (y > 0.08 && y < 0.82 && z > 0.42 && Math.abs(Math.abs(x) - 0.55) < 0.027) intensity = 5.4
+      if (y < 0.04 && y > -0.14 && z > 0.3) intensity *= 0.42
       // Narrow diffusers and a warm floor bounce break up the broad
       // softbox reflection on turned tools and wet, machined edges.
       if (y > 0.21 && y < 0.76 && Math.abs(Math.abs(x) - 0.76) < 0.033) intensity += 4.8
@@ -119,9 +121,9 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     const vertical = inside ? half : 1960
     Object.assign(key.shadow.camera, { left: -half, right: half, top: vertical, bottom: -vertical })
     key.shadow.camera.updateProjectionMatrix()
-    key.shadow.normalBias = close ? 0.2 : inside ? 0.65 : 1
-    key.shadow.bias = close ? -0.000045 : -0.00023
-    key.shadow.radius = close ? 2.9 : 3.4
+    key.shadow.normalBias = close ? 0.14 : inside ? 0.38 : 0.85
+    key.shadow.bias = close ? -0.000038 : inside ? -0.000115 : -0.0002
+    key.shadow.radius = close ? 2.2 : 2.8
     if (inside) key.position.set(-3090, 3630, 2040)
     else key.position.set(-2250, 4770, 3030)
     key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55

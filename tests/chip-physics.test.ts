@@ -342,3 +342,20 @@ test('Reopening a project restores settled chips in the support frame and cleani
   advance(2)
   assert.equal(frame('trough').rest.n, 0)
 })
+
+test('Saved piles regain height and collapse after a buried chip is washed away', () => {
+  const { s, advance, frame } = rig()
+  s.stock = new Stock(s.stock.blank)
+  s.stock.retainedChips = { trough: Array.from({ length: 4 }, () => [2, 0, 2, 0, 1, 0, 1]).flat() }
+  advance(1, 0)
+  const set = frame('trough').rest as ReturnType<typeof frame>['rest'] & { remove: (i: number) => void }
+  const heights = () =>
+    Array.from({ length: set.n }, (_, i) =>
+      Number(set.mesh.instanceMatrix.array[i * 16 + 13].toFixed(2)),
+    ).sort((a, b) => a - b)
+  assert.deepEqual(heights(), [0.15, 0.37, 0.59, 0.81])
+  set.remove(1)
+  assert.deepEqual(heights(), [0.15, 0.37, 0.59])
+  set.remove(0)
+  assert.deepEqual(heights(), [0.15, 0.37])
+})

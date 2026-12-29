@@ -13,8 +13,8 @@ const browser = await chromium.launch({
   ],
 })
 const sites = [
-  ['main', 'tmp/eugene/baseline', 'dist'],
-  ['reference', '../eugene-reference/mini-mill-main', 'site'],
+  ['main', process.env.SMM_BASELINE || 'tmp/eugene/baseline', 'dist'],
+  ...(!process.env.SMM_BASELINE ? [['reference', '../eugene-reference/mini-mill-main', 'site']] : []),
   ['integration', '.', 'dist'],
 ]
 try {

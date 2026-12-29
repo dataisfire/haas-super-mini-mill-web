@@ -79,6 +79,14 @@ test('Source gripper arcs map to the 530 mm exchange diameter and both flange gr
     counts.every((n) => n >= 16),
     String(counts),
   )
+  // The flange bears on the narrow land, not on the arm's mid-plane.
+  const land = []
+  for (let j = 0; j < p.length; j += 3) {
+    const r = Math.hypot(p[j] - GRIPPER.x - dx, p[j + 2] - GRIPPER.z - dz)
+    if (r > 29 && r < 29.3) land.push(p[j + 1])
+  }
+  assert.ok(land.length > 40)
+  near((Math.min(...land) + Math.max(...land)) / 2, GRIPPER.mid, 0.13)
   const grab = exchangePose(0.39)
   near(grab.outgoing.y - grab.height, 29.6)
   for (let i = 0; i <= 1000; i++) {

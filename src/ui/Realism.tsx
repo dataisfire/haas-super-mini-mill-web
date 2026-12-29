@@ -115,13 +115,24 @@ export function CameraTools({ s }: { s: Pendant }) {
               />
               Depth of field
             </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={r.finePhoto}
+                onChange={(ev) => {
+                  r.finePhoto = ev.target.checked
+                  s.changed()
+                }}
+              />
+              Fine detail · refractive glass
+            </label>
             <button
               onClick={() => {
                 r.photo = true
                 s.changed()
               }}
             >
-              Save PNG · 2560 px
+              Save PNG · {r.finePhoto ? 3840 : 2560} px
             </button>
           </div>
         </div>

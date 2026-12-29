@@ -25,6 +25,7 @@
  * Units are millimetres and seconds. World +Y is up, machine Y is world -Z.
  */
 import * as three from 'three'
+import { SLOT_CENTERS, TABLE_CENTER, SMM } from '../cnc/machine'
 import { collisionMesh } from './collisionMesh'
 import { toolEvents } from '../cnc/realism'
 import { coolantDrops } from './coolantDrops'
@@ -351,15 +352,43 @@ function RestSet(parent, cap, geo, mat) {
   this.s = new Float32Array(cap) // size
   this.dirty = false
 }
+// Compact each stack when washdown or editing removes its support.
+// The simulation continues to use the unmodified support positions.
+RestSet.prototype.stack = function (j) {
+  this.keys[j] = undefined
+  if (this.nrm[3 * j + 1] <= 0.91) return 0
+  const key =
+    Math.floor(this.p[3 * j] / 4) +
+    ',' +
+    Math.round(this.p[3 * j + 1] / 2) +
+    ',' +
+    Math.floor(this.p[3 * j + 2] / 4)
+  const stack = this.cells.get(key) || []
+  this.cells.set(key, stack)
+  this.keys[j] = key
+  stack.push(j)
+  return Math.min(3.6, (stack.length - 1) * 0.22)
+}
 RestSet.prototype.remove = function (i) {
   this.changedFrom = Math.min(i, this.changedFrom)
   const key = this.keys[i]
   if (key !== undefined) {
-    const count = this.cells.get(key) - 1
-    if (count) this.cells.set(key, count)
-    else this.cells.delete(key)
+    const stack = this.cells.get(key)
+    const at = stack.indexOf(i)
+    stack.splice(at, 1)
+    for (let k = at; k < stack.length && k < 17; k++) {
+      const j = stack[k]
+      this.m[16 * j + 13] -= Math.min(3.6, (k + 1) * 0.22) - Math.min(3.6, k * 0.22)
+      this.changedFrom = Math.min(this.changedFrom, j)
+    }
+    if (!stack.length) this.cells.delete(key)
   }
-  this.keys[i] = this.keys[this.n - 1]
+  const moved = this.keys[this.n - 1]
+  this.keys[i] = moved
+  if (i !== this.n - 1 && moved !== undefined) {
+    const stack = this.cells.get(moved)
+    stack[stack.indexOf(this.n - 1)] = i
+  }
   var last = --this.n,
     p = this.p,
     q = this.nrm,
@@ -864,15 +893,6 @@ export function createChipPhysics(sc) {
     if (F.rot) _v2.applyQuaternion(F.qbI)
     // Frame-local 4 mm bins. Keep support points on the contact surface
     // for washdown; stack only the rendered chips within a shallow bed.
-    let pile = 0
-    R.keys[j] = undefined
-    if (_v2.y > 0.91) {
-      const cell = Math.floor(x / 4) + ',' + Math.round(y / 2) + ',' + Math.floor(z / 4)
-      R.keys[j] = cell
-      const count = R.cells.get(cell) || 0
-      R.cells.set(cell, count + 1)
-      pile = Math.min(3.6, count * 0.22)
-    }
     R.p[j * 3] = x
     R.p[j * 3 + 1] = y
     R.p[j * 3 + 2] = z
@@ -880,6 +900,7 @@ export function createChipPhysics(sc) {
     R.nrm[j * 3 + 1] = _v2.y
     R.nrm[j * 3 + 2] = _v2.z
     R.s[j] = C.size[i]
+    const pile = R.stack(j)
     flatMatrix(R.m, j * 16, x, y + pile, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
     R.mesh.count = R.n
     R.dirty = true
@@ -1364,7 +1385,9 @@ export function createChipPhysics(sc) {
             tz = rz - vn * nz
           var vt = Math.sqrt(tx * tx + ty * ty + tz * tz)
           var jn = -vn
-          var e = lerp(0.34, 0.05, w) * uni(0.55, 1.45)
+          // Flattened curls lose more rebound energy on a fast normal impact.
+          const crush = 1 / (1 + jn / 6400)
+          var e = lerp(0.34, 0.05, w) * uni(0.55, 1.45) * crush
           var mu = washing ? 0.12 : lerp(0.42, 0.68, w)
           var cap = lerp(40, 480, w)
           var out = e * jn
@@ -1623,8 +1646,9 @@ export function createChipPhysics(sc) {
       tip = top + P.z
     const spin = Math.sign(st.actualRpm),
       vs = ((Math.abs(st.actualRpm) * Math.PI) / 30) * r
-    var flushR = r + 45,
-      flushP = 1 - Math.exp(-5 * dt)
+    const pressure = sc.coolant.pressure ?? 1
+    var flushR = r + 45 * pressure,
+      flushP = 1 - Math.exp(-5 * dt * pressure)
     var hx = stock.halfX,
       hz = stock.halfY,
       bot = top - stock.blank.height
@@ -1658,10 +1682,26 @@ export function createChipPhysics(sc) {
       }
       // Sheltered chips below a slot lip or between the jaw and the
       // blank remain until a direct blast, cleaning or a setup change.
+      // Drive exposed chips down the slot toward its nearer table end.
+      // Keep debris underneath the T lip sheltered from this surface flow.
+      if (
+        cool &&
+        y < -0.5 &&
+        y >= -SMM.table.throat - SMM.table.undercutDepth - SMM.table.relief - 1 &&
+        Math.abs(ddz) < flushR &&
+        rnd() < flushP * 0.45
+      ) {
+        const row = stock.origin.y - TABLE_CENTER.y - z
+        if (SLOT_CENTERS.some((slot) => Math.abs(row - slot) < SMM.table.slot / 2)) {
+          const sign = Math.sign(x + (stock.blank.shift ?? 0)) || 1
+          wake(fTable, j, sign * pressure * uni(150, 340), 12, 0, 0.5)
+          continue
+        }
+      }
       const sheltered = y < -0.5 || (Math.abs(Math.abs(z) - hz) < 3 && y < top - 3)
       if (!sheltered && cool && d < flushR && y > bot - 30 && rnd() < flushP) {
         // flood coolant flushes chips away from the cut
-        var fs = uni(250, 850),
+        var fs = uni(250, 850) * pressure,
           fx = d > 0.01 ? ddx / d : rnd() - 0.5,
           fz = d > 0.01 ? ddz / d : rnd() - 0.5
         wake(fTable, j, fx * fs, uni(60, 260), fz * fs, uni(0.3, 0.7))
@@ -1917,8 +1957,8 @@ export function createChipPhysics(sc) {
           r.p.set(data.slice(k, k + 3), j * 3)
           r.nrm.set(data.slice(k + 3, k + 6), j * 3)
           r.s[j] = data[k + 6]
-          r.keys[j] = undefined
           flatMatrix(r.m, j * 16, ...data.slice(k, k + 7), j * 2.4, 0)
+          r.m[j * 16 + 13] += r.stack(j)
         }
         r.mesh.count = r.n
         r.dirty = true

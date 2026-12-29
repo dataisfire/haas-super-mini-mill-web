@@ -41,19 +41,19 @@ function finish(color: number, metalness: number, roughness: number, brushed = t
   return mat
 }
 export const m = {
-  enamel: surface(finish(0xe9ebeb, 0.12, 0.39, false), 'cast'),
+  enamel: surface(finish(0xe9ebeb, 0.12, 0.34, false), 'enamel'),
   ivory: metal(0xf8f9f8, 0.11, 0.42),
   wall: surface(metal(0xcbd2d6, 0.22, 0.5), 'cast'),
   dark: surface(metal(0x42464a, 0.36, 0.36), 'cast'),
   carbon: surface(metal(0x34373a, 0.28, 0.4), 'cast'),
   base: metal(0x4f5357, 0.34, 0.4),
-  rubber: metal(0x161a1d, 0.06, 0.65),
+  rubber: surface(metal(0x171c20, 0.01, 0.78), 'rubber'),
   black: metal(0x090c10, 0.05, 0.58),
   red: metal(0xc20b22, 0.22, 0.3),
   blue: metal(0x114695, 0.29, 0.38),
   orange: metal(0xff660c, 0.16, 0.39),
   brass: metal(0xcc9854, 0.8, 0.22),
-  steel: surface(finish(0x9da5af, 0.81, 0.29), 'brushed'),
+  steel: surface(finish(0xa8afb4, 0.82, 0.25), 'brushed'),
   chrome: metal(0xefefee, 0.95, 0.17),
   satin: surface(finish(0xc6c9cd, 0.76, 0.34), 'brushed'),
   gunmetal: finish(0x6c737c, 0.82, 0.29),
@@ -72,11 +72,11 @@ export const m = {
     clearcoat: 0.85,
     clearcoatRoughness: 0.06,
     ior: 1.51,
-    color: 0x6191a0,
+    color: 0x7ba1ab,
     transparent: true,
-    opacity: 0.165,
+    opacity: 0.135,
     specularIntensity: 1.18,
-    envMapIntensity: 1.28,
+    envMapIntensity: 1.45,
     roughness: 0.11,
     metalness: 0.02,
     depthWrite: false,
@@ -90,7 +90,7 @@ m.glass.onBeforeCompile = (shader) => {
     '#include <opaque_fragment>',
     `
   float glassCos=abs(dot(normal,normalize(vViewPosition)));
-  diffuseColor.a+=.29*pow(1.-clamp(glassCos,0.,1.),5.);
+  diffuseColor.a+=.38*pow(1.-clamp(glassCos,0.,1.),5.);
   #include <opaque_fragment>
  `,
   )
@@ -227,12 +227,13 @@ export function contact(
   z: number,
   opacity = 0.48,
   falloff = 0.38,
+  power = 5,
 ) {
   const map = canvasMap(128, 128, (c) => {
     const data = c.createImageData(128, 128)
     for (let j = 0; j < 128; j++)
       for (let i = 0; i < 128; i++) {
-        const dist = (Math.abs((i - 63.5) / 64) ** 5 + Math.abs((j - 63.5) / 64) ** 5) ** 0.2
+        const dist = (Math.abs((i - 63.5) / 64) ** power + Math.abs((j - 63.5) / 64) ** power) ** (1 / power)
         const r = T.MathUtils.clamp((1 - dist) / falloff, 0, 1)
         data.data[(j * 128 + i) * 4 + 3] = 255 * opacity * r * r * (3 - 2 * r)
       }

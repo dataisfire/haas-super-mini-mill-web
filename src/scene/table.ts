@@ -1,3 +1,4 @@
+import { tableWays } from './ways'
 import { pocketWater } from './pockets'
 import { channel } from './cuttingGeometry'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
@@ -337,8 +338,27 @@ function clampVise(parent: T.Group) {
       ),
       x,
     )
-    cylinder(hardware, m.steel, 9, 12, x, top + 6, 0, 9, 40)
-    cylinder(hardware, m.black, 5, 0.25, x, top + 12.125, 0, 5, 6)
+    // Cut the hex socket into the head. The recessed floor stays below
+    // the lip and the washer seat remains at the registered height.
+    const cap = new T.Shape()
+    cap.absarc(0, 0, 8.8, 0, 2 * Math.PI, false)
+    const hole = new T.Path()
+    for (let i = 0; i <= 6; i++) {
+      const a = (Math.PI * i) / 3
+      if (i === 0) hole.moveTo(5.3, 0)
+      else hole.lineTo(5.3 * Math.cos(a), 5.3 * Math.sin(a))
+    }
+    cap.holes.push(hole)
+    const head = new T.ExtrudeGeometry(cap, {
+      depth: 5.6,
+      bevelSize: 0.2,
+      bevelThickness: 0.2,
+      bevelSegments: 2,
+    })
+    mesh(hardware, m.steel, head, x, top + 6.2).rotation.x = -Math.PI / 2
+    cylinder(hardware, m.steel, 9, 6, x, top + 3, 0, 9, 24)
+    cylinder(hardware, m.black, 5.25, 0.1, x, top + 6.05, 0, 5.25, 6).rotation.y = Math.PI / 6
+    contact(parent, 22.8, 22.8, x, top + 0.035, 0, 0.74, 0.29, 2)
   }
   for (const x of [-66.5, 66.5]) {
     box(hardware, m.steel, 25, 9.9, 15.8, x, -4.95, 0, 0.3)
@@ -484,22 +504,13 @@ export function table(parent: T.Group, stock: Stock) {
     [246, -178, 266],
     [96, -182, 236],
   ])
-  const leaves = [-1, 1].flatMap((sign) =>
-    Array.from({ length: 6 }, (_, i) => {
-      const leaf = group(parent, 0, SMM.tableHeight - 198 - i * 5)
-      box(leaf, m.steel, 510 - i * 6, 3, 81, 0, 0, 0, 1)
-      box(leaf, m.rubber, 508 - i * 6, 2, 4, 0, -2.5, sign * 38)
-      return () => {
-        leaf.position.z = T.MathUtils.lerp(cross.position.z + sign * 208, sign * 390, i / 5)
-      }
-    }),
-  )
+  const ways = tableWays(parent, cross)
   batch(saddle)
   batch(body)
-  contact(slide, 219, 512, 0, 0.6, 74, 0.78, 0.32)
+  contact(slide, 201, 478, 0, 0.3, 74, 0.67, 0.33)
   for (const x of VISE.mountCenters) contact(slide, 65, 85, x, 0.28, 0, 0.58, 0.45)
   const setterShadow = group(slide)
-  contact(setterShadow, 82, 82, PROBE.baseX, 0.25, -PROBE.baseY, 0.72, 0.34)
+  contact(setterShadow, 87, 87, PROBE.baseX, 0.25, -PROBE.baseY, 0.78, 0.38, 2)
   const vise = clampVise(slide)
   const updateSetter = toolSetter(slide)
   const part = group(slide)
@@ -532,8 +543,8 @@ export function table(parent: T.Group, stock: Stock) {
     },
     update(s: Controller, hits: Impact[]) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
-      for (const update of leaves) update()
       slide.position.x = TABLE_CENTER.x - s.machine.x
+      ways(slide.position.x, cross.position.z)
       part.position.x = s.stock.blank.shift ?? 0
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       if (fitted !== s.stock.fixture) {
@@ -598,10 +609,10 @@ export function interior(parent: T.Group) {
   // Clear the full moving stack in front of the actual column. Narrow
   // side returns close the gap between the way cover and cabinet.
   for (const n of [-1, 1]) {
-    box(base, m.dark, 134, 1270, 12, n * 237, 1140, -420, 2)
-    box(base, m.satin, 9, 1220, 5, n * 193, 1140, -406, 1)
+    box(base, m.dark, 134, 1114, 12, n * 237, 1218, -420, 2)
+    box(base, m.satin, 9, 1089, 5, n * 193, 1205.5, -406, 1)
   }
-  box(base, m.dark, 338, 210, 12, 0, 671, -420, 2)
+  box(base, m.dark, 338, 115, 12, 0, 718.5, -420, 2)
   decal(base, specLabel(), 79, 132, 668, 1315, -407)
   box(base, m.wall, 112, 150, 106, 689, 1630, -337, 6)
   const lens = new T.MeshBasicMaterial()

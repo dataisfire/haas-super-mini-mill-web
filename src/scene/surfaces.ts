@@ -178,7 +178,7 @@ export function coolantFilm(stock: Stock) {
   }
 }
 
-type Finish = 'cast' | 'brushed' | 'blank' | 'cut' | 'layered' | 'side'
+type Finish = 'rubber' | 'enamel' | 'cast' | 'brushed' | 'blank' | 'cut' | 'layered' | 'side'
 export function surface<TMat extends T.MeshStandardMaterial>(
   mat: TMat,
   style: Finish,
@@ -187,7 +187,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
 ) {
   const work = !!stock
   const cut = style === 'cut'
-  const brush = style !== 'cast'
+  const brush = !['cast', 'rubber', 'enamel'].includes(style)
   mat.customProgramCacheKey = () => 'finish-' + style
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.millGrain = { value: texture }
@@ -218,9 +218,21 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     #include <roughnessmap_fragment>
     vec3 coord = millPos;
     vec3 face = abs(cross(dFdx(coord),dFdy(coord)));
-    vec2 finishUv=face.y>max(face.x,face.z) ? coord.xz : vec2(coord.x+coord.z,coord.y);
+    vec2 finishUv=face.y>max(face.x,face.z)?coord.xz:(face.x>face.z?coord.zy:coord.xy);
     vec3 grain=texture2D(millGrain,finishUv/vec2(96.,84.)).rgb-.5;
     float g=${brush ? 'grain.r' : 'grain.g'};
+    ${
+      style === 'brushed'
+        ? `
+    float lay=texture2D(millGrain,finishUv/vec2(163.,38.)).r-.5;
+    g=.5*g+.9*lay;
+    `
+        : style === 'rubber'
+          ? 'g*=.32;'
+          : style === 'enamel'
+            ? 'g*=.38;'
+            : ''
+    }
     float dampness=0.;
     float track=0.;
     ${
@@ -236,7 +248,9 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     dampness*=mix(smoothstep(.18,.92,rivulet+coord.y*.016),1.,horizontal);
     film.g*=horizontal;
     float bubbles=smoothstep(.02,.85,film.g) * (.39+.34*grain.g);
-    float wave=dampness*.17+film.g*(.65+.23*grain.b);
+    float wave=dampness*.22+film.g*(.65+.23*grain.b);
+    float meniscus=length(vec2(dFdx(dampness),dFdy(dampness)));
+    diffuseColor.rgb*=1.+.22*min(1.,meniscus);
     vec2 slope=vec2(dFdx(wave),dFdy(wave))/
       max(vec2(.18),vec2(length(dFdx(coord)),length(dFdy(coord))));
     float mottle=texture2D(millGrain,finishUv/vec2(360.,340.)).g-.5;
@@ -252,12 +266,21 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     grain.gb+=gloss*(fract(drop)-.5)*26.;
     float seam = min(partSize.x*.5-abs(coord.x),partSize.y*.5-abs(coord.z));
     if(coord.y>-.1)diffuseColor.rgb*=1.+.22*(1.-smoothstep(.0,.38,seam));
-    roughnessFactor=clamp(roughnessFactor+g*.27+track*.092-dampness*.215+bubbles*.19,.11,.84);
+    roughnessFactor=clamp(roughnessFactor+g*.27+track*.092-dampness*.30+bubbles*.19,.11,.84);
     `
         : `
     diffuseColor.rgb*=1.+g*${brush ? '.21' : '.14'};
     roughnessFactor=clamp(roughnessFactor+g*.26,.08,.9);
     diffuseColor.rgb*=1.+g*grain.b*.18;
+    ${
+      style === 'cast'
+        ? `
+    float patina=texture2D(millGrain,finishUv/vec2(1500.,1470.)).g-.5;
+    diffuseColor.rgb*=1.+.077*patina;
+    roughnessFactor=clamp(roughnessFactor+.09*patina,.24,.88);
+    `
+        : ''
+    }
     `
     }
     `,

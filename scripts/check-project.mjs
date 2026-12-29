@@ -58,6 +58,20 @@ try {
     await page.locator('.world[data-machine-cad="ready"]').waitFor()
     await page.evaluate(() => document.fonts.ready)
     await click('Hide pendant')
+    if (process.argv.includes('--fine')) {
+      await camera('Machine')
+      await click('Camera and air tools')
+      await page.getByLabel('Fine detail').check()
+      const fine = page.waitForEvent('download', { timeout: 120000 })
+      await click('Save PNG · 3840 px')
+      const out = 'test-results/projects/fine.png'
+      await (await fine).saveAs(out)
+      const png = await (await import('node:fs/promises')).readFile(out)
+      if (png.readUInt32BE(16) !== 3840) throw Error('Unexpected export width')
+      console.log('Refractive glass export', png.readUInt32BE(16), png.readUInt32BE(20))
+      await page.getByLabel('Fine detail').uncheck()
+      await click('Close camera tools')
+    }
     await camera('Inside')
     await click('Camera and air tools')
     await page.getByLabel('Depth of field').check()
