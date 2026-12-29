@@ -2,6 +2,8 @@
 
 **[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Mist and drainage comparison](docs/changes/flow.png) · [Coolant comparison](docs/changes/spray.png) · [Previous comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)
 
+**Accuracy preview** · [Annotated changes](docs/changes/accuracy.png) · [Controls and assumptions](docs/accuracy-v2.md) · [185 CAD bodies](docs/cad-audit.csv)
+
 Open either window from **Machine → Side windows** to see the matching [folded sheet-metal pulls](docs/changes/right-pull.png) and [covered latch recesses](docs/changes/header.png). The [sliding roof panel](docs/changes/roof.png) travels with the front door. Close the window, start O01001 and select **Cut** to watch the chips and five coolant jets. After the cycle, use **Workshop → Service → Clear chips and coolant** to inspect the machined part.
 
 **Doors and flood coolant** · [11 circled comparisons](docs/changes/doors-coolant.png) · [Window controls](docs/changes/doors-coolant-details.png) · [5 mobile comparisons](docs/changes/mobile-access.png) · [Drawing and model review](docs/doors-coolant-review.md)

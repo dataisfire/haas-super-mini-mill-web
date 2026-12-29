@@ -41,8 +41,9 @@ export function blankError(blank: Blank) {
       return axis + ' must be ' + min + '–' + max + ' mm, with up to one decimal place.'
   }
   const { shift = 0, parallel = 39, liner = 0 } = blank
-  const relief=blank.relief??0
-  if(!Number.isFinite(relief)||relief<0||relief>130||(relief>0 && liner<3))return 'Use at least 3 mm liners and a relief up to 130 mm.'
+  const relief = blank.relief ?? 0
+  if (!Number.isFinite(relief) || relief < 0 || relief > 130 || (relief > 0 && liner < 3))
+    return 'Use at least 3 mm liners and a relief up to 130 mm.'
   const inset = blank.inset ?? 8
   if (!(inset >= 5 && inset <= blank.depth / 2 - 5))
     return 'Keep parallel centers at least 5 mm from the jaw and the midline.'
@@ -250,10 +251,22 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: Sett
         jaw = sign * (stock.halfY + liner / 2)
       return [
         box(70, y - 5, y + 5, -stock.blank.height),
-        ...(liner ? (stock.blank.relief ? [
-          box(76,jaw-liner/2,jaw+liner/2,VISE.jawTop-stock.top-15),
-          ...[-1,1].map(dir=>box((152-stock.blank.relief!)/4,jaw-liner/2,jaw+liner/2,VISE.jawTop-stock.top,dir*(152+stock.blank.relief!)/4))
-        ]:[box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top)]) : []),
+        ...(liner
+          ? stock.blank.relief
+            ? [
+                box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top - 15),
+                ...[-1, 1].map((dir) =>
+                  box(
+                    (152 - stock.blank.relief!) / 4,
+                    jaw - liner / 2,
+                    jaw + liner / 2,
+                    VISE.jawTop - stock.top,
+                    (dir * (152 + stock.blank.relief!)) / 4,
+                  ),
+                ),
+              ]
+            : [box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top)]
+          : []),
       ]
     }),
     Math.min(a.z, b.z) + stock.top > VISE.jawTop
@@ -268,10 +281,11 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: Sett
 export class Stock {
   fixture?: Accessory
   twin: Twin = nominal
-  threads: {x:number;y:number;r:number;pitch:number;start:number;end:number}[]=[]
-  retainedWater?:Float32Array
-  retainedChips?:Record<string,number[]>
-  sampleChips?:()=>Record<string,number[]>
+  witness?: { fraction: number; at: Point }
+  threads: { x: number; y: number; r: number; pitch: number; start: number; end: number }[] = []
+  retainedWater?: Float32Array
+  retainedChips?: Record<string, number[]>
+  sampleChips?: () => Record<string, number[]>
   operations: string[] = []
   through = false
   layers = new Map<number, number[]>()
@@ -375,6 +389,7 @@ export class Stock {
     rpm?: number,
   ) {
     this.cutting = false
+    this.witness = undefined
     const low = Math.min(from.z, to.z)
     const extra = Math.max(0, (this.fixture?.cad.height ?? 0) - this.top)
     if (low >= extra) return
@@ -470,13 +485,20 @@ export class Stock {
         cuttingAllowed,
         rpm,
       )
-      if(pitch && cuttingAllowed && to.z<from.z && Math.min(fixture,stock)>=1 && this.cutting){
-        let hole=this.threads.find(h=>Math.hypot(h.x-from.x,h.y-from.y)<.01)
-        if(!hole&&this.threads.length<256){
-          hole={x:from.x,y:from.y,r,pitch:rpm && rpm<0?-pitch:pitch,start:Math.min(0,from.z),end:to.z}
+      if (pitch && cuttingAllowed && to.z < from.z && Math.min(fixture, stock) >= 1 && this.cutting) {
+        let hole = this.threads.find((h) => Math.hypot(h.x - from.x, h.y - from.y) < 0.01)
+        if (!hole && this.threads.length < 256) {
+          hole = {
+            x: from.x,
+            y: from.y,
+            r,
+            pitch: rpm && rpm < 0 ? -pitch : pitch,
+            start: Math.min(0, from.z),
+            end: to.z,
+          }
           this.threads.push(hole)
         }
-        if(hole)hole.end=Math.min(hole.end,to.z)
+        if (hole) hole.end = Math.min(hole.end, to.z)
       }
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)
@@ -583,7 +605,18 @@ export class Stock {
         if (!cuttingAllowed || !cutter) {
           if (previous - depth > 0.001) {
             // Stop at or before contact, including a downward rapid at fixed XY.
-            contact = Math.min(contact, Math.max(low, dz < 0 ? (previous - from.z) / dz : 0))
+            const fraction = Math.max(low, dz < 0 ? (previous - from.z) / dz : 0)
+            if (fraction < contact && fraction < limit) {
+              contact = fraction
+              this.witness = {
+                fraction,
+                at: point(
+                  x + from.x,
+                  y + from.y,
+                  Math.min(previous, Math.max(-this.height, from.z + fraction * dz)),
+                ),
+              }
+            }
           }
           continue
         }
@@ -604,9 +637,11 @@ export class Stock {
               bite * 0.21 +
               radial * (cutter.kind === 'Ball Mill' ? 0.46 : 0.15),
           )
-          const scallop=Math.sin(Math.sqrt(normal2)*Math.PI/Math.max(.45,this.pitchX*2))
-          const runout = len<EPS ? Math.cos(phase + Math.atan2(y,x)*Math.max(1,cutter.flutes)) :
-          .6*Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3)+.4*scallop
+          const scallop = Math.sin((Math.sqrt(normal2) * Math.PI) / Math.max(0.45, this.pitchX * 2))
+          const runout =
+            len < EPS
+              ? Math.cos(phase + Math.atan2(y, x) * Math.max(1, cutter.flutes))
+              : 0.6 * Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3) + 0.4 * scallop
           this.marks[i] = Math.round(100 * gain * (0.81 * Math.cos(phase) + 0.19 * runout))
         }
         if (tangent && !wall) this.putFace(i, intervals(this, i).slice())

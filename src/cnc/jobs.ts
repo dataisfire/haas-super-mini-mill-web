@@ -218,10 +218,17 @@ export function snapshot(s: Pendant) {
   return {
     blank,
     operations: s.stock.operations,
-    threads:s.stock.threads,
-    chips:s.stock.sampleChips?.()??s.stock.retainedChips,
-    water:s.stock.retainedWater,
-    condition:{soil:s.realism.soil,rise:s.realism.rise,nozzle:s.realism.nozzle,battery:s.realism.battery,dirtyProbe:s.realism.dirtyProbe,obstructed:s.realism.obstructed},
+    threads: s.stock.threads,
+    chips: s.stock.sampleChips?.() ?? s.stock.retainedChips,
+    water: s.stock.retainedWater,
+    condition: {
+      soil: s.realism.soil,
+      rise: s.realism.rise,
+      nozzle: s.realism.nozzle,
+      battery: s.realism.battery,
+      dirtyProbe: s.realism.dirtyProbe,
+      obstructed: s.realism.obstructed,
+    },
     utilities: s.utilities,
     twin: s.stock.twin,
     fixture: s.stock.fixture,
@@ -268,9 +275,9 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.layers = v.layers
   if (v.walls) stock.copyFaces(v.walls)
   stock.operations = v.operations ?? []
-  stock.threads=v.threads??[]
-  stock.retainedWater=v.water
-  stock.retainedChips=v.chips
+  stock.threads = v.threads ?? []
+  stock.retainedWater = v.water
+  stock.retainedChips = v.chips
   // Before the corrected drawing, nominal jobs used the 93 mm housing
   // callout as the reference plane. Preserve any user calibration delta.
   const legacy = v.twin === undefined || (v.twin.setterZ >= 90 && v.twin.setterZ <= 96)
@@ -282,8 +289,15 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   stock.through = stock.heights.some((h) => h <= -stock.height + 1e-5)
   s.reset()
   s.stock = stock
-  const c=v.condition
-  if(c){s.realism.soil=c.soil;s.realism.rise=c.rise;s.realism.nozzle=c.nozzle.slice();s.realism.battery=c.battery;s.realism.obstructed=c.obstructed;s.realism.dirtyProbe=c.dirtyProbe}
+  const c = v.condition
+  if (c) {
+    s.realism.soil = c.soil
+    s.realism.rise = c.rise
+    s.realism.nozzle = c.nozzle.slice()
+    s.realism.battery = c.battery
+    s.realism.obstructed = c.obstructed
+    s.realism.dirtyProbe = c.dirtyProbe
+  }
   s.settings = v.settings
   s.utilities = v.utilities ?? newService()
   s.pockets = v.pockets
@@ -315,7 +329,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.setMode('MEM')
   s.setView('inside')
 }
-export async function job(s: Pendant, save: boolean,name='setup') {
+export async function job(s: Pendant, save: boolean, name = 'setup') {
   if (s.practice !== undefined) throw Error('End practice to access the saved job.')
   if (!s.canConfigure || s.workProbeMounted || s.viseOpen || !s.homed)
     throw Error('Home the machine, clamp the part and return to idle.')

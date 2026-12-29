@@ -1,8 +1,9 @@
+import { photograph } from './photo'
 import * as T from 'three'
 import { residue } from './residue'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { enclosure, machinePanel } from './enclosure'
-import { cadShell } from './machineCAD'
+import { cadShell, cadAssembly, CAD_DATUM } from './machineCAD'
 import { interior, table } from './table'
 import { spindle } from './spindle'
 import { studio } from './studio'
@@ -95,6 +96,16 @@ export function createWorld(
     })
   const inside = group(body)
   const { auger, lens, base, fallbackPan } = interior(inside)
+  // The cutaway hides the outer group, including the exported column
+  // and cable entry cabinet. Reuse their cached meshes behind the Z stack.
+  const backing = cadAssembly(
+    base,
+    (_, i) => i === 36 || i === 11 || i === 12,
+    new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ),
+  )
+  void backing.ready.catch(() => {
+    backing.group.visible = false
+  })
   const work = table(inside, s.stock)
   const slots = slotFlow(work.slide)
   let pressure = 0,
@@ -212,6 +223,8 @@ export function createWorld(
       s.cleanup,
       s.realism.burst,
       s.realism.air,
+      s.realism.photo,
+      s.realism.adaptive,
       s.realism.touches,
       s.realism.soil,
       s.realism.applyGrowth,
@@ -451,6 +464,9 @@ export function createWorld(
   }
   canvas.addEventListener('pointerdown', press)
   canvas.addEventListener('click', click)
+  let quality = 1,
+    pressureFrames = 0,
+    steady = 0
   let wasProbing = false
   function frame(dt: number) {
     if (wasProbing !== s.probing && view === 'tool' && automated) setView('tool')
@@ -461,6 +477,10 @@ export function createWorld(
     // leaves the event loop available for the stop button and controller clock.
     if (fence) {
       if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+        if (!software && s.realism.adaptive && ++pressureFrames >= 5) {
+          quality = Math.max(0.62, quality - 0.1)
+          pressureFrames = steady = 0
+        }
         elapsed += dt
         return
       }
@@ -536,7 +556,12 @@ export function createWorld(
     if (warning.visible) {
       const t = TOOLS[s.modal.tool - 1],
         gauge = SMM.tableHeight + SMM.maxNose + s.machine.z
-      if (s.headHit) {
+      if (s.stock.witness && /stock/i.test(s.collision ?? '')) {
+        const q = s.stock.witness.at,
+          p = s.physical
+        warning.position.set(q.x - p.x, SMM.tableHeight + s.stock.top + q.z, p.y - q.y)
+        warning.scale.setScalar(4)
+      } else if (s.headHit) {
         const { x, y, z, radius } = s.headHit
         warning.position.set(x, gauge + y, z)
         warning.scale.setScalar(Math.max(15, radius))
@@ -576,10 +601,22 @@ export function createWorld(
     path(s.plan ?? planned, trace)
     if (software) {
       const moving = s.running || !!s.jogDir || transition > 0
-      const ratio = moving ? Math.min(resolution, Math.max(0.42, 384 / Math.max(width, height))) : resolution
+      const ratio =
+        moving && s.realism.adaptive
+          ? Math.min(resolution, Math.max(0.42, 384 / Math.max(width, height)))
+          : resolution
       if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
       renderer.shadowMap.enabled =
         s.cinematic || view === 'machine' || view === 'inside' || (!moving && view === 'tool')
+    }
+    if (!software) {
+      if (++steady >= 60) {
+        quality = Math.min(1, quality + 0.05)
+        pressureFrames = steady = 0
+      }
+      const desired =
+        resolution * (s.realism.adaptive && (s.running || s.jogDir || transition > 0) ? quality : 1)
+      if (Math.abs(renderer.getPixelRatio() - desired) > 0.001) renderer.setPixelRatio(desired)
     }
     // A changing camera, a ticking clock and airborne drops do not move
     // any shadow casters. Reuse the light map until geometry moves.
@@ -616,6 +653,11 @@ export function createWorld(
         shadowPose = key
       }
     } else shadowPose = ''
+    if (s.realism.photo) {
+      s.realism.photo = false
+      photograph(renderer, scene, displayCamera, controls.target, s.realism.blur)
+      renderedState = ''
+    }
     renderer.render(scene, displayCamera)
     projectPins()
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)

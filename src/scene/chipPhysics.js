@@ -341,6 +341,7 @@ function RestSet(parent, cap, geo, mat) {
   parent.add(mesh)
   this.mesh = mesh
   this.m = mesh.instanceMatrix.array
+  this.changedFrom = 0
   this.cells = new Map()
   this.keys = new Array(cap)
   this.cap = cap
@@ -351,13 +352,14 @@ function RestSet(parent, cap, geo, mat) {
   this.dirty = false
 }
 RestSet.prototype.remove = function (i) {
-  const key=this.keys[i]
-  if(key!==undefined){
-    const count=this.cells.get(key)-1
-    if(count)this.cells.set(key,count)
+  this.changedFrom = Math.min(i, this.changedFrom)
+  const key = this.keys[i]
+  if (key !== undefined) {
+    const count = this.cells.get(key) - 1
+    if (count) this.cells.set(key, count)
     else this.cells.delete(key)
   }
-  this.keys[i]=this.keys[this.n-1]
+  this.keys[i] = this.keys[this.n - 1]
   var last = --this.n,
     p = this.p,
     q = this.nrm,
@@ -376,7 +378,8 @@ RestSet.prototype.remove = function (i) {
   this.dirty = true
 }
 RestSet.prototype.clear = function () {
- this.cells.clear()
+  this.cells.clear()
+  this.changedFrom = 0
   this.n = 0
   this.mesh.count = 0
   this.dirty = true
@@ -385,8 +388,11 @@ RestSet.prototype.flush = function () {
   if (!this.dirty) return
   this.dirty = false
   if (this.n) {
+    if (this.mesh.instanceMatrix.updateRanges.length) this.changedFrom = 0
     this.mesh.instanceMatrix.clearUpdateRanges()
-    this.mesh.instanceMatrix.addUpdateRange(0, this.n * 16)
+    const first = Math.min(this.changedFrom, this.n - 1)
+    this.mesh.instanceMatrix.addUpdateRange(first * 16, (this.n - first) * 16)
+    this.changedFrom = this.n
     this.mesh.instanceMatrix.needsUpdate = true
   }
   this.mesh.visible = this.n > 0
@@ -858,14 +864,14 @@ export function createChipPhysics(sc) {
     if (F.rot) _v2.applyQuaternion(F.qbI)
     // Frame-local 4 mm bins. Keep support points on the contact surface
     // for washdown; stack only the rendered chips within a shallow bed.
-    let pile=0
-    R.keys[j]=undefined
-    if(_v2.y>0.91){
-      const cell=Math.floor(x/4)+','+Math.round(y/2)+','+Math.floor(z/4)
-      R.keys[j]=cell
-      const count=R.cells.get(cell)||0
-      R.cells.set(cell,count+1)
-      pile=Math.min(3.6,count*0.22)
+    let pile = 0
+    R.keys[j] = undefined
+    if (_v2.y > 0.91) {
+      const cell = Math.floor(x / 4) + ',' + Math.round(y / 2) + ',' + Math.floor(z / 4)
+      R.keys[j] = cell
+      const count = R.cells.get(cell) || 0
+      R.cells.set(cell, count + 1)
+      pile = Math.min(3.6, count * 0.22)
     }
     R.p[j * 3] = x
     R.p[j * 3 + 1] = y
@@ -874,7 +880,7 @@ export function createChipPhysics(sc) {
     R.nrm[j * 3 + 1] = _v2.y
     R.nrm[j * 3 + 2] = _v2.z
     R.s[j] = C.size[i]
-    flatMatrix(R.m, j * 16, x, y+pile, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
+    flatMatrix(R.m, j * 16, x, y + pile, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
     R.mesh.count = R.n
     R.dirty = true
     removeChip(i)
@@ -1457,14 +1463,20 @@ export function createChipPhysics(sc) {
           ry = vy - fvy,
           rz = vz - fvz
         var vn = rx * nx + ry * ny + rz * nz
-        if(ny<-.93 && hy>1700 && vn<0 && D.gen[i]<2){
+        if (ny < -0.93 && hy > 1700 && vn < 0 && D.gen[i] < 2) {
           // Shed a slower bead from the roof underside, never mark the glass.
-          D.px[i]=hx;D.py[i]=hy-0.6;D.pz[i]=hz
-          D.vx[i]=fvx+.03*rx;D.vy[i]=-18;D.vz[i]=fvz+.03*rz
-          D.gen[i]=2;D.life[i]=.85
+          D.px[i] = hx
+          D.py[i] = hy - 0.6
+          D.pz[i] = hz
+          D.vx[i] = fvx + 0.03 * rx
+          D.vy[i] = -18
+          D.vz[i] = fvz + 0.03 * rz
+          D.gen[i] = 2
+          D.life[i] = 0.85
           continue
         }
-        if (F.name === 'door' && Math.abs(nz)>.85 && vn < 0) sc.onGlass?.(hit.px - F.b.x, hit.py - F.b.y, 0.38 + D.size[i])
+        if (F.name === 'door' && Math.abs(nz) > 0.85 && vn < 0)
+          sc.onGlass?.(hit.px - F.b.x, hit.py - F.b.y, 0.38 + D.size[i])
         if (F === fTable && !hit.stock && ny > 0.6 && vn < 0 && hit.py - F.b.y < 2 && hit.py - F.b.y > -30)
           sc.onTable?.(
             hit.px - F.b.x + sc.part.position.x,
@@ -1719,6 +1731,7 @@ export function createChipPhysics(sc) {
         continue
       }
       if (target === x) continue
+      R.changedFrom = Math.min(R.changedFrom, j)
       R.m[j * 16 + 12] += target - x
       R.p[j * 3] = target
       R.dirty = moved = true
@@ -1883,33 +1896,34 @@ export function createChipPhysics(sc) {
     if (refit) for (let j = fTable.rest.n - 1; j >= 0; j--) wake(fTable, j, 0, 0, 0, 0)
     if (fCover && (refit || gapNow !== gap))
       for (let j = fCover.rest.n - 1; j >= 0; j--) wake(fCover, j, 0, 0, 0, 0)
-    if(replaced){
-      stock.sampleChips=()=>{
-        const out={}
-        for(const {name,rest:r} of frames){
-          if(!r.n)continue
-          const data=out[name]=[]
-          for(let j=0;j<r.n;j++){
-            const k=j*3
-            data.push(r.p[k],r.p[k+1],r.p[k+2],r.nrm[k],r.nrm[k+1],r.nrm[k+2],r.s[j])
+    if (replaced) {
+      stock.sampleChips = () => {
+        const out = {}
+        for (const { name, rest: r } of frames) {
+          if (!r.n) continue
+          const data = (out[name] = [])
+          for (let j = 0; j < r.n; j++) {
+            const k = j * 3
+            data.push(r.p[k], r.p[k + 1], r.p[k + 2], r.nrm[k], r.nrm[k + 1], r.nrm[k + 2], r.s[j])
           }
         }
         return out
       }
-      for(const {name,rest:r} of frames){
-        const data=stock.retainedChips?.[name]
-        if(!Array.isArray(data))continue
-        for(let k=0;k+6<data.length&&r.n<r.cap;k+=7){
-          const j=r.n++
-          r.p.set(data.slice(k,k+3),j*3)
-          r.nrm.set(data.slice(k+3,k+6),j*3)
-          r.s[j]=data[k+6]
-          r.keys[j]=undefined
-          flatMatrix(r.m,j*16,...data.slice(k,k+7),j*2.4,0)
+      for (const { name, rest: r } of frames) {
+        const data = stock.retainedChips?.[name]
+        if (!Array.isArray(data)) continue
+        for (let k = 0; k + 6 < data.length && r.n < r.cap; k += 7) {
+          const j = r.n++
+          r.p.set(data.slice(k, k + 3), j * 3)
+          r.nrm.set(data.slice(k + 3, k + 6), j * 3)
+          r.s[j] = data[k + 6]
+          r.keys[j] = undefined
+          flatMatrix(r.m, j * 16, ...data.slice(k, k + 7), j * 2.4, 0)
         }
-        r.mesh.count=r.n;r.dirty=true
+        r.mesh.count = r.n
+        r.dirty = true
       }
-      stock.retainedChips=undefined
+      stock.retainedChips = undefined
     }
     gap = gapNow
     if (dt <= 0) {

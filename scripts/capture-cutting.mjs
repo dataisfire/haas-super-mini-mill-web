@@ -12,8 +12,9 @@ const standalone = process.argv.includes('--standalone')
 const publicURL = process.argv.find((a) => a.startsWith('--url='))?.slice(6)
 const spray = process.argv.includes('--spray')
 const flow = process.argv.includes('--flow')
-const realism = process.argv.includes('--realism')
-const series = realism ? 'realism' : flow ? 'flow' : spray ? 'spray' : 'cutting'
+const accuracy = process.argv.includes('--accuracy')
+const realism = accuracy || process.argv.includes('--realism')
+const series = accuracy ? 'accuracy' : realism ? 'realism' : flow ? 'flow' : spray ? 'spray' : 'cutting'
 const out = previous
   ? 'docs/changes/' + series
   : 'test-results/' + series + (standalone ? '-offline' : publicURL ? '-live' : '')
@@ -110,6 +111,15 @@ async function exercise(prefix, url, mode) {
     await page.locator('.world[data-machine-cad="ready"]').waitFor()
     await page.evaluate(() => document.fonts.ready)
     await click('Hide pendant')
+    if (accuracy && wet) {
+      await camera('Machine', 1, 42, 38)
+      await shot('Shell')
+      await camera('Inside', 1, -38, -10)
+      await shot('Ways')
+      await camera('SMTC', 1)
+      await shot('Arm')
+      await camera('Machine')
+    }
     if (realism) {
       await click('Sound')
       if (!wet) {
@@ -177,8 +187,9 @@ async function exercise(prefix, url, mode) {
       }
       if (wet) {
         await camera('Cut', 1)
-        if (current) await click('Camera and air tools')
+        if (current || accuracy) await click('Camera and air tools')
         await shot('Tools')
+        if (accuracy && !current) await click('Close camera tools')
         if (current) {
           await click('Macro cut')
           await click('0.1×')
@@ -269,6 +280,36 @@ async function exercise(prefix, url, mode) {
     await click('Workshop')
     await page.locator('.workshop nav').getByRole('button', { name: 'Service', exact: true }).click()
     if (realism && wet) {
+      if (accuracy) {
+        const tab = (name) => page.locator('.workshop nav').getByRole('button', { name, exact: true }).click()
+        if (current) {
+          await page.getByText('Flood nozzle aim', { exact: true }).click()
+          await page.getByLabel('Jet 1', { exact: true }).press('ArrowRight')
+          await page.getByLabel('Jet 1', { exact: true }).scrollIntoViewIfNeeded()
+        }
+        await shot('Jets')
+        if (current) {
+          await page.getByText('Flood nozzle aim', { exact: true }).click()
+          await page.getByText(/Probe diagnostics/).click()
+          await page.getByLabel('Obstruct optical signal').check()
+          await page.getByLabel('Obstruct optical signal').uncheck()
+        }
+        await shot('Probe')
+        await tab('Workholding')
+        if (current) {
+          await click('Preview X flip · G55')
+          await page.getByLabel(/Mill center relief/).fill('42')
+        }
+        await shot('Setup')
+        await tab('Inspect')
+        if (current) await page.getByText('Virtual gauges', { exact: true }).click()
+        await shot('Gauge')
+        await tab('Replay')
+        await shot('Replay')
+        await tab('Save / load')
+        await shot('Projects')
+        await tab('Service')
+      }
       await shot('Service')
       if (current) {
         await page.getByLabel('Simulate impact damage').check()

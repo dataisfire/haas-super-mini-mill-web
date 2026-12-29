@@ -9,7 +9,8 @@ export type Frame = {
   tool: number
   line: number
   cut: boolean
-  source?:string
+  witness?: Point
+  source?: string
   fault?: string
   pitch: number
   shape?: Tool
@@ -17,7 +18,7 @@ export type Frame = {
 export function copy(stock: Stock) {
   const s = new Stock(stock.blank)
   s.heights.set(stock.heights)
-  s.threads=structuredClone(stock.threads)
+  s.threads = structuredClone(stock.threads)
   s.marks.set(stock.marks)
   s.layers = structuredClone(stock.layers)
   s.copyFaces(stock.walls)

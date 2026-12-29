@@ -1,0 +1,138 @@
+{
+  "before": "MAIN · 74c5240",
+  "after": "ACCURACY PREVIEW",
+  "rows": [
+    [
+      "Ways",
+      865,
+      407,
+      "Z-axis way cover",
+      "Ten overlapping leaves now follow the spindle head throughout Z travel.",
+      145,
+      99,
+      {
+        "span": 528
+      }
+    ],
+    [
+      "Arm",
+      1042,
+      334,
+      "Column and cable entry",
+      "The SMTC cutaway exposes the cabinet and column behind the spindle carriage.",
+      173,
+      142,
+      {
+        "span": 722
+      }
+    ],
+    [
+      "Finish",
+      542,
+      486,
+      "Cutter tracks and pocket shadows",
+      "The surface shading follows the cutter passes and samples walls in eight directions.",
+      172,
+      61,
+      {
+        "span": 480
+      }
+    ],
+    [
+      "Chips",
+      540,
+      455,
+      "Chip accumulation",
+      "Chips that settle in the same small area form a shallow pile.",
+      119,
+      63,
+      {
+        "span": 368
+      }
+    ],
+    [
+      "Tools",
+      1104,
+      584,
+      "Camera controls",
+      "Save a 2560 px PNG with optional depth of field or adjust adaptive resolution.",
+      105,
+      56,
+      {
+        "span": 409
+      }
+    ],
+    [
+      "Jets",
+      681,
+      670,
+      "Five independent coolant targets",
+      "Service lets you aim each jet higher on the tool or farther out on the face.",
+      332,
+      68,
+      {
+        "span": 778
+      }
+    ],
+    [
+      "Probe",
+      634,
+      718,
+      "Probe diagnostics",
+      "Set battery level or simulate signal loss and stylus contamination before probing.",
+      300,
+      58,
+      {
+        "span": 770
+      }
+    ],
+    [
+      "Setup",
+      724,
+      578,
+      "Second operation and soft jaws",
+      "Preview a flip to G55 and set the milled relief width in both liners.",
+      343,
+      81,
+      {
+        "span": 829
+      }
+    ],
+    [
+      "Gauge",
+      1011,
+      402,
+      "Virtual gauges",
+      "Pick a location to inspect depth, thickness and bore chords or two points for caliper readings.",
+      109,
+      142,
+      {
+        "span": 693
+      }
+    ],
+    [
+      "Replay",
+      728,
+      253,
+      "Clearance replay",
+      "Jump to the closest recorded approach and slow down playback to review it.",
+      310,
+      60,
+      {
+        "span": 833
+      }
+    ],
+    [
+      "Projects",
+      714,
+      258,
+      "Project library",
+      "Name multiple setups and transfer stock, programs and machine condition in one file.",
+      350,
+      105,
+      {
+        "span": 862
+      }
+    ]
+  ]
+}

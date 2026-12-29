@@ -1,4 +1,4 @@
-import {proximity} from '../cnc/proximity'
+import { proximity } from '../cnc/proximity'
 import { gauge } from '../cnc/gauges'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compare, inspect } from '../cnc/review'
@@ -11,7 +11,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
   const tape = replay ? s.recording : undefined,
     frames = tape?.frames ?? []
   const [index, seek] = useState(Math.max(0, frames.length - 1))
-  const [slow,setSlow]=useState(false)
+  const [slow, setSlow] = useState(false)
   const [playing, play] = useState(false)
   const [tolerance, setTolerance] = useState(0.1)
   const [target, setTarget] = useState<Profile>()
@@ -20,17 +20,23 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
   const stock = useMemo(() => tape?.seek(index) ?? s.stock, [tape, index, s.stock])
   const frame = frames[index],
     end = frames.length - 1
-  const distance=useMemo(()=>{
-    if(!replay)return
-    let min=Infinity,at=0,label=''
-    frames.forEach((f,i)=>{
-      const tool=f.shape??TOOLS[f.tool-1]
-      if(!tool)return
-      const n=proximity(s.stock,f.pos,tool)
-      if(n.distance<min){min=n.distance;at=i;label=n.label}
+  const distance = useMemo(() => {
+    if (!replay) return
+    let min = Infinity,
+      at = 0,
+      label = ''
+    frames.forEach((f, i) => {
+      const tool = f.shape ?? TOOLS[f.tool - 1]
+      if (!tool) return
+      const n = proximity(s.stock, f.pos, tool)
+      if (n.distance < min) {
+        min = n.distance
+        at = i
+        label = n.label
+      }
     })
-    return Number.isFinite(min)?{min,at,label}:undefined
-  },[replay,frames,s.stock])
+    return Number.isFinite(min) ? { min, at, label } : undefined
+  }, [replay, frames, s.stock])
   const [pins, setPins] = useState<number[][]>([])
   const w = stock.cols,
     h = stock.rows
@@ -42,7 +48,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
     clamp(col(frame?.pos.x ?? 0), 0, w - 1),
     clamp(row(frame?.pos.y ?? 0), 0, h - 1),
   ]
-  const reading=useMemo(()=>gauge(stock,x,y),[stock,x,y,index])
+  const reading = useMemo(() => gauge(stock, x, y), [stock, x, y, index])
   const measured = inspect(stock, x, y)
   const diff = useMemo(() => (target ? compare(stock, target) : null), [target, stock, index])
   useEffect(() => {
@@ -51,9 +57,12 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
       play(false)
       return
     }
-    const id = setTimeout(() => seek(index + 1), clamp((frames[index + 1].time - frame.time) * (slow?4000:500), slow?65:16, slow?1200:250))
+    const id = setTimeout(
+      () => seek(index + 1),
+      clamp((frames[index + 1].time - frame.time) * (slow ? 4000 : 500), slow ? 65 : 16, slow ? 1200 : 250),
+    )
     return () => clearTimeout(id)
-  }, [playing, index, end, frames, frame,slow])
+  }, [playing, index, end, frames, frame, slow])
   useEffect(() => {
     if (!top.current || !section.current) return
     const el = top.current!,
@@ -104,10 +113,11 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
       ctx.beginPath()
       ctx.arc(col(frame.pos.x), h - 1 - row(frame.pos.y), tool.diameter / 2 / stock.pitchX, 0, Math.PI * 2)
       ctx.stroke()
-      if(frame.fault){
-        ctx.fillStyle='#ff3322'
+      if (frame.fault) {
+        ctx.fillStyle = '#ff3322'
         ctx.beginPath()
-        ctx.arc(col(frame.pos.x),h-1-row(frame.pos.y),5,0,Math.PI*2)
+        const p = frame.witness ?? frame.pos
+        ctx.arc(col(p.x), h - 1 - row(p.y), 5, 0, Math.PI * 2)
         ctx.fill()
       }
     }
@@ -209,14 +219,51 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {replay&&<div className="v2-card">
-      <label><input type="checkbox" checked={slow} onChange={ev=>setSlow(ev.target.checked)}/>Slow replay</label>
-      {distance&&<button className="secondary" onClick={()=>{play(false);seek(distance.at)}}>Closest frame · {distance.label} · {fmt(distance.min,2)} mm</button>}
-      <small>Sampled 3D clearance to jaw, setter disc and fixture envelopes. The red dot marks the stopped tool axis.</small>
-      {frames[end]?.fault&&<button className="secondary" onClick={()=>{setSlow(true);seek(Math.max(0,end-12));play(true)}}>Replay approach</button>}</div>}
+      {replay && (
+        <div className="v2-card">
+          <label>
+            <input type="checkbox" checked={slow} onChange={(ev) => setSlow(ev.target.checked)} />
+            Slow replay
+          </label>
+          {distance && (
+            <button
+              className="secondary"
+              onClick={() => {
+                play(false)
+                seek(distance.at)
+              }}
+            >
+              Closest frame · {distance.label} · {fmt(distance.min, 2)} mm
+            </button>
+          )}
+          <small>
+            Sampled 3D clearance to jaw, setter disc and fixture envelopes. The dot marks{' '}
+            {frame?.witness ? 'sampled stock contact' : 'the stopped tool axis'}.
+          </small>
+          {frames[end]?.fault && (
+            <button
+              className="secondary"
+              onClick={() => {
+                setSlow(true)
+                seek(Math.max(0, end - 12))
+                play(true)
+              }}
+            >
+              Replay approach
+            </button>
+          )}
+        </div>
+      )}
       {frame?.fault && (
         <strong className="review-fault">
-          {frame.source} · {frame.fault} · stopped at X {fmt(frame.pos.x)} Y {fmt(frame.pos.y)} Z {fmt(frame.pos.z)}
+          {frame.witness && (
+            <span>
+              Surface X {fmt(frame.witness.x, 2)} Y {fmt(frame.witness.y, 2)} Z {fmt(frame.witness.z, 2)} mm
+              ·{' '}
+            </span>
+          )}
+          {frame.source} · {frame.fault} · stopped at X {fmt(frame.pos.x)} Y {fmt(frame.pos.y)} Z{' '}
+          {fmt(frame.pos.z)}
         </strong>
       )}
       <div className="review-grid">
@@ -276,12 +323,38 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
           <p>
             X {fmt(measured.x, 2)} · Y {fmt(measured.y, 2)}
           </p>
-          <details className="v2-card"><summary>Virtual gauges</summary>
-          <b>Depth gauge · {reading.through?'Through':fmt(reading.depth,2)+' mm'}</b>
-          <span>Micrometer · {reading.through?'No material':fmt(reading.thickness,2)+' mm outside'}</span>
-          <span>Bore gauge · {reading.diameters.length===8?fmt(Math.min(...reading.diameters),2)+' – '+fmt(Math.max(...reading.diameters),2)+' mm':'Pick a closed recess'}</span>
-          <span>Calipers · {pins.length===2?'ΔX '+fmt(Math.abs(pins[0][0]-x)*stock.pitchX,2)+' · ΔY '+fmt(Math.abs(pins[0][1]-y)*stock.pitchY,2)+' mm':'Pick two points'}</span>
-          <small>Eight chords at half depth through your pick. Grid {fmt(stock.pitchX,3)} × {fmt(stock.pitchY,3)} mm.</small></details>
+          <details className="v2-card">
+            <summary>Virtual gauges</summary>
+            <div className="gauge-list">
+              <b>Depth gauge · {reading.through ? 'Through' : fmt(reading.depth, 2) + ' mm'}</b>
+              <span>
+                Micrometer · {reading.through ? 'No material' : fmt(reading.thickness, 2) + ' mm outside'}
+              </span>
+              <span>
+                Bore gauge ·{' '}
+                {reading.diameters.length === 8
+                  ? fmt(Math.min(...reading.diameters), 2) +
+                    ' – ' +
+                    fmt(Math.max(...reading.diameters), 2) +
+                    ' mm'
+                  : 'Pick a closed recess'}
+              </span>
+              <span>
+                Calipers ·{' '}
+                {pins.length === 2
+                  ? 'ΔX ' +
+                    fmt(Math.abs(pins[0][0] - x) * stock.pitchX, 2) +
+                    ' · ΔY ' +
+                    fmt(Math.abs(pins[0][1] - y) * stock.pitchY, 2) +
+                    ' mm'
+                  : 'Pick two points'}
+              </span>
+              <small>
+                Eight chords at half depth through your pick. Grid {fmt(stock.pitchX, 3)} ×{' '}
+                {fmt(stock.pitchY, 3)} mm.
+              </small>
+            </div>
+          </details>
           <p>Depth {fmt(measured.depth, 2)}</p>
           <p>Material {fmt(measured.remaining, 2)}</p>
           {measured.width > 0 && measured.length > 0 && (

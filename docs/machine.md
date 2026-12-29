@@ -49,7 +49,7 @@ The standalone builder links the available files in `release/references`. The lo
 
 ### Lighting and probe feedback
 
-The [Renishaw OTS guide](https://www.renishaw.com/resourcecentre/download/installation-guide-ots-optical-tool-setter--142121?userLanguage=en#page=46) identifies the status LED separately from four transmitters. It flashes green when seated and red on trigger. Standby is dark. The machine beacon follows the Haas mill operator manual pp. 37–38 for idle, running, hold and alarm. Tool expiry, low battery, programming sequences and optical signal faults are outside this simulation. Flash periods, work-light output and scene illumination are illustrative.
+The [Renishaw OTS guide](https://www.renishaw.com/resourcecentre/download/installation-guide-ots-optical-tool-setter--142121?userLanguage=en#page=46) identifies the status LED separately from four transmitters. It flashes green when seated and red on trigger. Standby is dark. The machine beacon follows the Haas mill operator manual pp. 37–38 for idle, running, hold and alarm. Service can inject low battery, contamination and optical signal faults for training. It does not model probe programming sequences, optical propagation or physical battery discharge. Flash periods, work-light output and scene illumination are illustrative.
 
 ## Workshop rendering and STEP limits
 

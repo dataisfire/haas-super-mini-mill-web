@@ -256,7 +256,8 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     `
         : `
     diffuseColor.rgb*=1.+g*${brush ? '.21' : '.14'};
-    roughnessFactor=clamp(roughnessFactor+g*.24,.08,.9);
+    roughnessFactor=clamp(roughnessFactor+g*.26,.08,.9);
+    diffuseColor.rgb*=1.+g*grain.b*.18;
     `
     }
     `,
@@ -270,7 +271,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
         ? `metalnessFactor*=1.-.65*bubbles;
     normal=normalize(normal+vec3(-.54*slope,.0));
     vec2 toolSlope=vec2(dFdx(track),dFdy(track))/max(vec2(.3),vec2(length(dFdx(coord)),length(dFdy(coord))));
-    normal=normalize(normal+.042*vec3(toolSlope,0.));
+    normal=normalize(normal+.067*vec3(toolSlope,0.));
 `
         : ''
     }

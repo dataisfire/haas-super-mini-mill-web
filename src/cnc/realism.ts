@@ -28,20 +28,29 @@ export function thermalRise(rise: number, seconds: number, rpm: number, load: nu
   return rise + (target - rise) * (1 - Math.exp(-seconds / (target > rise ? 720 : 1450)))
 }
 export class Realism {
-  battery=100
-  obstructed=false
-  dirtyProbe=false
-  get signalFault(){
-    return this.battery<=0?'Probe battery depleted':this.obstructed?'Optical probe signal lost':this.dirtyProbe?'Unexpected probe trigger · clean the stylus':''
+  battery = 100
+  obstructed = false
+  dirtyProbe = false
+  get signalFault() {
+    return this.battery <= 0
+      ? 'Probe battery depleted'
+      : this.obstructed
+        ? 'Optical probe signal lost'
+        : this.dirtyProbe
+          ? 'Unexpected probe trigger · clean the stylus'
+          : ''
   }
   rise = 0
   applyGrowth = false
   impacts = false
+  photo = false
+  blur = false
+  adaptive = true
   lens: 'normal' | 'macro' | 'spindle' = 'normal'
   air = false
   burst = 0
   airTime = 0
-  nozzle = [0,0,0,0,0]
+  nozzle = [0, 0, 0, 0, 0]
   soil = 0
   touches = 0
   lastImpact?: { point: Point; tool: number; lost: number; volume: number; reason: string }

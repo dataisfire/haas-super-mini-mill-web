@@ -233,18 +233,19 @@ function energyChain(parent: T.Group) {
 
 // Rev 2 body 32 has ten folds at ~67 mm pitch in the extended position.
 // Move intact leaves, keeping the wiper overlap even at full Z travel.
-export const wayY=(z:number,i:number)=>781.367+92+i*(692.951-92+z)/9
-function zCover(parent:T.Group){
- const leaves=Array.from({length:10},(_,i)=>{
- const g=group(parent,0,0,-409+i*2)
- const width=373.412-4*(9-i)
- box(g,m.steel,width,92,1.55,0,-46,0,0.5)
- box(g,m.rubber,width,3,2,0,-90,1.7,0.5)
- box(g,m.satin,width,3,1,0,-86,1)
- batch(g)
- return g
- })
- return (z:number)=>leaves.forEach((leaf,i)=>leaf.position.y=wayY(z,i))
+export const wayY = (z: number, i: number) =>
+  781.367 + 92 + (i * (SMM.tableHeight + SMM.maxNose + 103 - 781.367 - 92 + z)) / 9
+function zCover(parent: T.Group) {
+  const leaves = Array.from({ length: 10 }, (_, i) => {
+    const g = group(parent, 0, 0, -409 + i * 2)
+    const width = 373.412 - 4 * (9 - i)
+    box(g, m.steel, width, 92, 1.55, 0, -46, 0, 0.5)
+    box(g, m.rubber, width, 3, 1.4, 0, -90, 1.5, 0.5)
+    box(g, m.satin, width, 3, 1, 0, -86, 1)
+    batch(g)
+    return g
+  })
+  return (z: number) => leaves.forEach((leaf, i) => (leaf.position.y = wayY(z, i)))
 }
 export function spindle(parent: T.Group) {
   const moving = group(parent)
@@ -264,9 +265,9 @@ export function spindle(parent: T.Group) {
   const nozzleNose = cadAssembly(tipAssembly, (_, i) => i >= 116 && i <= 124 && i !== 117, offset)
   const spindleAxis = group(tipAssembly)
   // Opposed keyways at +/-X in ct40.json. Stay inside the narrow slot.
-  for (const sign of [-1,1]){
-    box(spindleAxis,m.gunmetal,9,7,14,sign*29,-3.5,0,0.6)
-    cylinder(spindleAxis,m.black,2.8,0.5,sign*29,-7.15,0,2.8,6)
+  for (const sign of [-1, 1]) {
+    box(spindleAxis, m.gunmetal, 9, 7, 14, sign * 29, -3.5, 0, 0.6)
+    cylinder(spindleAxis, m.black, 2.8, 0.5, sign * 29, -7.15, 0, 2.8, 6)
   }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cartridge(moving)
@@ -304,7 +305,7 @@ export function spindle(parent: T.Group) {
   const fitted = TOOLS.slice()
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
   const chain = energyChain(parent)
-  const ways=zCover(parent)
+  const ways = zCover(parent)
   const trim = group(moving)
   trim.visible = false
   // The source meshes stop at the mounting posts (103.6) and tube crown
@@ -314,7 +315,6 @@ export function spindle(parent: T.Group) {
   decal(trim, warnings(), 127, 110, 0, 242, 118)
   decal(trim, towerBadge(), 175, 172, 0, 753, 118)
   box(trim, m.carbon, 206, 50, 200, 0, 936, -175, 6)
-  box(parent, m.carbon, 210, 165, 195, 0, 1970, -692, 6)
   const changer = sideMountChanger(parent)
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
@@ -361,12 +361,14 @@ export function spindle(parent: T.Group) {
       shaft.visible = !!active && !atSpindle
       incoming.visible = pose.carrying && !!target && !arriving
       probe.g.visible = !!(atSpindle || arriving)
-      probe.adjust(s.stock.twin,s.probeTravel)
+      probe.adjust(s.stock.twin, s.probeTravel)
       probe.led.emissive.setHex(
         s.probing && !s.realism.signalFault && !s.toolChange && performance.now() % 800 < 400
           ? s.probeTriggered
             ? 0xff1500
-            : s.realism.battery<=10 ? 0xffac14 : 0x00dd45
+            : s.realism.battery <= 10
+              ? 0xffac14
+              : 0x00dd45
           : 0,
       )
       if (pose.carrying) {

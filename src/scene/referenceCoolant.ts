@@ -180,11 +180,12 @@ export function referenceCoolant(parent: T.Group) {
     material.uniforms.lightLevel.value = s.light ? 1.17 : 0.57
     const gauge = SMM.tableHeight + releasePlane(s)
     for (let k = 0; k < tips.length; k++) {
-      const {length,radius}=jetAim(s,k)
+      const { length, radius } = jetAim(s, k)
       const start = tips[k],
         jet = coolant.jets[k],
         hit = hits[k]
-      jet.blocked = (s.realism?.nozzle?.[k]??0)<0 || (!s.cutter && !s.workProbeMounted) || hit.y > -length + 0.15
+      jet.blocked =
+        (s.realism?.nozzle?.[k] ?? 0) < 0 || (!s.cutter && !s.workProbeMounted) || hit.y > -length + 0.15
       jet.w = radius
       if (jet.blocked) jet.to.set(hit.x, hit.y, hit.z)
       else {

@@ -151,6 +151,9 @@ test('Tapping needs a pilot and the configured thread pitch', () => {
     s.tick(50)
     assert.equal(s.alarm, '')
     assert.equal(s.status, 'complete')
+    assert.equal(s.stock.threads.length, 1)
+    near(s.stock.threads[0].end, -7)
+    near(s.stock.threads[0].pitch, 1)
   } finally {
     TOOLS[2] = old
   }

@@ -91,6 +91,39 @@ export function CameraTools({ s }: { s: Pendant }) {
                 ? 'Select Air gun to clear a spot.'
                 : 'Stop the cycle, spindle and outputs to use air.'}
           </small>
+          <div className="photo-options">
+            <label>
+              <input
+                type="checkbox"
+                checked={r.adaptive}
+                onChange={(ev) => {
+                  r.adaptive = ev.target.checked
+                  s.changed()
+                }}
+              />
+              Adaptive resolution
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={r.blur}
+                disabled={s.view === 'top'}
+                onChange={(ev) => {
+                  r.blur = ev.target.checked
+                  s.changed()
+                }}
+              />
+              Depth of field
+            </label>
+            <button
+              onClick={() => {
+                r.photo = true
+                s.changed()
+              }}
+            >
+              Save PNG · 2560 px
+            </button>
+          </div>
         </div>
       )}
     </>

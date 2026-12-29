@@ -327,3 +327,18 @@ test('Flood washes a pan chip into the channel without driving the stationary sc
   assert.ok(Math.abs(rest.p[2] - channel.z) <= channel.halfWidth)
   assert.ok(Math.abs(rest.p[0]) < 1)
 })
+
+test('Reopening a project restores settled chips in the support frame and cleaning clears them', () => {
+  const { s, addChip, advance, frame } = rig()
+  addChip(0, channel.floor + 3, channel.z, 0, -30, 0, 1, 1)
+  advance(38)
+  const data = s.stock.sampleChips!()
+  assert.ok(data.trough?.length)
+  s.stock = new Stock(s.stock.blank)
+  s.stock.retainedChips = data
+  advance(2)
+  assert.equal(frame('trough').rest.n, 1)
+  s.cleanup++
+  advance(2)
+  assert.equal(frame('trough').rest.n, 0)
+})

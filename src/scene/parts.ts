@@ -41,7 +41,7 @@ function finish(color: number, metalness: number, roughness: number, brushed = t
   return mat
 }
 export const m = {
-  enamel: finish(0xe9ebeb, 0.18, 0.36, false),
+  enamel: surface(finish(0xe9ebeb, 0.12, 0.39, false), 'cast'),
   ivory: metal(0xf8f9f8, 0.11, 0.42),
   wall: surface(metal(0xcbd2d6, 0.22, 0.5), 'cast'),
   dark: surface(metal(0x42464a, 0.36, 0.36), 'cast'),
@@ -74,12 +74,26 @@ export const m = {
     ior: 1.51,
     color: 0x6191a0,
     transparent: true,
-    opacity: 0.185,
+    opacity: 0.165,
+    specularIntensity: 1.18,
+    envMapIntensity: 1.28,
     roughness: 0.11,
     metalness: 0.02,
     depthWrite: false,
     side: T.DoubleSide,
   }),
+}
+// Both window faces share the existing 4.5/5 mm glass geometry.
+// Vary reflection at grazing incidence without a second refraction pass.
+m.glass.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+  float glassCos=abs(dot(normal,normalize(vViewPosition)));
+  diffuseColor.a+=.29*pow(1.-clamp(glassCos,0.,1.),5.);
+  #include <opaque_fragment>
+ `,
+  )
 }
 export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
   const g = new T.Group()

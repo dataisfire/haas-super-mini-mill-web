@@ -46,10 +46,12 @@ export function reorient(old: Stock, op: Turn) {
         if (bands.length > 2 || bands[0] > -height + 1e-5) s.layers.set(b, bands)
       }
     }
-  s.threads=old.threads.map(t=>({...t,
-    x:swap?(op===turns[4]?-t.y:t.y):op===turns[1]?t.x:-t.x,
-    y:swap?(op===turns[4]?t.x:-t.x):op===turns[2]?t.y:-t.y,
-    start:flip?-height-t.end:t.start,end:flip?-height-t.start:t.end
+  s.threads = old.threads.map((t) => ({
+    ...t,
+    x: swap ? (op === turns[4] ? -t.y : t.y) : op === turns[1] ? t.x : -t.x,
+    y: swap ? (op === turns[4] ? t.x : -t.x) : op === turns[2] ? t.y : -t.y,
+    start: flip ? -height - t.end : t.start,
+    end: flip ? -height - t.start : t.end,
   }))
   s.imported = old.imported
   s.removed = old.removed
@@ -73,8 +75,10 @@ export function contactAreas(stock: Stock, setup: Blank = stock.blank) {
     const last = Math.min(rows - 1, Math.ceil((y + 5 + halfY) / pitchY))
     for (let i = 0; i < cols; i++) {
       const x = i * pitchX - halfX
-      const half=(setup.relief??0)/2
-      const dx = overlap(x, pitchX, halfX, -76 - shift, 76 - shift)-overlap(x,pitchX,halfX,-half-shift,half-shift)
+      const half = (setup.relief ?? 0) / 2
+      const dx =
+        overlap(x, pitchX, halfX, -76 - shift, 76 - shift) -
+        overlap(x, pitchX, halfX, -half - shift, half - shift)
       const bands = intervals(stock, (sign === 1 ? rows - 1 : 0) * cols + i)
       for (let k = 0; k < bands.length; k += 2)
         jaw += dx * Math.max(0, Math.min(bands[k + 1], -height + grip) - bands[k])
@@ -113,7 +117,7 @@ export function remount(s: Controller, op: Turn, setup: Blank, datum: number) {
   if (error) throw Error(error)
   if (!s.replaceStock(blank, { ...blank, name: part.imported, heights: part.heights, layers: part.layers }))
     throw Error(s.message)
-  s.stock.threads=part.threads
+  s.stock.threads = part.threads
   s.stock.removed = part.removed
   s.stock.through = part.through
   s.stock.marks.set(part.marks)

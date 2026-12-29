@@ -186,6 +186,16 @@ export function stockMesh(parent: T.Group, stock: Stock) {
           for (const step of [1, 3, 6, 10]) {
             const invX = 1 / (step * pitchX)
             const invY = 1 / (step * pitchY)
+            if (col >= step && row >= step && col + step < cols && row + step < rows) {
+              const diag = 0.6 / (step * Math.hypot(pitchX, pitchY))
+              const a = step * (cols + 1),
+                b = step * (cols - 1)
+              wall +=
+                Math.min(0.6, Math.max(0, (h[i + a] - z) * diag)) +
+                Math.min(0.6, Math.max(0, (h[i - a] - z) * diag)) +
+                Math.min(0.6, Math.max(0, (h[i + b] - z) * diag)) +
+                Math.min(0.6, Math.max(0, (h[i - b] - z) * diag))
+            }
             if (col >= step) wall += T.MathUtils.clamp((h[i - step] - z) * invX, 0, 1)
             if (col < cols - step) wall += T.MathUtils.clamp((h[i + step] - z) * invX, 0, 1)
             if (row >= step) wall += T.MathUtils.clamp((h[i - step * cols] - z) * invY, 0, 1)
@@ -193,7 +203,7 @@ export function stockMesh(parent: T.Group, stock: Stock) {
           }
           const f =
             (0.76 + stock.marks[i] * 0.0015 + 0.008 * Math.sin(1.9 * row + 0.15 * col)) *
-            Math.exp(-0.091 * wall)
+            Math.exp(-0.059 * wall)
           color.setXYZ(i, f * 0.83, f * 0.95, f)
         }
       }
@@ -205,33 +215,45 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     sidePos.needsUpdate = true
   }
   // Mean-diameter removal is authoritative. The helix is a visual crest.
-  const helices=new Map<Stock['threads'][number],T.Mesh<T.BufferGeometry>>()
-  const crest=metal(0x90969a,.68,.28)
-  function threads(){
-    for(const h of stock.threads){
-      const end=Math.max(-stock.height,h.end)
-      if(h.start<=end||!h.pitch)continue
-      const prior=helices.get(h)
-      if(prior?.userData.end===end)continue
+  const helices = new Map<Stock['threads'][number], T.Mesh<T.BufferGeometry>>()
+  const crest = metal(0x90969a, 0.68, 0.28)
+  function threads() {
+    for (const h of stock.threads) {
+      const end = Math.max(-stock.height, h.end)
+      if (h.start <= end || !h.pitch) continue
+      const prior = helices.get(h)
+      if (prior?.userData.end === end) continue
       prior?.geometry.dispose()
       prior?.removeFromParent()
-      const n=Math.min(1800,Math.ceil((h.start-end)/Math.abs(h.pitch)*28))
-      const points=[]
-      for(let j=0;j<=n;j++){
-        const depth=(h.start-end)*j/n,a=2*Math.PI*depth/h.pitch
-        const radius=h.r-Math.abs(h.pitch)*.44
-        points.push(new T.Vector3(h.x+radius*Math.cos(a),stock.top+h.start-depth,-h.y+radius*Math.sin(a)))
+      const n = Math.min(1800, Math.ceil(((h.start - end) / Math.abs(h.pitch)) * 28))
+      const points = []
+      for (let j = 0; j <= n; j++) {
+        const depth = ((h.start - end) * j) / n,
+          a = (2 * Math.PI * depth) / h.pitch
+        const radius = h.r - Math.abs(h.pitch) * 0.44
+        points.push(
+          new T.Vector3(h.x + radius * Math.cos(a), stock.top + h.start - depth, -h.y + radius * Math.sin(a)),
+        )
       }
-      if(n<2)continue
-      const ridge=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),n,Math.abs(h.pitch)*.20,5,false),crest)
-      ridge.userData={end,noCollide:1}
+      if (n < 2) {
+        helices.delete(h)
+        continue
+      }
+      const ridge = new T.Mesh(
+        new T.TubeGeometry(new T.CatmullRomCurve3(points), n, Math.abs(h.pitch) * 0.2, 5, false),
+        crest,
+      )
+      ridge.userData = { end, noCollide: 1 }
       parent.add(ridge)
-      helices.set(h,ridge)
+      helices.set(h, ridge)
     }
   }
   return {
     stock,
-    update(){update();threads()},
+    update() {
+      update()
+      threads()
+    },
     spills: pool.spills,
     coolant(s: Controller, hits: Impact[]) {
       const hasWater = pool.update(s, hits)
@@ -242,7 +264,10 @@ export function stockMesh(parent: T.Group, stock: Stock) {
       pool.add(x, y, Math.min(1, speed / 3000) * radius * 0.42)
     },
     dispose() {
-      for(const ridge of helices.values()){ridge.removeFromParent();ridge.geometry.dispose()}
+      for (const ridge of helices.values()) {
+        ridge.removeFromParent()
+        ridge.geometry.dispose()
+      }
       crest.dispose()
       pool.dispose()
       film.map.dispose()
@@ -321,7 +346,7 @@ function clampVise(parent: T.Group) {
   const parallels = group(parent)
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
   const liners = [parent, moving].map((anchor) => box(anchor, m.satin, 152, 44.5, 1, 0, 95.25, 0))
-  const lands=[parent,moving].map(anchor=>[-1,1].map(()=>box(anchor,m.satin,1,15,1,0,110,0)))
+  const lands = [parent, moving].map((anchor) => [-1, 1].map(() => box(anchor, m.satin, 1, 15, 1, 0, 110, 0)))
   batch(hardware)
   function update(s: Controller) {
     const liner = s.stock.blank.liner ?? 0,
@@ -331,19 +356,21 @@ function clampVise(parent: T.Group) {
     const opening = s.stock.blank.depth + 2 * liner + gap
     moving.position.z = opening - 225
     liners.forEach((item, i) => {
-      const relief=s.stock.blank.relief??0
-      item.scale.y=relief?29.5/44.5:1
-      item.position.y=relief?87.75:95.25
+      const relief = s.stock.blank.relief ?? 0
+      item.scale.y = relief ? 29.5 / 44.5 : 1
+      item.position.y = relief ? 87.75 : 95.25
       item.visible = liner > 0
       item.scale.z = liner || 1
       item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth + gap - moving.position.z)
     })
-    lands.forEach((row,i)=>row.forEach((pad,j)=>{
-       const relief=s.stock.blank.relief??0
-       pad.visible=!!relief && liner>0
-       pad.scale.set((152-relief)/2,1,liner||1)
-       pad.position.set((j?1:-1)*(152+relief)/4,110,liners[i].position.z)
-    }))
+    lands.forEach((row, i) =>
+      row.forEach((pad, j) => {
+        const relief = s.stock.blank.relief ?? 0
+        pad.visible = !!relief && liner > 0
+        pad.scale.set((152 - relief) / 2, 1, liner || 1)
+        pad.position.set(((j ? 1 : -1) * (152 + relief)) / 4, 110, liners[i].position.z)
+      }),
+    )
     parallels.children.forEach((p) => {
       p.scale.y = h / 39
       p.position.y = 73 + h / 2
@@ -568,13 +595,13 @@ export function interior(parent: T.Group) {
     box(base, m.chrome, 22, 1286, 6, sign * 317, 1130, -393, 2)
     for (let i = 0; i < 16; i++) bolt(base, sign * 336, 572 + i * 78, -394, 5)
   }
-  box(base, m.dark, 596, 1586, 68, 0, 1331, -436, 3)
-  for (let i = 0; i < 22; i++) {
-    const y = 596 + 67 * i
-    box(base, m.gunmetal, 598, 70, 36, 0, y, -401 + i * 0.7, 2)
-    box(base, m.steel, 601, 63, 20, 0, y + 2, -387 + i * 0.7, 1)
-    box(base, m.satin, 600, 5, 18, 0, y + 31, -380 + i * 0.7, 1)
+  // Clear the full moving stack in front of the actual column. Narrow
+  // side returns close the gap between the way cover and cabinet.
+  for (const n of [-1, 1]) {
+    box(base, m.dark, 134, 1270, 12, n * 237, 1140, -420, 2)
+    box(base, m.satin, 9, 1220, 5, n * 193, 1140, -406, 1)
   }
+  box(base, m.dark, 338, 210, 12, 0, 671, -420, 2)
   decal(base, specLabel(), 79, 132, 668, 1315, -407)
   box(base, m.wall, 112, 150, 106, 689, 1630, -337, 6)
   const lens = new T.MeshBasicMaterial()

@@ -177,6 +177,7 @@ export type Tool = {
   name?: string
   gauge?: number
   holderSteps?: number[][]
+  threadMill?: boolean
   pitch?: number
   hand?: 'left' | 'right'
   cutLength?: number

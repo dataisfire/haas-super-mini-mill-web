@@ -703,7 +703,7 @@ export class Controller {
     if (!graphics && this.mode !== 'MEM' && this.mode !== 'MDI')
       return this.inform('Select MEMORY or MDI to run.')
     try {
-      this.runLines=source.split(/\r?\n/)
+      this.runLines = source.split(/\r?\n/)
       return this.begin(
         planProgram(source, this),
         graphics ? 'graphics' : this.mode === 'MDI' ? 'mdi' : 'program',
@@ -942,7 +942,7 @@ export class Controller {
       this.triggerZ = to.z + this.stylusTravel
     return true
   }
-  private runLines:string[]=[]
+  private runLines: string[] = []
   private capture(feed: boolean, fault?: string) {
     if (!this.running || !['mdi', 'program'].includes(this.runKind)) return
     this.recording?.record(this.stock, {
@@ -953,7 +953,12 @@ export class Controller {
       cut: feed && !!this.rpm,
       pitch: this.stock.feedPerTooth,
       shape: this.cutter,
-      source:fault?(this.block?.file ? this.block.file+' · L'+(this.line+1):this.runLines[this.line]):undefined,
+      witness: fault && /stock/i.test(fault) ? this.stock.witness?.at : undefined,
+      source: fault
+        ? this.block?.file
+          ? this.block.file + ' · L' + (this.line + 1)
+          : this.runLines[this.line]
+        : undefined,
       fault,
     })
   }
@@ -1051,10 +1056,12 @@ export class Controller {
   private expectedZ = 0
   private contacts: number[] = []
   workProbeMounted = false
-  get probeTravel(){
-    if(!this.workProbeMounted||!this.probing||this.segment?.kind!=='dwell')return {x:0,y:0,z:0}
-    const t=this.touches[this.contacts.length-1]
-    return t?{x:t.axis==='x'?t.sign*.15:0,y:t.axis==='y'?t.sign*.15:0,z:0}:{x:0,y:0,z:.15}
+  get probeTravel() {
+    if (!this.workProbeMounted || !this.probing || this.segment?.kind !== 'dwell') return { x: 0, y: 0, z: 0 }
+    const t = this.touches[this.contacts.length - 1]
+    return t
+      ? { x: t.axis === 'x' ? t.sign * 0.15 : 0, y: t.axis === 'y' ? t.sign * 0.15 : 0, z: 0 }
+      : { x: 0, y: 0, z: 0.15 }
   }
   get probeTriggered() {
     return (
@@ -1319,6 +1326,40 @@ export class Controller {
   }
   private finishBlock() {
     const stop = this.block!.stop
+    const b = this.block!,
+      arc = b.arc,
+      t = this.cutter
+    if (
+      arc &&
+      !this.isGraphics &&
+      t?.threadMill &&
+      t.kind === 'End Mill' &&
+      b.modal.plane === 17 &&
+      this.actualRpm &&
+      Math.abs(arc.sweep) >= Math.PI * 2 - 1e-6
+    ) {
+      const entry = b.segments.find((seg) => seg.kind === 'feed')
+      const end = this.physical
+      if (entry) {
+        const start = this.toolPoint(entry.from)
+        const pitch = ((end.z - start.z) * 2 * Math.PI) / arc.sweep
+        const x = arc.center.x - this.stock.origin.x,
+          y = arc.center.y - this.stock.origin.y
+        const r = arc.radius + t.diameter / 2
+        const upper = Math.min(0, Math.max(start.z, end.z)),
+          lower = Math.max(-this.stock.height, Math.min(start.z, end.z))
+        if (
+          upper > lower &&
+          Math.abs(pitch) >= 0.1 &&
+          Math.abs(pitch) <= Math.min(6, r) &&
+          Math.abs(x) + r <= this.stock.halfX &&
+          Math.abs(y) + r <= this.stock.halfY &&
+          this.stock.threads.length < 256
+        ) {
+          this.stock.threads.push({ x, y, r, pitch, start: upper, end: lower })
+        }
+      }
+    }
     if (this.block?.probe?.finish && !this.isGraphics) {
       this.pendingMeasurements.push({
         id: this.modal.tool,
@@ -1370,8 +1411,8 @@ export class Controller {
     }
   }
   private advance(segment: Segment, dt: number) {
-    if(this.probing&&!this.isGraphics&&this.realism.signalFault){
-      this.fault(this.realism.signalFault,this.line)
+    if (this.probing && !this.isGraphics && this.realism.signalFault) {
+      this.fault(this.realism.signalFault, this.line)
       return dt
     }
     if (!this.isGraphics && this.block?.modal.cycle && [74, 84].includes(this.block.modal.cycle.code)) {

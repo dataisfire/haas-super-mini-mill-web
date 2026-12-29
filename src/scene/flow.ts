@@ -31,12 +31,14 @@ export function flightTime(run: number, fall: number) {
   return Math.sqrt((2 * d2) / (c + Math.sqrt(Math.max(0, c * c - gravity * gravity * d2))))
 }
 
-export function jetAim(s: Controller,index=0) {
+export function jetAim(s: Controller, index = 0) {
   const cutter = s.cutter
-  const bias=s.realism?.nozzle?.[index]??0
+  const bias = s.realism?.nozzle?.[index] ?? 0
   return {
-    length: s.workProbeMounted ? s.stock.twin.sensorLength : (cutter?.length ?? 100)-Math.max(0,bias),
-    radius: s.workProbeMounted ? s.stock.twin.ball / 2 : clamp((cutter?.diameter ?? 8) * 0.5 + 1 + Math.max(0,-bias), 2, 47),
+    length: s.workProbeMounted ? s.stock.twin.sensorLength : (cutter?.length ?? 100) - Math.max(0, bias),
+    radius: s.workProbeMounted
+      ? s.stock.twin.ball / 2
+      : clamp((cutter?.diameter ?? 8) * 0.5 + 1 + Math.max(0, -bias), 2, 47),
   }
 }
 
@@ -47,8 +49,8 @@ export function jetImpacts(s: Controller, residual = false): Impact[] {
   if ((!s.modal.coolant && !residual) || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
   const part = s.physical,
     gauge = releasePlane(s)
-  return outlets.map(([x, y, z],index) => {
-    const { length, radius } = jetAim(s,index)
+  return outlets.map(([x, y, z], index) => {
+    const { length, radius } = jetAim(s, index)
     const distance = Math.hypot(x, z),
       drop = Math.max(8, length + y)
     const slope = (distance - radius) / drop

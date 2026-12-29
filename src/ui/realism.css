@@ -131,3 +131,69 @@
 .materials {
   flex-wrap: wrap;
 }
+
+.v2-card,
+.photo-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  background: #f4f8fc;
+  border: 1px solid #dce6ef;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 8px 0;
+  color: #26394e;
+  font-size: 13px;
+}
+.v2-card summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.v2-card label,
+.photo-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.v2-card input:not([type='checkbox']),
+.v2-card select {
+  flex: 1;
+  min-width: 65px;
+  max-width: 100%;
+  border: 1px solid #c7d6e3;
+  background: white;
+  padding: 6px;
+  border-radius: 5px;
+}
+.v2-card small {
+  line-height: 1.5;
+}
+.photo-options {
+  margin: 0;
+  padding: 7px;
+  gap: 5px;
+}
+.photo-options input,
+.v2-card input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  accent-color: #147589;
+}
+.lens-panel .photo-options button {
+  background: #14638d;
+  color: white;
+  justify-content: center;
+}
+
+.gauge-list {
+  display: grid;
+  gap: 7px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.gauge-list span {
+  border-top: 1px solid #dce6ef;
+  padding-top: 5px;
+}
