@@ -231,6 +231,21 @@ function energyChain(parent: T.Group) {
   }
 }
 
+// Rev 2 body 32 has ten folds at ~67 mm pitch in the extended position.
+// Move intact leaves, keeping the wiper overlap even at full Z travel.
+export const wayY=(z:number,i:number)=>781.367+92+i*(692.951-92+z)/9
+function zCover(parent:T.Group){
+ const leaves=Array.from({length:10},(_,i)=>{
+ const g=group(parent,0,0,-409+i*2)
+ const width=373.412-4*(9-i)
+ box(g,m.steel,width,92,1.55,0,-46,0,0.5)
+ box(g,m.rubber,width,3,2,0,-90,1.7,0.5)
+ box(g,m.satin,width,3,1,0,-86,1)
+ batch(g)
+ return g
+ })
+ return (z:number)=>leaves.forEach((leaf,i)=>leaf.position.y=wayY(z,i))
+}
 export function spindle(parent: T.Group) {
   const moving = group(parent)
   const housing = head(moving)
@@ -248,6 +263,11 @@ export function spindle(parent: T.Group) {
   )
   const nozzleNose = cadAssembly(tipAssembly, (_, i) => i >= 116 && i <= 124 && i !== 117, offset)
   const spindleAxis = group(tipAssembly)
+  // Opposed keyways at +/-X in ct40.json. Stay inside the narrow slot.
+  for (const sign of [-1,1]){
+    box(spindleAxis,m.gunmetal,9,7,14,sign*29,-3.5,0,0.6)
+    cylinder(spindleAxis,m.black,2.8,0.5,sign*29,-7.15,0,2.8,6)
+  }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cartridge(moving)
   let cadReady = false
@@ -284,6 +304,7 @@ export function spindle(parent: T.Group) {
   const fitted = TOOLS.slice()
   const bits = TOOLS.map((_, i) => cutter(shaft, i + 1))
   const chain = energyChain(parent)
+  const ways=zCover(parent)
   const trim = group(moving)
   trim.visible = false
   // The source meshes stop at the mounting posts (103.6) and tube crown
@@ -305,6 +326,7 @@ export function spindle(parent: T.Group) {
     update(s: Controller) {
       const pose = changer.update(s)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
+      ways(s.machine.z)
       chain(s.machine.z, moving.visible && !inner.visible)
       spindleAxis.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
       shaft.rotation.y = spindleAxis.rotation.y + (pose.carrying ? pose.turn : 0)

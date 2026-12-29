@@ -423,10 +423,10 @@ export function table(parent: T.Group, stock: Stock) {
   const leaves = [-1, 1].flatMap((sign) =>
     Array.from({ length: 6 }, (_, i) => {
       const leaf = group(parent, 0, SMM.tableHeight - 198 - i * 5)
-      box(leaf, m.steel, 510 - i * 6, 3, 72, 0, 0, 0, 1)
-      box(leaf, m.rubber, 508 - i * 6, 2, 4, 0, -2.5, sign * 34)
+      box(leaf, m.steel, 510 - i * 6, 3, 81, 0, 0, 0, 1)
+      box(leaf, m.rubber, 508 - i * 6, 2, 4, 0, -2.5, sign * 38)
       return () => {
-        leaf.position.z = T.MathUtils.lerp(cross.position.z + sign * 229, sign * 363, i / 5)
+        leaf.position.z = T.MathUtils.lerp(cross.position.z + sign * 208, sign * 390, i / 5)
       }
     }),
   )

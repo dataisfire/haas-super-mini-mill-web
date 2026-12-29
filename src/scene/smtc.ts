@@ -29,7 +29,7 @@ const smooth = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a,
 // A full cycle positions the pocket, tips it down, grips both tools, pulls
 // them out, exchanges, seats, releases and tips the return pocket back up.
 export function exchangePose(f: number) {
-  const tip = smooth(0.13, 0.3, f) - smooth(0.84, 0.99, f)
+  const tip = smooth(0.13, 0.3, f) - smooth(0.85, 0.95, f)
   const engaged = smooth(0.29, 0.39, f) - smooth(0.75, 0.85, f)
   const down = smooth(0.39, 0.48, f) - smooth(0.66, 0.75, f)
   const turn = Math.PI * smooth(0.48, 0.66, f)
@@ -41,7 +41,7 @@ export function exchangePose(f: number) {
     turn,
     latch: smooth(0.35, 0.39, f) - smooth(0.75, 0.79, f),
     yaw: angle - (Math.PI / 2) * (1 - engaged),
-    doors: smooth(0.08, 0.13, f) - smooth(0.99, 1, f),
+    doors: smooth(0.08, 0.13, f) - smooth(0.95, 1, f),
     height: pivotY - lift * down,
     carrying: f >= 0.39 && f < 0.75,
     swapped: f >= 0.75,
@@ -337,7 +337,7 @@ export function sideMountChanger(parent: T.Group) {
         pad.position.z = -19 * (1 - pose.latch)
         pad.visible = pose.latch > 0
       }
-      marker.rotation.x = active * pitch
+      marker.rotation.x = s.drumPosition * pitch
       indexLamp.color.setHex(s.status === 'hold' ? 0xf2a51b : 0x059f8b)
       // The magazine sits behind a fixed steel cover. Only the exchange
       // station can appear in its bottom opening while the hood is on.

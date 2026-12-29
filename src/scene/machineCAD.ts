@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { modelBadge } from './labels'
-import { m, group, mesh, box, contact, decal } from './parts'
+import { m, group, mesh, contact, decal } from './parts'
 import { accessPanels } from './enclosure'
 import { fitSideAperture, roofMount, SIDE_PULL, sidePullMount } from './accessGeometry'
 import { decodeMesh, type MachineBody as Body } from './cadMesh'
@@ -122,11 +122,6 @@ export function cadShell(parent: T.Group) {
   contact(outer, 2510, 1960, -80, 3, -60, 0.33, 0.68)
   contact(outer, 1770, 1330, -55, 4, -40, 0.51, 0.42)
   decal(outer, modelBadge(), 200, 194, -832, 1666, 598)
-  // Back the open column slot with a telescoping way cover inside the skin.
-  for (let i = 0; i < 17; i++) {
-    box(outer, m.steel, 380, 62, 9, 0, 693 + i * 61, -375 + i * 0.55, 1)
-    box(outer, m.dark, 380, 4, 10, 0, 663 + i * 61, -374 + i * 0.55)
-  }
   const fixed = cadAssembly(
     outer,
     (b) =>
