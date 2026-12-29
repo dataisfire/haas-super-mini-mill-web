@@ -1,3 +1,4 @@
+import { gauge } from '../cnc/gauges'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compare, inspect } from '../cnc/review'
 import { intervals } from '../cnc/volume'
@@ -28,6 +29,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
     clamp(col(frame?.pos.x ?? 0), 0, w - 1),
     clamp(row(frame?.pos.y ?? 0), 0, h - 1),
   ]
+  const reading=useMemo(()=>gauge(stock,x,y),[stock,x,y,index])
   const measured = inspect(stock, x, y)
   const diff = useMemo(() => (target ? compare(stock, target) : null), [target, stock, index])
   useEffect(() => {
@@ -250,6 +252,12 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
           <p>
             X {fmt(measured.x, 2)} · Y {fmt(measured.y, 2)}
           </p>
+          <details className="v2-card"><summary>Virtual gauges</summary>
+          <b>Depth gauge · {reading.through?'Through':fmt(reading.depth,2)+' mm'}</b>
+          <span>Micrometer · {reading.through?'No material':fmt(reading.thickness,2)+' mm outside'}</span>
+          <span>Bore gauge · {reading.diameters.length===8?fmt(Math.min(...reading.diameters),2)+' – '+fmt(Math.max(...reading.diameters),2)+' mm':'Pick a closed recess'}</span>
+          <span>Calipers · {pins.length===2?'ΔX '+fmt(Math.abs(pins[0][0]-x)*stock.pitchX,2)+' · ΔY '+fmt(Math.abs(pins[0][1]-y)*stock.pitchY,2)+' mm':'Pick two points'}</span>
+          <small>Eight chords at half depth through your pick. Grid {fmt(stock.pitchX,3)} × {fmt(stock.pitchY,3)} mm.</small></details>
           <p>Depth {fmt(measured.depth, 2)}</p>
           <p>Material {fmt(measured.remaining, 2)}</p>
           {measured.width > 0 && measured.length > 0 && (

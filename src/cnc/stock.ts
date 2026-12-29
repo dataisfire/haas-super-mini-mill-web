@@ -41,6 +41,8 @@ export function blankError(blank: Blank) {
       return axis + ' must be ' + min + '–' + max + ' mm, with up to one decimal place.'
   }
   const { shift = 0, parallel = 39, liner = 0 } = blank
+  const relief=blank.relief??0
+  if(!Number.isFinite(relief)||relief<0||relief>130||(relief>0 && liner<3))return 'Use at least 3 mm liners and a relief up to 130 mm.'
   const inset = blank.inset ?? 8
   if (!(inset >= 5 && inset <= blank.depth / 2 - 5))
     return 'Keep parallel centers at least 5 mm from the jaw and the midline.'
@@ -248,7 +250,10 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: Sett
         jaw = sign * (stock.halfY + liner / 2)
       return [
         box(70, y - 5, y + 5, -stock.blank.height),
-        ...(liner ? [box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top)] : []),
+        ...(liner ? (stock.blank.relief ? [
+          box(76,jaw-liner/2,jaw+liner/2,VISE.jawTop-stock.top-15),
+          ...[-1,1].map(dir=>box((152-stock.blank.relief!)/4,jaw-liner/2,jaw+liner/2,VISE.jawTop-stock.top,dir*(152+stock.blank.relief!)/4))
+        ]:[box(76, jaw - liner / 2, jaw + liner / 2, VISE.jawTop - stock.top)]) : []),
       ]
     }),
     Math.min(a.z, b.z) + stock.top > VISE.jawTop

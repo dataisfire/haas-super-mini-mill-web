@@ -321,6 +321,7 @@ function clampVise(parent: T.Group) {
   const parallels = group(parent)
   for (const sign of [-1, 1]) box(parallels, m.steel, 140, 39, 10, 0, 92.5, sign * 42, 0.3)
   const liners = [parent, moving].map((anchor) => box(anchor, m.satin, 152, 44.5, 1, 0, 95.25, 0))
+  const lands=[parent,moving].map(anchor=>[-1,1].map(()=>box(anchor,m.satin,1,15,1,0,110,0)))
   batch(hardware)
   function update(s: Controller) {
     const liner = s.stock.blank.liner ?? 0,
@@ -330,10 +331,19 @@ function clampVise(parent: T.Group) {
     const opening = s.stock.blank.depth + 2 * liner + gap
     moving.position.z = opening - 225
     liners.forEach((item, i) => {
+      const relief=s.stock.blank.relief??0
+      item.scale.y=relief?29.5/44.5:1
+      item.position.y=relief?87.75:95.25
       item.visible = liner > 0
       item.scale.z = liner || 1
       item.position.z = -VISE.fixedY + liner / 2 + i * (liner + s.stock.blank.depth + gap - moving.position.z)
     })
+    lands.forEach((row,i)=>row.forEach((pad,j)=>{
+       const relief=s.stock.blank.relief??0
+       pad.visible=!!relief && liner>0
+       pad.scale.set((152-relief)/2,1,liner||1)
+       pad.position.set((j?1:-1)*(152+relief)/4,110,liners[i].position.z)
+    }))
     parallels.children.forEach((p) => {
       p.scale.y = h / 39
       p.position.y = 73 + h / 2

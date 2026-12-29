@@ -14,6 +14,7 @@ export function Workholding({ s }: { s: Pendant }) {
   const [inset, move] = useState(b.inset ?? 8),
     [datum, wcs] = useState(0),
     [error, report] = useState('')
+  const [relief, mill]=useState(b.relief??0)
   const [installed, install] = useState(true)
   const board = useRef<HTMLCanvasElement>(null)
   const preview = useMemo(() => {
@@ -25,11 +26,11 @@ export function Workholding({ s }: { s: Pendant }) {
   }, [stock, op, stock.revision])
   const { part } = preview
   const { width, depth } = part.blank
-  const setup = { ...part.blank, parallel, shift, liner, inset }
+  const setup = { ...part.blank, parallel, shift, liner, inset, relief }
   const reason = preview.issue || blankError(setup)
   const area = useMemo(
     () => (reason ? undefined : contactAreas(part, setup)),
-    [part, parallel, shift, liner, inset, reason],
+    [part, parallel, shift, liner, inset, relief, reason],
   )
   const gap = s.viseOpen ? s.jawGap : 0
   const max = Math.min(40, width / 2 - 5)
@@ -79,6 +80,7 @@ export function Workholding({ s }: { s: Pendant }) {
       g.fillStyle = '#7894ab'
       g.fillRect(-76, y0 - liner, 152, liner)
       g.fillRect(-76, y1, 152, liner)
+      if(relief){g.fillStyle='#bac6d1';for(const y of [y0-liner,y1])g.fillRect(-relief/2,y,relief,liner)}
     }
     g.drawImage(plate, shift - width / 2, y0, width, depth)
     g.strokeStyle = '#eaf6ff'
@@ -103,7 +105,7 @@ export function Workholding({ s }: { s: Pendant }) {
     g.fillRect(shift - 24, -gap / 2 - 7, 48, 14)
     g.fillStyle = '#fff'
     g.fillText('X ' + fmt(shift, 1), shift, 3 - gap / 2)
-  }, [reason, plate, shift, width, depth, gap, liner, inset, installed])
+  }, [reason, plate, shift, width, depth, gap, liner, relief, inset, installed])
   function apply() {
     try {
       remount(s, op, setup, datum)
@@ -194,6 +196,10 @@ export function Workholding({ s }: { s: Pendant }) {
           </button>
         </div>
       </div>
+      <div className="v2-card"><b>Second operation</b>
+      <button className="secondary" onClick={()=>{turn(turns[1]);wcs(55);report('')}}>Preview X flip · G55</button>
+      <label>Mill center relief in both soft jaws (mm)<input type="number" min="0" max="130" value={relief} onChange={ev=>{const n=+ev.target.value;mill(n);if(n>0&&liner<3)d(6)}}/></label>
+      <small>15 mm deep through the liner. Zero restores flat liners. Apply by reclamping.</small></div>
       <div className="job-fields">
         <label>
           Orientation

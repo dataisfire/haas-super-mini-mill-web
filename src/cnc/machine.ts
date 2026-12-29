@@ -133,6 +133,7 @@ export type Blank = Readonly<{
   height: number
   shift?: number
   parallel?: number
+  relief?: number
   liner?: number
   inset?: number
   material: keyof typeof MATERIALS
