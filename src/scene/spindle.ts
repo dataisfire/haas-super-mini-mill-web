@@ -1,3 +1,4 @@
+import { energyChain } from './carrier'
 import { fluteCap } from './cuttingGeometry'
 import { floodHardware } from './floodHardware'
 import { cadAssembly, CAD_DATUM } from './machineCAD'
@@ -200,37 +201,6 @@ function nose(parent: T.Group) {
   return g
 }
 
-// One chain end travels with Z and the other stays on the column. Move
-// the loop half the head displacement so link pitch and arc radius hold.
-function energyChain(parent: T.Group) {
-  const g = group(parent)
-  const startZ = -170,
-    fixedZ = -692,
-    fixedY = 2020
-  const radius = (startZ - fixedZ) / 2
-  const headY = SMM.layout.headHeight - 21
-  const tangentY = SMM.layout.height - radius - 26.5
-  const length = 2 * tangentY - headY - fixedY + Math.PI * radius
-  const pitch = length / 28
-  const geo = new T.BoxGeometry(184, 53, pitch - 0.5)
-  const links = Array.from({ length: 28 }, (_, i) => mesh(g, i % 2 ? m.rubber : m.carbon, geo))
-  let lastZ = Infinity
-  return (z: number, visible: boolean) => {
-    g.visible = visible
-    if (!visible || z === lastZ) return
-    lastZ = z
-    const bend = tangentY + z / 2
-    const leg = bend - (headY + z)
-    links.forEach((link, i) => {
-      const d = (i + 0.5) * pitch - leg
-      const arc = Math.max(0, Math.min(Math.PI, d / radius))
-      const drop = Math.max(-d, d - Math.PI * radius, 0)
-      link.position.set(0, bend + radius * Math.sin(arc) - drop, startZ - radius * (1 - Math.cos(arc)))
-      link.rotation.x = Math.PI / 2 - arc
-    })
-  }
-}
-
 // Rev 2 body 32 has ten folds at ~67 mm pitch in the extended position.
 // Move intact leaves, keeping the wiper overlap even at full Z travel.
 export const wayY = (z: number, i: number) =>
@@ -314,7 +284,6 @@ export function spindle(parent: T.Group) {
   for (const side of [-1, 1]) box(trim, m.satin, 29, 5.5, 13, side * 96.8, 100.85, -107, 1)
   decal(trim, warnings(), 127, 110, 0, 242, 118)
   decal(trim, towerBadge(), 175, 172, 0, 753, 118)
-  box(trim, m.carbon, 206, 50, 200, 0, 936, -175, 6)
   const changer = sideMountChanger(parent)
   const red = new T.MeshBasicMaterial({ color: 0xff172e })
   const tinted = new Map<T.Mesh, T.Material | T.Material[]>()
