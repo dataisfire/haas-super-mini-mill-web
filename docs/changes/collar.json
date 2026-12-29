@@ -1,0 +1,30 @@
+{
+  "before": "SMTC · ab9678d",
+  "after": "SMTC · SINGLE WALL",
+  "rows": [
+    [
+      "Nose",
+      639,
+      432,
+      "Spindle above the coolant ring",
+      "The dark casting now ends in a clean edge above the stainless coolant tube.",
+      253,
+      45,
+      {
+        "span": 980
+      }
+    ],
+    [
+      "Detail",
+      681,
+      443,
+      "Close-up of the lower edge",
+      "Removing the duplicate sleeve keeps the silver patches from appearing as you zoom.",
+      269,
+      51,
+      {
+        "span": 745
+      }
+    ]
+  ]
+}

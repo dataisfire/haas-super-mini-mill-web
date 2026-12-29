@@ -171,10 +171,9 @@ function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, ba
     ),
   )
 }
-function cartridge(parent: T.Group) {
+export function cutawayCartridge(parent: T.Group) {
   const g = group(parent)
   sleeve(g, m.cast, 87, 210, 205, 87)
-  sleeve(g, m.gunmetal, 87, 8, 104, 87)
   cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
   cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
   cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
@@ -240,7 +239,7 @@ export function spindle(parent: T.Group) {
     cylinder(spindleAxis, m.black, 2.8, 0.5, sign * 29, -7.15, 0, 2.8, 6)
   }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
-  const inner = cartridge(moving)
+  const inner = cutawayCartridge(moving)
   let cadReady = false
   const sections = [cadHead, nozzleNose, spindleBore]
   Promise.all(sections.map(({ ready }) => ready))
