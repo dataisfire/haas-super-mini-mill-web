@@ -1,5 +1,7 @@
 # Haas Super Mini Mill simulator
 
+**Physical accuracy v3** · [12 annotated comparisons](docs/changes/physical-v3.png) · [Geometry checks, source notes and limitations](docs/physical-v3.md)
+
 **[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Mist and drainage comparison](docs/changes/flow.png) · [Coolant comparison](docs/changes/spray.png) · [Previous comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)
 
 **Accuracy preview** · [SMTC spindle close-up](docs/changes/collar.png) · [Spindle cable carrier comparison](docs/changes/crown.png) · [Annotated changes](docs/changes/accuracy.png) · [Controls and assumptions](docs/accuracy-v2.md) · [185 CAD bodies](docs/cad-audit.csv)

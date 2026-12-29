@@ -1,0 +1,162 @@
+{
+  "before": "dcb2a39",
+  "after": "PHYSICAL ACCURACY V3",
+  "rows": [
+    [
+      "Arm",
+      630,
+      565,
+      "Arm clearance",
+      "The parked arm now points front to back so its rear gripper clears the descending cover.",
+      125,
+      49,
+      {
+        "span": 535,
+        "before": [
+          615,
+          556,
+          132,
+          48
+        ]
+      }
+    ],
+    [
+      "Spindle",
+      639,
+      387,
+      "Spindle cutaway",
+      "The opening reveals two bearing rows and the spring stack around the drawbar.",
+      151,
+      201,
+      {
+        "span": 1000
+      }
+    ],
+    [
+      "Feed",
+      841,
+      385,
+      "Coolant supply",
+      "A union and curved hose connect the rear of the manifold to the stepped head plate.",
+      237,
+      124,
+      {
+        "span": 732
+      }
+    ],
+    [
+      "Cover",
+      638,
+      420,
+      "Spindle cover",
+      "Two fasteners and a bezel fill the existing holes in the lower access sheet.",
+      199,
+      66,
+      {
+        "span": 601
+      }
+    ],
+    [
+      "Ways",
+      851,
+      400,
+      "Z way cover",
+      "The overlapping Z leaves carry new retaining strips and wipers against the sheet behind them.",
+      105,
+      86,
+      {
+        "span": 535
+      }
+    ],
+    [
+      "Clamp",
+      641,
+      461,
+      "Vise mounting",
+      "The clamp screw has a recessed hex socket and a contact shadow on its washer.",
+      64,
+      48,
+      {
+        "span": 340
+      }
+    ],
+    [
+      "Clamp",
+      972,
+      492,
+      "Probe base",
+      "A round contact shadow follows the tool setter when the setup moves.",
+      115,
+      48,
+      {
+        "span": 473
+      }
+    ],
+    [
+      "Table",
+      636,
+      456,
+      "Machined aluminum",
+      "The finish follows the face of the stock and picks up narrower workshop reflections.",
+      192,
+      79,
+      {
+        "span": 625
+      }
+    ],
+    [
+      "Chips",
+      414,
+      569,
+      "Chip washdown",
+      "High-speed impacts lose a larger share of rebound energy, and pump pressure affects chip motion.",
+      140,
+      78,
+      {
+        "span": 590
+      }
+    ],
+    [
+      "Pool",
+      511,
+      487,
+      "Coolant film",
+      "The wet surface picks up a brighter rim where the film thins over the workpiece.",
+      177,
+      67,
+      {
+        "span": 580
+      }
+    ],
+    [
+      "Window",
+      605,
+      391,
+      "Door glass",
+      "The window has a lighter tint with stronger reflections at shallow viewing angles.",
+      105,
+      139,
+      {
+        "span": 715
+      }
+    ],
+    [
+      "Photo",
+      1102,
+      619,
+      "Fine detail export",
+      "Fine detail adds refractive glass and subpixel sampling to the 3840 px PNG export.",
+      113,
+      49,
+      {
+        "span": 460,
+        "before": [
+          1102,
+          604,
+          116,
+          45
+        ]
+      }
+    ]
+  ]
+}
