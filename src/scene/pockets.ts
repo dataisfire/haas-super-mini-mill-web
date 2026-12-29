@@ -11,8 +11,9 @@ export function pocketWater(parent: T.Group, stock: Stock) {
   const dx = stock.blank.width / w,
     dy = stock.blank.depth / h
   const count = w * h
-  const depth = new Float32Array(count),
+  const depth = stock.retainedWater?.length===count?stock.retainedWater:new Float32Array(count),
     floor = new Float32Array(count)
+  stock.retainedWater=depth
   const geometry = new T.BufferGeometry()
   const pos = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage)
   const indices = new T.BufferAttribute(new Uint32Array(count * 6), 1).setUsage(T.DynamicDrawUsage)
@@ -95,9 +96,10 @@ export function pocketWater(parent: T.Group, stock: Stock) {
     spills.length = 0
     if (clean !== s.cleanup) {
       carry = 0
+      if(clean!==-1)depth.fill(0)
+      active=depth.some(d=>d>0)
+      water.visible=false
       clean = s.cleanup
-      depth.fill(0)
-      active = water.visible = false
     }
     if (revision !== stock.revision) refresh()
     const dt = Math.min(0.15, (now - last) / 1000)

@@ -269,6 +269,9 @@ export class Stock {
   fixture?: Accessory
   twin: Twin = nominal
   threads: {x:number;y:number;r:number;pitch:number;start:number;end:number}[]=[]
+  retainedWater?:Float32Array
+  retainedChips?:Record<string,number[]>
+  sampleChips?:()=>Record<string,number[]>
   operations: string[] = []
   through = false
   layers = new Map<number, number[]>()

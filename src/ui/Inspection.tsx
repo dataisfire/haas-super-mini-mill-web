@@ -1,3 +1,4 @@
+import {proximity} from '../cnc/proximity'
 import { gauge } from '../cnc/gauges'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compare, inspect } from '../cnc/review'
@@ -10,6 +11,7 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
   const tape = replay ? s.recording : undefined,
     frames = tape?.frames ?? []
   const [index, seek] = useState(Math.max(0, frames.length - 1))
+  const [slow,setSlow]=useState(false)
   const [playing, play] = useState(false)
   const [tolerance, setTolerance] = useState(0.1)
   const [target, setTarget] = useState<Profile>()
@@ -18,6 +20,17 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
   const stock = useMemo(() => tape?.seek(index) ?? s.stock, [tape, index, s.stock])
   const frame = frames[index],
     end = frames.length - 1
+  const distance=useMemo(()=>{
+    if(!replay)return
+    let min=Infinity,at=0,label=''
+    frames.forEach((f,i)=>{
+      const tool=f.shape??TOOLS[f.tool-1]
+      if(!tool)return
+      const n=proximity(s.stock,f.pos,tool)
+      if(n.distance<min){min=n.distance;at=i;label=n.label}
+    })
+    return Number.isFinite(min)?{min,at,label}:undefined
+  },[replay,frames,s.stock])
   const [pins, setPins] = useState<number[][]>([])
   const w = stock.cols,
     h = stock.rows
@@ -38,9 +51,9 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
       play(false)
       return
     }
-    const id = setTimeout(() => seek(index + 1), clamp((frames[index + 1].time - frame.time) * 500, 16, 250))
+    const id = setTimeout(() => seek(index + 1), clamp((frames[index + 1].time - frame.time) * (slow?4000:500), slow?65:16, slow?1200:250))
     return () => clearTimeout(id)
-  }, [playing, index, end, frames, frame])
+  }, [playing, index, end, frames, frame,slow])
   useEffect(() => {
     if (!top.current || !section.current) return
     const el = top.current!,
@@ -91,6 +104,12 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
       ctx.beginPath()
       ctx.arc(col(frame.pos.x), h - 1 - row(frame.pos.y), tool.diameter / 2 / stock.pitchX, 0, Math.PI * 2)
       ctx.stroke()
+      if(frame.fault){
+        ctx.fillStyle='#ff3322'
+        ctx.beginPath()
+        ctx.arc(col(frame.pos.x),h-1-row(frame.pos.y),5,0,Math.PI*2)
+        ctx.fill()
+      }
     }
     const side = section.current!,
       g = side.getContext('2d')!
@@ -190,9 +209,14 @@ export function Inspection({ s, replay }: { s: Pendant; replay: boolean }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {replay&&<div className="v2-card">
+      <label><input type="checkbox" checked={slow} onChange={ev=>setSlow(ev.target.checked)}/>Slow replay</label>
+      {distance&&<button className="secondary" onClick={()=>{play(false);seek(distance.at)}}>Closest frame · {distance.label} · {fmt(distance.min,2)} mm</button>}
+      <small>Sampled 3D clearance to jaw, setter disc and fixture envelopes. The red dot marks the stopped tool axis.</small>
+      {frames[end]?.fault&&<button className="secondary" onClick={()=>{setSlow(true);seek(Math.max(0,end-12));play(true)}}>Replay approach</button>}</div>}
       {frame?.fault && (
         <strong className="review-fault">
-          {frame.fault} · stopped at X {fmt(frame.pos.x)} Y {fmt(frame.pos.y)} Z {fmt(frame.pos.z)}
+          {frame.source} · {frame.fault} · stopped at X {fmt(frame.pos.x)} Y {fmt(frame.pos.y)} Z {fmt(frame.pos.z)}
         </strong>
       )}
       <div className="review-grid">

@@ -1883,6 +1883,34 @@ export function createChipPhysics(sc) {
     if (refit) for (let j = fTable.rest.n - 1; j >= 0; j--) wake(fTable, j, 0, 0, 0, 0)
     if (fCover && (refit || gapNow !== gap))
       for (let j = fCover.rest.n - 1; j >= 0; j--) wake(fCover, j, 0, 0, 0, 0)
+    if(replaced){
+      stock.sampleChips=()=>{
+        const out={}
+        for(const {name,rest:r} of frames){
+          if(!r.n)continue
+          const data=out[name]=[]
+          for(let j=0;j<r.n;j++){
+            const k=j*3
+            data.push(r.p[k],r.p[k+1],r.p[k+2],r.nrm[k],r.nrm[k+1],r.nrm[k+2],r.s[j])
+          }
+        }
+        return out
+      }
+      for(const {name,rest:r} of frames){
+        const data=stock.retainedChips?.[name]
+        if(!Array.isArray(data))continue
+        for(let k=0;k+6<data.length&&r.n<r.cap;k+=7){
+          const j=r.n++
+          r.p.set(data.slice(k,k+3),j*3)
+          r.nrm.set(data.slice(k+3,k+6),j*3)
+          r.s[j]=data[k+6]
+          r.keys[j]=undefined
+          flatMatrix(r.m,j*16,...data.slice(k,k+7),j*2.4,0)
+        }
+        r.mesh.count=r.n;r.dirty=true
+      }
+      stock.retainedChips=undefined
+    }
     gap = gapNow
     if (dt <= 0) {
       drawChips()

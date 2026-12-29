@@ -28,6 +28,12 @@ export function thermalRise(rise: number, seconds: number, rpm: number, load: nu
   return rise + (target - rise) * (1 - Math.exp(-seconds / (target > rise ? 720 : 1450)))
 }
 export class Realism {
+  battery=100
+  obstructed=false
+  dirtyProbe=false
+  get signalFault(){
+    return this.battery<=0?'Probe battery depleted':this.obstructed?'Optical probe signal lost':this.dirtyProbe?'Unexpected probe trigger · clean the stylus':''
+  }
   rise = 0
   applyGrowth = false
   impacts = false

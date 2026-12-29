@@ -34,8 +34,14 @@ export function workSensor(parent: T.Group) {
   return {
     g,
     led,
-    adjust({ sensorLength, ball }: import('../cnc/twin').Twin) {
-      const center = sensorLength - ball / 2
+    adjust({ sensorLength, ball }: import('../cnc/twin').Twin,d={x:0,y:0,z:0}) {
+      const center = sensorLength - ball / 2-d.z
+      ruby.position.x=-d.x
+      ruby.position.z=d.y
+      shaft.position.x=-d.x/2
+      shaft.position.z=d.y/2
+      shaft.rotation.z=-Math.atan2(d.x,center-108)
+      shaft.rotation.x=-Math.atan2(d.y,center-108)
       shaft.scale.y = (center - 108) / (w.length - 3 - 108)
       shaft.position.y = -(108 + center) / 2
       ruby.scale.setScalar(ball / 6)

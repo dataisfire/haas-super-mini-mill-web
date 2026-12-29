@@ -18,7 +18,9 @@ import {
   GraduationCap,
   Boxes,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState,useEffect } from 'react'
+import { encodeProject,decodeProject,projectNames } from '../cnc/projects'
+import {restoreJob} from '../cnc/jobs'
 import type { Pendant } from '../panel/pendant'
 import { factoryTools, TOOLS, projection, fmt, type Tool, fluteLength } from '../cnc/machine'
 import { fit, job, toolError } from '../cnc/jobs'
@@ -312,12 +314,34 @@ function Tooling({ s }: Props) {
   )
 }
 function Store({ s }: Props) {
+  const [name,rename]=useState('setup'),[names,list]=useState<string[]>([])
+  useEffect(()=>{void projectNames().then(list).catch(()=>{})},[])
+  function downloadProject(){
+    try{
+      const url=URL.createObjectURL(new Blob([encodeProject(s)],{type:'application/json'}))
+      const anchor=document.createElement('a')
+      anchor.href=url;anchor.download=(name.trim()||'setup')+'.smm.json';anchor.click()
+      setTimeout(()=>URL.revokeObjectURL(url),5000)
+    }catch(err){set(String(err))}
+  }
+  async function loadFile(f:File){
+    wait(true)
+    try{
+      if(f.size>64000000)throw Error('Project exceeds 64 MB.')
+      const saved=decodeProject(await f.text())
+      if(!s.canConfigure||!s.homed||s.viseOpen||s.practice!==undefined)throw Error('Return to idle and clamp the vise before importing.')
+      restoreJob(s,saved)
+      rename(f.name.replace(/\.smm\.json$/i,''))
+      set('Imported with Z retracted. Save setup to keep a local copy.')
+    }catch(err){set(String(err))}finally{wait(false)}
+  }
   const [msg, set] = useState(''),
     [busy, wait] = useState(false)
   async function run(save: boolean) {
     wait(true)
     try {
-      await job(s, save)
+      await job(s, save,name.trim()||"setup")
+      if(save)list(await projectNames())
       set(save ? 'Setup saved on this device.' : 'Loaded with Z retracted.')
     } catch (e) {
       set(String(e))
@@ -327,11 +351,12 @@ function Store({ s }: Props) {
   }
   return (
     <>
-      <p>
-        One saved setup per browser and site. Save replaces the previous snapshot. Load replaces this
-        session’s stock, tools, offsets, settings and program library with the saved copy. Motion and replay
-        history are cleared.
-      </p>
+      <div className="v2-card"><b>Project library</b>
+      <label>Project name<input maxLength={64} value={name} onChange={e=>rename(e.target.value)}/></label>
+      <label>Saved here<select value={names.includes(name)?name:''} onChange={e=>rename(e.target.value)}><option value="">New project</option>{names.map(n=><option key={n}>{n}</option>)}</select></label>
+      <small>Save replaces that name. Load or import replaces this session and clears replay. Only open trusted simulator files.</small>
+      <div className="review-track"><button disabled={busy||!s.canConfigure||s.viseOpen||!!s.practice||s.workProbeMounted} onClick={downloadProject}>Export project</button>
+      <label className="upload">Import project<input aria-label="Import project" type="file" accept=".json" disabled={busy} onChange={ev=>{const f=ev.target.files?.[0];if(f)void loadFile(f);ev.target.value=''}}/></label></div></div>
       <div className="review-track">
         <button disabled={busy} onClick={() => void run(true)}>
           Save setup

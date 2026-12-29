@@ -30,6 +30,11 @@ export function Service({ s }: { s: Pendant }) {
       <p>Zero targets the cutting edge. Negative values aim outward on the face, positive values aim higher on the cutter.</p>
       {s.realism.nozzle.map((value,i)=><label key={i}>Jet {i+1}<input aria-label={'Jet '+(i+1)} type="range" min="-15" max="15" disabled={locked} value={value} onChange={ev=>{s.realism.nozzle[i]=ev.target.valueAsNumber;s.changed()}}/>{value} mm</label>)}
       <button className="secondary" disabled={locked} onClick={()=>{s.realism.nozzle.fill(0);s.changed()}}>Center jets</button></details>
+      <details className="v2-card"><summary>Probe diagnostics · {s.realism.signalFault || (s.realism.battery<=10?'Low battery':'Ready')}</summary>
+      <label>Simulated battery (%)<input disabled={locked} type="range" value={s.realism.battery} onChange={ev=>{s.realism.battery=ev.target.valueAsNumber;s.changed()}}/>{s.realism.battery}</label>
+      {(['obstructed','dirtyProbe'] as const).map((k,i)=><label key={k}><input type="checkbox" disabled={locked} checked={s.realism[k]} onChange={ev=>{s.realism[k]=ev.target.checked;s.changed()}}/>{i?'Contaminated stylus':'Obstruct optical signal'}</label>)}
+      <button className="secondary" disabled={locked} onClick={()=>{Object.assign(s.realism,{battery:100,dirtyProbe:false,obstructed:false});s.changed()}}>Clean, replace battery and restore signal</button>
+      <small>Use Workshop → Probe for length and ball calibration.</small></details>
       {issue && <p role="alert">{issue}</p>}
       <div className="job-fields">
         {(

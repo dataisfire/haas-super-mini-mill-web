@@ -703,6 +703,7 @@ export class Controller {
     if (!graphics && this.mode !== 'MEM' && this.mode !== 'MDI')
       return this.inform('Select MEMORY or MDI to run.')
     try {
+      this.runLines=source.split(/\r?\n/)
       return this.begin(
         planProgram(source, this),
         graphics ? 'graphics' : this.mode === 'MDI' ? 'mdi' : 'program',
@@ -941,6 +942,7 @@ export class Controller {
       this.triggerZ = to.z + this.stylusTravel
     return true
   }
+  private runLines:string[]=[]
   private capture(feed: boolean, fault?: string) {
     if (!this.running || !['mdi', 'program'].includes(this.runKind)) return
     this.recording?.record(this.stock, {
@@ -951,6 +953,7 @@ export class Controller {
       cut: feed && !!this.rpm,
       pitch: this.stock.feedPerTooth,
       shape: this.cutter,
+      source:fault?(this.block?.file ? this.block.file+' · L'+(this.line+1):this.runLines[this.line]):undefined,
       fault,
     })
   }
@@ -1048,6 +1051,11 @@ export class Controller {
   private expectedZ = 0
   private contacts: number[] = []
   workProbeMounted = false
+  get probeTravel(){
+    if(!this.workProbeMounted||!this.probing||this.segment?.kind!=='dwell')return {x:0,y:0,z:0}
+    const t=this.touches[this.contacts.length-1]
+    return t?{x:t.axis==='x'?t.sign*.15:0,y:t.axis==='y'?t.sign*.15:0,z:0}:{x:0,y:0,z:.15}
+  }
   get probeTriggered() {
     return (
       this.probing &&
@@ -1362,6 +1370,10 @@ export class Controller {
     }
   }
   private advance(segment: Segment, dt: number) {
+    if(this.probing&&!this.isGraphics&&this.realism.signalFault){
+      this.fault(this.realism.signalFault,this.line)
+      return dt
+    }
     if (!this.isGraphics && this.block?.modal.cycle && [74, 84].includes(this.block.modal.cycle.code)) {
       this.modal.spindle = segment.sync?.direction ?? 0
       this.actualRpm = (segment.sync?.rpm ?? 0) * this.modal.spindle
