@@ -35,6 +35,7 @@ export class Realism {
   air = false
   burst = 0
   airTime = 0
+  nozzle = [0,0,0,0,0]
   soil = 0
   touches = 0
   lastImpact?: { point: Point; tool: number; lost: number; volume: number; reason: string }

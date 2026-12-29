@@ -26,6 +26,10 @@ export function Service({ s }: { s: Pendant }) {
         </span>
       </div>
       <PhysicalService s={s} locked={locked} />
+      <details className="v2-card"><summary>Flood nozzle aim</summary>
+      <p>Zero targets the cutting edge. Negative values aim outward on the face, positive values aim higher on the cutter.</p>
+      {s.realism.nozzle.map((value,i)=><label key={i}>Jet {i+1}<input aria-label={'Jet '+(i+1)} type="range" min="-15" max="15" disabled={locked} value={value} onChange={ev=>{s.realism.nozzle[i]=ev.target.valueAsNumber;s.changed()}}/>{value} mm</label>)}
+      <button className="secondary" disabled={locked} onClick={()=>{s.realism.nozzle.fill(0);s.changed()}}>Center jets</button></details>
       {issue && <p role="alert">{issue}</p>}
       <div className="job-fields">
         {(

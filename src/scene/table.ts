@@ -204,9 +204,34 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     border.forEach((i, j) => sidePos.setY(2 * j, stock.heights[i]))
     sidePos.needsUpdate = true
   }
+  // Mean-diameter removal is authoritative. The helix is a visual crest.
+  const helices=new Map<Stock['threads'][number],T.Mesh<T.BufferGeometry>>()
+  const crest=metal(0x90969a,.68,.28)
+  function threads(){
+    for(const h of stock.threads){
+      const end=Math.max(-stock.height,h.end)
+      if(h.start<=end||!h.pitch)continue
+      const prior=helices.get(h)
+      if(prior?.userData.end===end)continue
+      prior?.geometry.dispose()
+      prior?.removeFromParent()
+      const n=Math.min(1800,Math.ceil((h.start-end)/Math.abs(h.pitch)*28))
+      const points=[]
+      for(let j=0;j<=n;j++){
+        const depth=(h.start-end)*j/n,a=2*Math.PI*depth/h.pitch
+        const radius=h.r-Math.abs(h.pitch)*.44
+        points.push(new T.Vector3(h.x+radius*Math.cos(a),stock.top+h.start-depth,-h.y+radius*Math.sin(a)))
+      }
+      if(n<2)continue
+      const ridge=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),n,Math.abs(h.pitch)*.20,5,false),crest)
+      ridge.userData={end,noCollide:1}
+      parent.add(ridge)
+      helices.set(h,ridge)
+    }
+  }
   return {
     stock,
-    update,
+    update(){update();threads()},
     spills: pool.spills,
     coolant(s: Controller, hits: Impact[]) {
       const hasWater = pool.update(s, hits)
@@ -217,6 +242,8 @@ export function stockMesh(parent: T.Group, stock: Stock) {
       pool.add(x, y, Math.min(1, speed / 3000) * radius * 0.42)
     },
     dispose() {
+      for(const ridge of helices.values()){ridge.removeFromParent();ridge.geometry.dispose()}
+      crest.dispose()
       pool.dispose()
       film.map.dispose()
       for (const tile of pieces.values()) tile.geometry.dispose()

@@ -263,6 +263,7 @@ function fixtureLimit(a: Point, b: Point, r: number, stock: Stock, probing: Sett
 export class Stock {
   fixture?: Accessory
   twin: Twin = nominal
+  threads: {x:number;y:number;r:number;pitch:number;start:number;end:number}[]=[]
   operations: string[] = []
   through = false
   layers = new Map<number, number[]>()
@@ -461,6 +462,14 @@ export class Stock {
         cuttingAllowed,
         rpm,
       )
+      if(pitch && cuttingAllowed && to.z<from.z && Math.min(fixture,stock)>=1 && this.cutting){
+        let hole=this.threads.find(h=>Math.hypot(h.x-from.x,h.y-from.y)<.01)
+        if(!hole&&this.threads.length<256){
+          hole={x:from.x,y:from.y,r,pitch:rpm && rpm<0?-pitch:pitch,start:Math.min(0,from.z),end:to.z}
+          this.threads.push(hole)
+        }
+        if(hole)hole.end=Math.min(hole.end,to.z)
+      }
       if (Math.min(fixture, stock) < limit) {
         limit = Math.min(fixture, stock)
         reason = stock < fixture ? 'Stock contact without cutting' : 'Collision with vise or table'
@@ -587,7 +596,9 @@ export class Stock {
               bite * 0.21 +
               radial * (cutter.kind === 'Ball Mill' ? 0.46 : 0.15),
           )
-          const runout = Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3)
+          const scallop=Math.sin(Math.sqrt(normal2)*Math.PI/Math.max(.45,this.pitchX*2))
+          const runout = len<EPS ? Math.cos(phase + Math.atan2(y,x)*Math.max(1,cutter.flutes)) :
+          .6*Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3)+.4*scallop
           this.marks[i] = Math.round(100 * gain * (0.81 * Math.cos(phase) + 0.19 * runout))
         }
         if (tangent && !wall) this.putFace(i, intervals(this, i).slice())

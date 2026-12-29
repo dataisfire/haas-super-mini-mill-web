@@ -341,6 +341,8 @@ function RestSet(parent, cap, geo, mat) {
   parent.add(mesh)
   this.mesh = mesh
   this.m = mesh.instanceMatrix.array
+  this.cells = new Map()
+  this.keys = new Array(cap)
   this.cap = cap
   this.n = 0
   this.p = new Float32Array(cap * 3) // frame-local position
@@ -349,6 +351,13 @@ function RestSet(parent, cap, geo, mat) {
   this.dirty = false
 }
 RestSet.prototype.remove = function (i) {
+  const key=this.keys[i]
+  if(key!==undefined){
+    const count=this.cells.get(key)-1
+    if(count)this.cells.set(key,count)
+    else this.cells.delete(key)
+  }
+  this.keys[i]=this.keys[this.n-1]
   var last = --this.n,
     p = this.p,
     q = this.nrm,
@@ -367,6 +376,7 @@ RestSet.prototype.remove = function (i) {
   this.dirty = true
 }
 RestSet.prototype.clear = function () {
+ this.cells.clear()
   this.n = 0
   this.mesh.count = 0
   this.dirty = true
@@ -846,6 +856,17 @@ export function createChipPhysics(sc) {
       z = _v1.z
     _v2.set(C.nx[i], C.ny[i], C.nz[i])
     if (F.rot) _v2.applyQuaternion(F.qbI)
+    // Frame-local 4 mm bins. Keep support points on the contact surface
+    // for washdown; stack only the rendered chips within a shallow bed.
+    let pile=0
+    R.keys[j]=undefined
+    if(_v2.y>0.91){
+      const cell=Math.floor(x/4)+','+Math.round(y/2)+','+Math.floor(z/4)
+      R.keys[j]=cell
+      const count=R.cells.get(cell)||0
+      R.cells.set(cell,count+1)
+      pile=Math.min(3.6,count*0.22)
+    }
     R.p[j * 3] = x
     R.p[j * 3 + 1] = y
     R.p[j * 3 + 2] = z
@@ -853,7 +874,7 @@ export function createChipPhysics(sc) {
     R.nrm[j * 3 + 1] = _v2.y
     R.nrm[j * 3 + 2] = _v2.z
     R.s[j] = C.size[i]
-    flatMatrix(R.m, j * 16, x, y, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
+    flatMatrix(R.m, j * 16, x, y+pile, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
     R.mesh.count = R.n
     R.dirty = true
     removeChip(i)
@@ -1436,7 +1457,14 @@ export function createChipPhysics(sc) {
           ry = vy - fvy,
           rz = vz - fvz
         var vn = rx * nx + ry * ny + rz * nz
-        if (F.name === 'door' && vn < 0) sc.onGlass?.(hit.px - F.b.x, hit.py - F.b.y, 0.38 + D.size[i])
+        if(ny<-.93 && hy>1700 && vn<0 && D.gen[i]<2){
+          // Shed a slower bead from the roof underside, never mark the glass.
+          D.px[i]=hx;D.py[i]=hy-0.6;D.pz[i]=hz
+          D.vx[i]=fvx+.03*rx;D.vy[i]=-18;D.vz[i]=fvz+.03*rz
+          D.gen[i]=2;D.life[i]=.85
+          continue
+        }
+        if (F.name === 'door' && Math.abs(nz)>.85 && vn < 0) sc.onGlass?.(hit.px - F.b.x, hit.py - F.b.y, 0.38 + D.size[i])
         if (F === fTable && !hit.stock && ny > 0.6 && vn < 0 && hit.py - F.b.y < 2 && hit.py - F.b.y > -30)
           sc.onTable?.(
             hit.px - F.b.x + sc.part.position.x,
