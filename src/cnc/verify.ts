@@ -25,6 +25,7 @@ export function shadow(s: Setup) {
   sim.recordRuns = false
   sim.utilities = structuredClone(s.utilities)
   sim.stock = copy(s.stock)
+  sim.realism.nozzle = s.realism.nozzle.slice()
   sim.variables = { ...s.variables }
   sim.machine = { ...s.machine }
   sim.offsets = structuredClone(s.offsets)

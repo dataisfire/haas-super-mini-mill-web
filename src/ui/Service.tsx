@@ -29,8 +29,8 @@ export function Service({ s }: { s: Pendant }) {
       <details className="v2-card">
         <summary>Flood nozzle aim</summary>
         <p>
-          Zero targets the cutting edge. Negative values aim outward on the face, positive values aim higher
-          on the cutter.
+          The five tips swivel independently. Negative values aim outward and positive values aim higher on
+          the cutter.
         </p>
         {s.realism.nozzle.map((value, i) => (
           <label key={i}>
@@ -47,7 +47,7 @@ export function Service({ s }: { s: Pendant }) {
                 s.changed()
               }}
             />
-            {value} mm
+            {value} mm · {fmt((value * 0.006 * 180) / Math.PI, 1)}°
           </label>
         ))}
         <button
@@ -103,6 +103,45 @@ export function Service({ s }: { s: Pendant }) {
           Clean, replace battery and restore signal
         </button>
         <small>Use Workshop → Probe for length and ball calibration.</small>
+      </details>
+      <details className="v2-card">
+        <summary>Finish and cleaning</summary>
+        <label>
+          Paint and table wear
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(s.realism.scuff * 100)}
+            disabled={locked}
+            onChange={(e) => {
+              s.realism.scuff = e.target.valueAsNumber / 100
+              s.changed()
+            }}
+          />
+          {Math.round(s.realism.scuff * 100)}%
+        </label>
+        <button
+          disabled={locked}
+          onClick={() => {
+            s.realism.touches = 0
+            s.changed()
+          }}
+        >
+          Wipe fingerprints
+        </button>
+        <button
+          disabled={locked}
+          onClick={() => {
+            s.realism.scuff = 0
+            s.changed()
+          }}
+        >
+          Refinish painted surfaces and table
+        </button>
+        <p>
+          Clearing coolant removes stains and fingerprints. Scratches remain until you refinish the machine.
+        </p>
       </details>
       {issue && <p role="alert">{issue}</p>}
       <div className="job-fields">

@@ -43,6 +43,7 @@ export class Realism {
   rise = 0
   applyGrowth = false
   impacts = false
+  traceRequest?: import('../scene/pathTrace').TraceRequest
   photo = false
   finePhoto = false
   blur = false
@@ -52,6 +53,7 @@ export class Realism {
   burst = 0
   airTime = 0
   nozzle = [0, 0, 0, 0, 0]
+  scuff = 0
   soil = 0
   touches = 0
   lastImpact?: { point: Point; tool: number; lost: number; volume: number; reason: string }
@@ -60,6 +62,7 @@ export class Realism {
   }
   advance(seconds: number, rpm: number, load: number, flow: boolean, cutting: boolean) {
     this.rise = thermalRise(this.rise, seconds, rpm, load, flow)
+    if (cutting) this.scuff = clamp(this.scuff + seconds / 14400, 0, 1)
     this.soil = clamp(
       this.soil + seconds * ((flow ? 0.0018 : 0) + (cutting ? 0.004 : 0) + (rpm ? 0.00012 : 0)),
       0,

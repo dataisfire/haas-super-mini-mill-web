@@ -161,9 +161,9 @@ export function bolt(
   const g = group(parent, x, y, z)
   g.rotation.x = face === 'front' ? Math.PI / 2 : 0
   g.rotation.z = face === 'right' ? -Math.PI / 2 : 0
-  cylinder(g, m.gunmetal, r * 1.15, r * 0.14, 0, 0, 0, r * 1.15, 12)
-  cylinder(g, m.satin, r * 0.84, r * 0.35, 0, r * 0.2, 0, r, 12)
-  cylinder(g, m.rubber, r * 0.52, r * 0.05, 0, r * 0.385, 0, r * 0.52, 6)
+  cylinder(g, m.gunmetal, r * 1.15, r * 0.14, 0, r * 0.07, 0, r * 1.15, 12)
+  cylinder(g, m.satin, r * 0.84, r * 0.35, 0, r * 0.315, 0, r, 12)
+  cylinder(g, m.rubber, r * 0.52, r * 0.05, 0, r * 0.515, 0, r * 0.52, 6)
 }
 // Extrusions through an X/Y silhouette, centered along Z.
 export function profile(

@@ -313,10 +313,13 @@ function clampVise(parent: T.Group) {
   const hardware = group(parent)
   // STEP base hole axes are CAD X=-145, Z=±97.5. Rotate and
   // translate those actual axes onto the middle T-slot.
+  const screws: T.Group[] = []
   for (const x of VISE.mountCenters) {
+    const screw = group(parent, x, 0, 0)
+    screws.push(screw)
     box(hardware, m.gunmetal, 26, 9, 15.8, x, -21.5, 0, 0.5)
     const top = VISE.washerSeat + VISE.washerThickness
-    cylinder(hardware, m.steel, 6, 50, x, top - 25, 0, 6, 32)
+    cylinder(screw, m.steel, 6, 50, 0, top - 25, 0, 6, 32)
     const ri = VISE.washerHole,
       ro = VISE.washerRadius,
       bottom = VISE.washerSeat
@@ -355,9 +358,9 @@ function clampVise(parent: T.Group) {
       bevelThickness: 0.2,
       bevelSegments: 2,
     })
-    mesh(hardware, m.steel, head, x, top + 6.2).rotation.x = -Math.PI / 2
-    cylinder(hardware, m.steel, 9, 6, x, top + 3, 0, 9, 24)
-    cylinder(hardware, m.black, 5.25, 0.1, x, top + 6.05, 0, 5.25, 6).rotation.y = Math.PI / 6
+    mesh(screw, m.steel, head, 0, top + 6.2).rotation.x = -Math.PI / 2
+    cylinder(screw, m.steel, 9, 6, 0, top + 3, 0, 9, 24)
+    cylinder(screw, m.black, 5.25, 0.1, 0, top + 6.05, 0, 5.25, 6).rotation.y = Math.PI / 6
     contact(parent, 22.8, 22.8, x, top + 0.035, 0, 0.74, 0.29, 2)
   }
   for (const x of [-66.5, 66.5]) {
@@ -391,6 +394,11 @@ function clampVise(parent: T.Group) {
         pad.position.set(((j ? 1 : -1) * (152 + relief)) / 4, 110, liners[i].position.z)
       }),
     )
+    screws.forEach((screw, i) => {
+      screw.position.y = (1 - s.mountTurns[i]) * 4
+      screw.rotation.y = screw.position.y * 0.4
+    })
+    parallels.visible = s.supportsInstalled
     parallels.children.forEach((p) => {
       p.scale.y = h / 39
       p.position.y = 73 + h / 2

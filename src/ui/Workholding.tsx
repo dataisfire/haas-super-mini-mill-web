@@ -15,7 +15,7 @@ export function Workholding({ s }: { s: Pendant }) {
     [datum, wcs] = useState(0),
     [error, report] = useState('')
   const [relief, mill] = useState(b.relief ?? 0)
-  const [installed, install] = useState(true)
+  const installed = s.supportsInstalled
   const board = useRef<HTMLCanvasElement>(null)
   const preview = useMemo(() => {
     try {
@@ -35,7 +35,7 @@ export function Workholding({ s }: { s: Pendant }) {
   const gap = s.viseOpen ? s.jawGap : 0
   const max = Math.min(40, width / 2 - 5)
   const drag = useRef<number | null>(null)
-  const stop = reason || s.setupBlock(setup) || (!installed ? 'Install both parallels.' : area?.error)
+  const stop = reason || s.setupBlock(setup) || s.seatingIssue || area?.error
   const plate = useMemo(() => {
     const surface = document.createElement('canvas')
     const { cols, rows, heights } = part
@@ -177,6 +177,13 @@ export function Workholding({ s }: { s: Pendant }) {
           </small>
         </div>
         <div className="review-info">
+          <strong>Vise mounting · middle slot</strong>
+          {s.mountTurns.map((v, i) => (
+            <button key={i} disabled={!s.viseOpen || !!s.setupBlock()} onClick={() => s.adjustMount(i)}>
+              {v ? 'Loosen' : 'Tighten'} {i ? 'right' : 'left'} bolt
+            </button>
+          ))}
+          <small>{s.seatingIssue || 'Both bolts seated · parallels installed'}</small>
           <strong>Contact preview</strong>
           {area?.sides.map((v, i) => (
             <div key={i}>
@@ -194,7 +201,7 @@ export function Workholding({ s }: { s: Pendant }) {
           <small>
             Grip {fmt(area?.grip ?? 0, 1)} mm · geometric contact only. Check stability separately.
           </small>
-          <button disabled={!s.viseOpen} onClick={() => install(!installed)}>
+          <button disabled={!s.viseOpen} onClick={() => s.adjustMount(2)}>
             {installed ? 'Remove parallels' : 'Install parallels'}
           </button>
         </div>

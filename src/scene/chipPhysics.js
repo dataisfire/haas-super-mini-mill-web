@@ -643,6 +643,8 @@ export function createChipPhysics(sc) {
     stock: true,
     skip: (o) => o === sc.part || o === sc.trace || o === sc.jaw || o === sc.cover,
   })
+  let aimKey = '',
+    hardwareKey = ''
   const fHead = addFrame('head', sc.head, { cell: 16, cap: 800, sources: sc.headSurfaces })
   addFrame('enclosure', sc.enclosure, {
     cell: 36,
@@ -1093,6 +1095,11 @@ export function createChipPhysics(sc) {
     var drill = /Drill|Tap|Reamer/.test(kind)
     var face = /Face/.test(kind)
     const load = clamp(Math.sqrt((cut.feedPerTooth || 0.05) / 0.05), 0.7, 1.25)
+    // Heuristic breakage for short chipping alloys. Keep the volume of
+    // each rendered packet when splitting it into two scaled curls.
+    const fracture = alloy === 'brass' ? 0.72 : alloy === 'steel' ? 0.32 : 0.13
+    const flutes = Math.max(1, cut.flutes || 2)
+    const clock = ((cut.rpm / 60) * st.elapsed || 0) * 2 * Math.PI
     var size0 = clamp(r / 3, 0.8, 2.2) * load
     var wet = (cut.coolant ?? st.modal.coolant) ? 1 : 0
     if (alloy === 'steel') {
@@ -1126,6 +1133,7 @@ export function createChipPhysics(sc) {
             ? list[(rnd() * list.length) | 0]
             : -1
       var a = ki >= 0 ? ((ki + uni(-0.5, 0.5)) / K) * Math.PI * 2 : rnd() * Math.PI * 2
+      if (drill) a = clock + (2 * Math.PI * (c % flutes)) / flutes + uni(-0.09, 0.09)
       var cs = Math.cos(a),
         sn = Math.sin(a)
       var cutTop = ki >= 0 ? Math.min(eng[ki], 0) : Math.min(0, P.z + 1)
@@ -1142,7 +1150,7 @@ export function createChipPhysics(sc) {
       var sp, vx, vy, vz
       if (drill) {
         sp = vs * uni(0.1, 0.35)
-        vy = uni(600, 1900)
+        vy = clamp((vs * uni(0.32, 0.66)) / load, 180, 2400)
         vx = spin * sn * sp + cs * uni(100, 400)
         vz = spin * cs * sp - sn * uni(100, 400)
       } else {
@@ -1163,7 +1171,14 @@ export function createChipPhysics(sc) {
         vy *= vmax / vl
         vz *= vmax / vl
       }
-      addChip(x, wy, z, vx, vy, vz, size0 * uni(0.6, 1.35), wet)
+      const split = C.n + 1 < MAXC && rnd() < fracture * load
+      const size = size0 * uni(0.6, 1.35) * (split ? Math.cbrt(0.5) : 1)
+      const kick = split ? 0.12 * sp : 0
+      for (let piece = 0; piece <= (split ? 1 : 0); piece++) {
+        const impulse = piece ? kick : -kick
+        const i = addChip(x, wy, z, vx + cs * impulse, vy, vz - sn * impulse, size, wet)
+        if (i >= 0) C.rate[i] = spin * Math.min(240, (Math.abs(C.rate[i]) * (1 + vs / 5200)) / size)
+      }
     }
   }
 
@@ -1916,7 +1931,12 @@ export function createChipPhysics(sc) {
     // Rebuild only the affected grids. A sliding jaw and sash need
     // transforms only. The telescoping screw cover changes length.
     const gapNow = st.viseOpen ? st.jawGap : 0
-    const refit = replaced || setup !== stock.twin || fixture !== stock.fixture
+    const key = st.realism.nozzle.join(',')
+    if (key !== aimKey && fHead.built) fHead.build()
+    aimKey = key
+    const mount = st.mountTurns.join(',') + st.supportsInstalled
+    const refit = replaced || setup !== stock.twin || fixture !== stock.fixture || hardwareKey !== mount
+    hardwareKey = mount
     if (refit) {
       setup = stock.twin
       fixture = stock.fixture

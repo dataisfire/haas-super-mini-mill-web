@@ -1,3 +1,5 @@
+import { swivelHardware } from './swivel'
+import { beltDrive } from './belt'
 import { bearingSection, drawbarAssembly } from './cartridge'
 import { energyChain } from './carrier'
 import { fluteCap } from './cuttingGeometry'
@@ -175,14 +177,6 @@ function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, ba
 export function cutawayCartridge(parent: T.Group) {
   const g = group(parent)
   bearingSection(g)
-  cylinder(g, m.gunmetal, 102, 24, 0, 305, 0, 102, 48)
-  cylinder(g, m.steel, 76, 87, 0, 350, 0, 76, 48)
-  cylinder(g, m.carbon, 108, 310, 0, 540, 0, 108, 48)
-  cylinder(g, m.satin, 106, 24, 0, 395, 0, 106, 48)
-  for (let i = 0; i < 10; i++) cylinder(g, m.cast, 112, 9, 0, 425 + i * 24, 0, 112, 48)
-  cylinder(g, m.gunmetal, 110, 26, 0, 688, 0, 110, 48)
-  cylinder(g, m.cast, 78, 85, 0, 735, 0, 78, 48)
-  box(g, m.cast, 212, 510, 86, 0, 427, -334, 6)
   batch(g)
   return g
 }
@@ -233,6 +227,7 @@ export function spindle(parent: T.Group) {
   const flood = group(tipAssembly)
   const manifold = floodHardware(flood)
   const fittings = floodFittings(flood, manifold)
+  const swivel = swivelHardware(flood)
   const cadHead = cadAssembly(
     moving,
     (_, i) => (i >= 79 && i <= 85) || i === 87 || i === 88 || (i >= 94 && i <= 103),
@@ -247,6 +242,7 @@ export function spindle(parent: T.Group) {
   }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cutawayCartridge(moving)
+  const drive = beltDrive(inner)
   let cadReady = false
   const sections = [cadHead, nozzleNose, spindleBore]
   Promise.all(sections.map(({ ready }) => ready))
@@ -303,11 +299,13 @@ export function spindle(parent: T.Group) {
     impactSurfaces: [cadHead.group, nozzleNose.group, spindleBore.group, trim, flood],
     cutaway: showSection,
     update(s: Controller) {
+      swivel(s.realism.nozzle)
       const pose = changer.update(s)
       moving.position.y = SMM.tableHeight + SMM.maxNose + s.machine.z
       ways(s.machine.z)
       chain(s.machine.z, moving.visible && !inner.visible)
       spindleAxis.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
+      if (inner.visible) drive(-T.MathUtils.degToRad(s.spindleTravel))
       shaft.rotation.y = spindleAxis.rotation.y + (pose.carrying ? pose.turn : 0)
       incoming.rotation.y = pose.turn - Math.PI
       const target = s.segment?.tool ?? s.modal.tool

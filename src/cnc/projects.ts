@@ -50,6 +50,8 @@ export function decodeProject(text: string): Job {
     !Array.isArray(j.condition?.nozzle) ||
     j.condition.nozzle.length !== 5 ||
     !j.condition.nozzle.every((n) => Number.isFinite(n) && Math.abs(n) <= 15) ||
+    (j.condition.scuff !== undefined &&
+      (!Number.isFinite(j.condition.scuff) || j.condition.scuff < 0 || j.condition.scuff > 1)) ||
     ![j.condition.rise, j.condition.soil, j.condition.battery].every(Number.isFinite) ||
     !Array.isArray(j.operations) ||
     !j.operations.every((v) => typeof v === 'string') ||

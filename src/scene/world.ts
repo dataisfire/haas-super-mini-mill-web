@@ -223,10 +223,15 @@ export function createWorld(
       s.cleanup,
       s.realism.burst,
       s.realism.air,
+      !!s.realism.traceRequest,
       s.realism.photo,
       s.realism.adaptive,
       s.realism.touches,
       s.realism.soil,
+      s.realism.scuff,
+      s.realism.nozzle.join(','),
+      s.mountTurns.join(','),
+      s.supportsInstalled,
       s.realism.applyGrowth,
       s.cinematic,
       s.collision,
@@ -257,6 +262,7 @@ export function createWorld(
       s.rpm,
       s.actualRpm,
       s.spindleAngle,
+      s.spindleTravel,
       s.toolChange,
       s.drumPosition,
       s.feedOverride,
@@ -653,6 +659,13 @@ export function createWorld(
         shadowPose = key
       }
     } else shadowPose = ''
+    if (s.realism.traceRequest) {
+      const take = s.realism.traceRequest
+      s.realism.traceRequest = undefined
+      displayCamera.updateMatrixWorld()
+      take(scene, displayCamera)
+      renderedState = ''
+    }
     if (s.realism.photo) {
       s.realism.photo = false
       photograph(renderer, scene, displayCamera, controls.target, s.realism.blur, s.realism.finePhoto)

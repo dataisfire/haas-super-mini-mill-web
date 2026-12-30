@@ -1,5 +1,7 @@
 # Haas Super Mini Mill simulator
 
+**Physical accuracy v4** · [9 annotated comparisons](docs/changes/physical-v4.png) · [Controls, sources and verification](docs/physical-v4.md) · [Contact audit](docs/contacts-v4.csv)
+
 **Physical accuracy v3** · [12 annotated comparisons](docs/changes/physical-v3.png) · [Geometry checks, source notes and limitations](docs/physical-v3.md)
 
 **[Open the simulator](https://dataisfire.github.io/haas-super-mini-mill-web/)** · [Mist and drainage comparison](docs/changes/flow.png) · [Coolant comparison](docs/changes/spray.png) · [Previous comparison](docs/changes/cutting.png) · [Handle, cutting and chip simulation](docs/cutting.md) · [Test results](docs/verification.md)

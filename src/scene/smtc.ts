@@ -23,7 +23,12 @@ const pickupX = 2 * pivotX,
   pickupZ = 2 * pivotZ
 const drumY = gaugeY + pivotHeight + r
 const lift = L.armRest - L.armSwing
-const smooth = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a, b)
+// Quintic cam law joins the dwell with zero velocity and acceleration.
+export function camLift(t: number) {
+  const u = T.MathUtils.clamp(t, 0, 1)
+  return u * u * u * (10 + u * (6 * u - 15))
+}
+const smooth = (a: number, b: number, t: number) => camLift((t - a) / (b - a))
 
 // Timing phases are an illustration within the published average M06 time.
 // A full cycle positions the pocket, tips it down, grips both tools, pulls
@@ -137,9 +142,38 @@ function cover(parent: T.Group) {
 
 function doubleArm(parent: T.Group) {
   const mount = group(parent, pivotX, 0, pivotZ)
-  box(mount, m.dark, 139, 262, 185, 0, 1600, 0, 10)
-  cylinder(mount, m.gunmetal, 64, 108, 0, 1451, 0, 55)
-  cylinder(mount, m.steel, 50, 19, 0, 1389, 0)
+  // A continuous bore leaves the moving STEP 139 shaft clear throughout
+  // its stroke. The prior solid boxes crossed the shaft at every sample.
+  const casing = new T.Shape()
+  casing.moveTo(-69.5, -92.5)
+  casing.lineTo(69.5, -92.5)
+  casing.lineTo(69.5, 92.5)
+  casing.lineTo(-69.5, 92.5)
+  casing.closePath()
+  const bore = new T.Path()
+  bore.absarc(0, 0, 28, 0, 2 * Math.PI, true)
+  casing.holes.push(bore)
+  mesh(
+    mount,
+    m.dark,
+    new T.ExtrudeGeometry(casing, { depth: 262, bevelEnabled: false, curveSegments: 32 }),
+    0,
+    1731,
+  ).rotation.x = Math.PI / 2
+  for (const [lo, hi, r, mat] of [
+    [1374.1, 1398, 50, m.steel],
+    [1398, 1469, 62, m.gunmetal],
+    [1731, 1876, 43, m.cast],
+  ] as const) {
+    const section = [
+      [r, lo],
+      [r, hi],
+      [28, hi],
+      [28, lo],
+      [r, lo],
+    ].map(([x, y]) => new T.Vector2(x, y))
+    mesh(mount, mat, new T.LatheGeometry(section, 64))
+  }
   batch(mount)
   const quill = cylinder(mount, m.chrome, 31, 1, 0, 0, 0)
   const moving = group(parent, pivotX, pivotY, pivotZ)
@@ -178,8 +212,6 @@ function doubleArm(parent: T.Group) {
     box(half, m.carbon, 103, 3, 5, 133, 28, 29)
   }
   batch(arm)
-  // Extend the transmission cover over the complete Rev 2 drive shaft.
-  cylinder(mount, m.cast, 43, 131, 0, 1796, 0, 43, 40)
   const fitted = group(moving)
   fitted.rotation.y = GRIPPER.rotation
   fitted.scale.set(GRIPPER.scale, 1, GRIPPER.scale)
@@ -191,6 +223,12 @@ function doubleArm(parent: T.Group) {
     (_, i) => i === 139,
     new T.Vector3(255.364, groove - GRIPPER.mid, -431.11),
   )
+  // Register the shaft about its axis, allowing for STEP tessellation
+  // in the lower 25.5 mm radius bushing.
+  const scale = 0.992
+  shaft.group.scale.set(scale, 1, scale)
+  shaft.group.position.x *= scale
+  shaft.group.position.z *= scale
   const seat = cadAssembly(mount, (_, i) => i === 143, datum.clone().add(new T.Vector3(0, pivotY, 0)))
   Promise.all([jaw.ready, shaft.ready, seat.ready])
     .then(() => {
@@ -237,15 +275,47 @@ function drum(parent: T.Group) {
     bracket.rotation.x = a
     box(bracket, m.steel, 15, 73, 30, 50, 35, 0, 3)
     box(bracket, m.steel, 13, 16, 62, 49, 2, 0, 1.8)
+    // A bored ear on either side of the cup carries a short trunnion.
+    const ear = new T.Shape()
+    ear.moveTo(0, -8)
+    ear.lineTo(42, -8)
+    ear.lineTo(42, 8)
+    ear.lineTo(0, 8)
+    ear.absarc(0, 0, 8, Math.PI / 2, (3 * Math.PI) / 2, false)
+    const bore = new T.Path()
+    bore.absarc(0, 0, 6.2, 0, Math.PI * 2, true)
+    ear.holes.push(bore)
     for (const sign of [-1, 1]) {
-      box(bracket, m.gunmetal, 52, 17, 3.5, 24, 2, sign * 30.7, 1.3)
-      cylinder(bracket, m.satin, 6, 7, 0, 0, sign * 29.1, 6, 20).rotation.x = Math.PI / 2
+      mesh(
+        bracket,
+        m.gunmetal,
+        new T.ExtrudeGeometry(ear, { depth: 3.5, bevelEnabled: false, curveSegments: 12 }),
+        0,
+        0,
+        sign * 30.7 - 1.75,
+      )
+      cylinder(bracket, m.satin, 6, 4.5, 0, 0, sign * 30.5, 6, 24).rotation.x = Math.PI / 2
     }
     const pocket = group(socket)
     // Open pocket, with clearance for the pull stud and the 7:24 shank.
     const wall = [
       [28, 0],
+      // Recess the retainer bands and end collar into machined grooves.
+      [28.35, -10],
+      [28.5, -14.5],
+      [27.25, -14.5],
+      [27.25, -17.5],
+      [28.6, -17.5],
+      [30.2, -63.5],
+      [28.8, -63.5],
+      [28.8, -66.5],
+      [30.35, -66.5],
+      [30.94, -84],
       [31, -86],
+      [31, -90.4],
+      [28.5, -90.4],
+      [28.5, -93.6],
+      [31, -93.6],
       [31, -94],
       [23, -94],
       [13, -36],
@@ -265,6 +335,24 @@ function drum(parent: T.Group) {
       ring(pocket, m.black, y === -16 ? 28.65 : 30.2, 1.3, 0, y, 0).rotation.x = Math.PI / 2
     }
     batch(pocket)
+    // The fixed guide in Rev 2 solid 141 has its two lands at Z336.68
+    // and 385.19 (STEP). Narrow the guided part of
+    // the sleeve. Retain the round hinge and mouth beyond the guide.
+    pocket.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const p = o.geometry.attributes.position
+      for (let j = 0; j < p.count; j++) {
+        const d = -p.getY(j)
+        const z = p.getZ(j)
+        // Give the bands and sleeve the same elliptical cross section.
+        // Leave the conical bore round and ease outwards at the wide end.
+        if (Math.hypot(p.getX(j), z) < 25) continue
+        const blend = T.MathUtils.smoothstep(d, 0, 10) * (1 - T.MathUtils.smoothstep(d, 84, 90))
+        const compression = 0.325 - 0.045 * T.MathUtils.smoothstep(d, 67, 84)
+        p.setZ(j, z * (1 - compression * blend))
+      }
+      o.geometry.computeVertexNormals()
+    })
     const stored = group(pocket, 0, -pivotHeight, 0)
     // Low-detail version of the 04-0010 for the thirty parked tools.
     cylinder(stored, m.steel, 12.27, 68.25, 0, 34.125, 0, 22.225, 24)
@@ -330,7 +418,9 @@ export function sideMountChanger(parent: T.Group) {
   const fallback = cover(shroud)
   const datum = new T.Vector3(0, -CAD_DATUM.footY, -CAD_DATUM.spindleZ)
   const hood = cadAssembly(shroud, (_, i) => i === 141, datum, true)
-  const gates = [136, 137].map((id) => cadAssembly(shroud, (_, i) => i === id, datum))
+  // The 805.662 upper face runs immediately below the fixed 803.76 lip.
+  const slideDatum = datum.clone().add(new T.Vector3(0, -2.25, 0))
+  const gates = [136, 137].map((id) => cadAssembly(shroud, (_, i) => i === id, slideDatum))
   Promise.all([hood.ready, ...gates.map((g) => g.ready)])
     .then(() => {
       fallback.visible = false

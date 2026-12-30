@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { freeze, launchTrace } from '../scene/pathTrace'
+import { useState, useEffect, useRef } from 'react'
 import { Camera, Wind, X } from 'lucide-react'
 import { TOOLS, SMM, fmt, pad } from '../cnc/machine'
 import { fit } from '../cnc/jobs'
@@ -134,6 +135,7 @@ export function CameraTools({ s }: { s: Pendant }) {
             >
               Save PNG · {r.finePhoto ? 3840 : 2560} px
             </button>
+            <PathExposure s={s} />
           </div>
         </div>
       )}
@@ -249,5 +251,93 @@ export function PhysicalService({ s, locked }: { s: Pendant; locked: boolean }) 
       </section>
       {error && <p role="alert">{error}</p>}
     </div>
+  )
+}
+
+function PathExposure({ s }: { s: Pendant }) {
+  const ref = useRef<HTMLCanvasElement>(null),
+    worker = useRef<Worker | null>(null)
+  const [width, setWidth] = useState(480),
+    [samples, setSamples] = useState(4)
+  const [status, setStatus] = useState(''),
+    [running, live] = useState(false)
+  const stop = () => {
+    s.realism.traceRequest = undefined
+    worker.current?.terminate()
+    worker.current = null
+  }
+  useEffect(() => stop, [s])
+  const start = () => {
+    live(true)
+    setStatus('Building scene…')
+    s.realism.traceRequest = (scene, cam) => {
+      try {
+        worker.current = launchTrace(freeze(scene, cam, width, samples), ref.current!, (label, done) => {
+          setStatus(label)
+          if (done) live(false)
+        })
+      } catch {
+        setStatus('Unable to render. Try a smaller image.')
+        live(false)
+      }
+    }
+    s.changed()
+  }
+  return (
+    <details className="exposure">
+      <summary>Progressive path tracing</summary>
+      <p>
+        Frozen geometry · simplified finishes. Large images can take several minutes. Keep this panel open.
+      </p>
+      <label>
+        Width
+        <select disabled={running} value={width} onChange={(e) => setWidth(Number(e.target.value))}>
+          {[480, 1280, 2560, 3840].map((w) => (
+            <option key={w} value={w}>
+              {w} px
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Samples
+        <select disabled={running} value={samples} onChange={(e) => setSamples(Number(e.target.value))}>
+          {[1, 4, 16, 64].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <button
+        onClick={
+          running
+            ? () => {
+                stop()
+                live(false)
+                setStatus('Cancelled')
+              }
+            : start
+        }
+      >
+        {running ? 'Cancel render' : 'Trace still'}
+      </button>
+      <canvas aria-label="Progressive render" ref={ref} hidden={!status} />
+      <small>{status}</small>
+      {status.startsWith('Pass') && !running && (
+        <button
+          onClick={() => {
+            ref.current?.toBlob((blob) => {
+              if (!blob) return
+              const a = document.createElement('a')
+              a.href = URL.createObjectURL(blob)
+              a.download = 'Super-Mini-Mill-traced.png'
+              a.click()
+              setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+            })
+          }}
+        >
+          Save traced PNG
+        </button>
+      )}
+    </details>
   )
 }

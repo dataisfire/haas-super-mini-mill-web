@@ -41,6 +41,18 @@ try {
       [h.a, h.b].some((k) => k.startsWith('STEP 142 ')) &&
       [h.a, h.b].some((k) => /^STEP (79|80|81|85|94|117) /.test(k) || k.startsWith('Pocket CT40 flange')),
   )
+  const shaft = report.hits.filter(
+    (h) =>
+      [h.a, h.b].some((k) => k.startsWith('STEP 139 ')) && ![h.a, h.b].some((k) => k.startsWith('STEP 144 ')),
+  )
+  const guide = report.hits.filter(
+    (h) =>
+      h.pose.startsWith('machine M06') &&
+      [h.a, h.b].some((k) => k.startsWith('STEP 141 ')) &&
+      (h.near[1] < 1430 || [h.a, h.b].some((k) => /^STEP (136|137) /.test(k))),
+  )
+  if (guide.length) throw Error('Pocket or shutter interference ' + JSON.stringify(guide[0]))
+  if (shaft.length) throw Error('Quill interference ' + JSON.stringify(shaft[0]))
   if (unsafe.length) throw Error('Arm interference ' + JSON.stringify(unsafe[0]))
 } finally {
   await browser.close()

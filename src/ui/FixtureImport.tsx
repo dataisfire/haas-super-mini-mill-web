@@ -3,6 +3,12 @@ import { fixtureCAD, placementError, positionCAD, type FixtureCAD } from '../cnc
 import { SMM, fmt, TABLE_CENTER } from '../cnc/machine'
 import type { Pendant } from '../panel/pendant'
 export function FixtureImport({ s }: { s: Pendant }) {
+  function place(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!cad) return
+    const b = e.currentTarget.getBoundingClientRect()
+    setX(Math.round(944 * ((e.clientX - b.left) / b.width - 0.5)))
+    setY(Math.round(336 * (0.5 - (e.clientY - b.top) / b.height)))
+  }
   const old = s.stock.fixture
   const [cad, model] = useState<FixtureCAD | undefined>(old?.cad)
   const [x, setX] = useState(old?.x ?? -180),
@@ -116,18 +122,26 @@ export function FixtureImport({ s }: { s: Pendant }) {
         width="1416"
         height="504"
         ref={el}
-        style={{ width: '100%', borderRadius: 8, cursor: cad ? 'crosshair' : 'default' }}
+        style={{
+          width: '100%',
+          borderRadius: 8,
+          touchAction: cad ? 'none' : 'auto',
+          cursor: cad ? 'crosshair' : 'default',
+        }}
         aria-label="Fixture placement on table"
-        onClick={(e) => {
-          if (!cad) return
-          const b = e.currentTarget.getBoundingClientRect()
-          setX(Math.round(944 * ((e.clientX - b.left) / b.width - 0.5)))
-          setY(Math.round(336 * (0.5 - (e.clientY - b.top) / b.height)))
+        onPointerDown={(e) => {
+          if (cad && e.button === 0) {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            place(e)
+          }
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) place(e)
         }}
       />
       <small>
-        Pick a center on the table. The dashed lines show the X travel limits. The mesh rests on the table at
-        its lowest Z. The existing vise and setter remain installed.
+        Click or drag to position the fixture center on the table. The dashed lines show the X travel limits.
+        The mesh rests on the table at its lowest Z. The existing vise and setter remain installed.
       </small>
       {cad && (
         <>

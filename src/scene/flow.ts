@@ -1,3 +1,4 @@
+import { aimedOutlet } from './swivel'
 import nozzles from '../cnc/flood-geometry.json'
 import { SMM, clamp, PROBE, TABLE_CENTER } from '../cnc/machine'
 import type { Controller } from '../cnc/controller'
@@ -49,7 +50,8 @@ export function jetImpacts(s: Controller, residual = false): Impact[] {
   if ((!s.modal.coolant && !residual) || s.accessOpen || s.isGraphics || s.emergency || !s.powered) return []
   const part = s.physical,
     gauge = releasePlane(s)
-  return outlets.map(([x, y, z], index) => {
+  return outlets.map((_, index) => {
+    const { x, y, z } = aimedOutlet(index, s.realism?.nozzle?.[index] ?? 0)
     const { length, radius } = jetAim(s, index)
     const distance = Math.hypot(x, z),
       drop = Math.max(8, length + y)

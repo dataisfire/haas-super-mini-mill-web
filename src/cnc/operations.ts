@@ -113,7 +113,7 @@ export function remount(s: Controller, op: Turn, setup: Blank, datum: number) {
     height: part.height,
     material: part.blank.material,
   }
-  const error = s.setupBlock(blank) || contactAreas(part, blank).error
+  const error = s.seatingIssue || s.setupBlock(blank) || contactAreas(part, blank).error
   if (error) throw Error(error)
   if (!s.replaceStock(blank, { ...blank, name: part.imported, heights: part.heights, layers: part.layers }))
     throw Error(s.message)

@@ -69,8 +69,11 @@ export function coolantFilm(stock: Stock) {
 
   // Diffuse the film along each face. A lower neighbour can receive
   // runoff but cannot feed liquid back over the lip of the pocket.
-  function neighbour(i: number, level: number) {
-    return stock.heights[samples[i]] < level - 0.1 ? 0 : spread[i]
+  function neighbour(i: number, level: number, here: number) {
+    const drop = stock.heights[samples[i]] - level
+    // Each edge contributes the same flux to one cell as it takes from
+    // the other. No uphill backflow from a pocket full of coolant.
+    return drop < -0.1 ? 0 : drop > 0.1 ? here + spread[i] : spread[i]
   }
   function patch(x: number, y: number, radius: number, liquid: number, energy: number) {
     const cx = ((x + halfX) * cols) / width
@@ -132,12 +135,12 @@ export function coolantFilm(stock: Stock) {
           else {
             const x = j % cols
             const total =
-              (x ? neighbour(j - 1, h) : 0) +
-              (x + 1 < cols ? neighbour(j + 1, h) : 0) +
-              (j >= cols ? neighbour(j - cols, h) : 0) +
-              (j + cols < spread.length ? neighbour(j + cols, h) : 0)
+              (x ? neighbour(j - 1, h, spread[j]) : 0) +
+              (x + 1 < cols ? neighbour(j + 1, h, spread[j]) : 0) +
+              (j >= cols ? neighbour(j - cols, h, spread[j]) : 0) +
+              (j + cols < spread.length ? neighbour(j + cols, h, spread[j]) : 0)
             const pooled = Math.round(spread[j] + amount * (total - 4 * spread[j]))
-            data[i] = Math.max(0, pooled - (h < -0.1 ? trapped : drain))
+            data[i] = Math.min(255, Math.max(0, pooled - (h < -0.1 ? trapped : drain)))
             data[i + 1] = Math.max(0, data[i + 1] - settle)
           }
           if (data[i] || data[i + 1]) wet = true
@@ -178,6 +181,7 @@ export function coolantFilm(stock: Stock) {
   }
 }
 
+export const paintWear = { value: 0 }
 type Finish = 'rubber' | 'enamel' | 'cast' | 'brushed' | 'blank' | 'cut' | 'layered' | 'side'
 export function surface<TMat extends T.MeshStandardMaterial>(
   mat: TMat,
@@ -190,6 +194,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
   const brush = !['cast', 'rubber', 'enamel'].includes(style)
   mat.customProgramCacheKey = () => 'finish-' + style
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.millWear = paintWear
     shader.uniforms.millGrain = { value: texture }
     if (stock && film) {
       shader.uniforms.millFilm = { value: film }
@@ -207,7 +212,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
           (cut ? 'striation=groove;' : ''),
       )
     shader.fragmentShader =
-      'uniform sampler2D millGrain; varying vec3 millPos; ' +
+      'uniform float millWear; uniform sampler2D millGrain; varying vec3 millPos; ' +
       (work ? 'uniform sampler2D millFilm; uniform vec2 partSize;' : '') +
       (cut ? 'varying float striation;' : '') +
       '\n' +
@@ -272,6 +277,15 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     diffuseColor.rgb*=1.+g*${brush ? '.21' : '.14'};
     roughnessFactor=clamp(roughnessFactor+g*.26,.08,.9);
     diffuseColor.rgb*=1.+g*grain.b*.18;
+    ${
+      style === 'cast' || style === 'enamel'
+        ? `
+      float abrasion=millWear*smoothstep(.28,.47,grain.g+.10*grain.b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.23,.21),abrasion*.84);
+      roughnessFactor=mix(roughnessFactor,.48,abrasion);
+      `
+        : ''
+    }
     ${
       style === 'cast'
         ? `

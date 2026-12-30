@@ -1,3 +1,4 @@
+import { aimedOutlet } from './swivel'
 import * as T from 'three'
 import { group } from './parts'
 import { SMM } from '../cnc/machine'
@@ -181,7 +182,7 @@ export function referenceCoolant(parent: T.Group) {
     const gauge = SMM.tableHeight + releasePlane(s)
     for (let k = 0; k < tips.length; k++) {
       const { length, radius } = jetAim(s, k)
-      const start = tips[k],
+      const start = aimedOutlet(k, s.realism?.nozzle?.[k] ?? 0, tips[k]),
         jet = coolant.jets[k],
         hit = hits[k]
       jet.blocked =

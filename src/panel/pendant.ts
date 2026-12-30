@@ -40,6 +40,7 @@ function readFiles(): NCProgram[] {
   return []
 }
 export class Pendant extends Controller {
+  recoveryPage = false
   library: NCProgram[]
   index = 0
   listIndex = 0
@@ -516,6 +517,25 @@ export class Pendant extends Controller {
       this.keyHistory.length = Math.min(2000, this.keyHistory.length)
       this.keyIndex = 0
     }
+    if (key === 'RECOVER' && this.powered && !this.emergency) {
+      this.recoveryPage = true
+      if (this.display !== 'diagnostic') this.show('diagnostic')
+      this.changed()
+      return
+    }
+    if (this.recoveryPage) {
+      if (key === 'A') {
+        this.recoverMagazine()
+        this.changed()
+        return
+      }
+      if (key === 'E' || key === 'CANCEL') {
+        this.recoveryPage = false
+        this.show('program')
+        return
+      }
+      this.recoveryPage = false
+    }
     if (key === 'POWER ON' || key === 'POWER OFF') {
       this.power(key === 'POWER ON')
       this.input = ''
@@ -551,9 +571,8 @@ export class Pendant extends Controller {
       return
     if (key === 'CYCLE START') return this.cycle()
     if (key === 'POWER UP') return this.home(undefined, true)
-    if (key === 'RECOVER' || key === 'ALARMS') {
+    if (key === 'ALARMS') {
       this.alarmIndex = 0
-      if (key === 'RECOVER' && this.display === 'alarms') return this.chooseTab(0)
       return this.show(key === 'ALARMS' || this.alarm || this.workProbeMounted ? 'alarms' : 'diagnostic')
     }
     if (this.display === 'alarms') {

@@ -174,6 +174,48 @@ export class Controller {
   cinematic = false
   configuration = 0
   stock = new Stock()
+  mountTurns = [1, 1]
+  supportsInstalled = true
+  get seatingIssue() {
+    return !this.supportsInstalled
+      ? 'Install both parallels.'
+      : this.mountTurns.some((v) => v < 1)
+        ? 'Seat both vise bolts in Workholding.'
+        : ''
+  }
+  adjustMount(index: number) {
+    if (!this.viseOpen || this.setupBlock() || ![0, 1, 2].includes(index)) return false
+    if (index === 2) this.supportsInstalled = !this.supportsInstalled
+    else this.mountTurns[index] = 1 - this.mountTurns[index]
+    this.changed()
+    return true
+  }
+  recovery?: { pocket: number; tool: number; phase: number }
+  recoverMagazine() {
+    if (
+      !this.powered ||
+      this.emergency ||
+      this.alarm ||
+      this.active ||
+      this.jogDir ||
+      this.modal.spindle ||
+      this.actualRpm ||
+      this.accessOpen ||
+      this.utilities.air < 80
+    )
+      return this.inform('Stop motion, clear alarms, check air and close access before recovery.')
+    const p = this.recovery
+    if (!p) return this.inform('Tool changer indexed. No interrupted exchange.')
+    if (this.modal.tool !== p.tool || this.activePocket !== p.pocket)
+      return this.inform('Tool ownership changed. Inspect the pocket table.')
+    // The controller commits exchanges atomically at M06 completion. Return
+    // to the last committed pocket instead of exchanging a second time.
+    this.drumPosition = this.drumStart = this.drumTarget = this.activePocket - 1
+    this.drumPhase = 1
+    this.recovery = undefined
+    this.inform('Recovery complete. Check the tool and restart from a safe block.')
+    return true
+  }
   viseOpen = false
   jawGap: number = VISE.gap
   operatorZero = { ...DEFAULT_POS }
@@ -197,6 +239,7 @@ export class Controller {
   autoCamera = true
   actualRpm = 0
   spindleAngle = 0
+  spindleTravel = 0
   private orientStart = 0
   private restartSpindle = false
   // Fractional, zero-based pocket position. Only the control clock moves the
@@ -219,7 +262,7 @@ export class Controller {
       Math.max(this.drumPhase + seconds / (0.14 + 0.016 * Math.abs(delta)), exchange / 0.13),
     )
     const f = this.drumPhase
-    this.drumPosition = (count + this.drumStart + delta * f * f * (3 - 2 * f)) % count
+    this.drumPosition = (count + this.drumStart + delta * f * f * f * (10 + f * (6 * f - 15))) % count
   }
   private rotateSpindle(dt: number) {
     if (!this.powered || this.emergency) {
@@ -228,6 +271,7 @@ export class Controller {
     }
     const step = spinDuring(this.actualRpm, this.rpm * this.modal.spindle, this.stock.twin.spin, dt)
     this.actualRpm = step.rpm
+    this.spindleTravel += step.degrees
     this.spindleAngle = wrapAngle(this.spindleAngle + step.degrees)
   }
   elapsed = 0
@@ -376,6 +420,8 @@ export class Controller {
     if (!this.powered) return 'Press POWER ON.'
     if (this.alarm) return this.alarm
     if (this.notice) return this.notice
+    if (this.recovery) return 'Interrupted M06. Press RECOVER.'
+    if (this.seatingIssue) return this.seatingIssue
     if (this.status === 'hold') return this.holdReason
     if (this.viseOpen && !this.active) return 'Close the vise in Setup.'
     if (this.status === 'unhomed') return 'Press POWER UP to home the axes.'
@@ -398,6 +444,8 @@ export class Controller {
     this.coolantOverride = null
   }
   private clearRun() {
+    if (this.toolChange > 0 && this.toolChange < 1)
+      this.recovery = { tool: this.modal.tool, pocket: this.activePocket, phase: this.toolChange }
     this.dynamics.finish('Interrupted')
     this.plan = null
     this.pendingMeasurements.length = 0
@@ -482,6 +530,7 @@ export class Controller {
         blank,
         this.stock.fixture,
         this.stock.twin,
+        this.realism.nozzle,
       )
     if (!collision) return ''
     const close = this.viseOpen ? 'Close the vise first. ' : ''
@@ -492,6 +541,7 @@ export class Controller {
     )
   }
   toggleVise() {
+    if (this.viseOpen && this.seatingIssue) return this.inform(this.seatingIssue)
     const reason = this.setupBlock()
     if (reason) return this.inform(reason)
     this.viseOpen = !this.viseOpen
@@ -506,7 +556,7 @@ export class Controller {
     const b = this.stock.blank
     const clash =
       placementError(f, b, this.stock.twin) ||
-      setupCollision(this.machine, this.modal.tool, b, b, f, this.stock.twin)
+      setupCollision(this.machine, this.modal.tool, b, b, f, this.stock.twin, this.realism.nozzle)
     if (clash) throw Error(clash)
     if (this.status === 'complete') this.reset()
     this.stock.fixture = f
@@ -518,6 +568,7 @@ export class Controller {
     const reason = this.setupBlock(blank)
     if (reason) return this.inform(reason)
     if (!this.viseOpen) return this.inform('Open the vise first.')
+    if (this.seatingIssue) return this.inform(this.seatingIssue)
     const replacement = new Stock(blank, this.stock.generation + 1)
     if (profile) {
       if (
@@ -566,7 +617,7 @@ export class Controller {
     this.activePocket = 1
     this.drumPosition = this.drumTarget = this.drumStart = 0
     this.drumPhase = 1
-    this.spindleAngle = 0
+    this.spindleTravel = this.spindleAngle = 0
     this.machine = { ...DEFAULT_POS }
     this.operatorZero = { ...DEFAULT_POS }
     TOOLS.splice(0, TOOLS.length, ...factoryTools.map((t) => ({ ...t })))
@@ -574,6 +625,9 @@ export class Controller {
     this.offsets = initialOffsets()
     this.recording = undefined
     this.stock = new Stock(DEFAULT_BLANK, this.stock.generation + 1)
+    this.recovery = undefined
+    this.supportsInstalled = true
+    this.mountTurns.fill(1)
     this.viseOpen = false
     this.singleBlock = this.blockDelete = this.optionalStop = false
     this.doorOpen = false
@@ -649,6 +703,8 @@ export class Controller {
     if (!this.powered || this.emergency || this.alarm) return false
     const issue = serviceIssue(this.utilities, this.modal.coolant)
     if (!graphics && issue) return this.fault(issue)
+    if (!graphics && this.recovery) return this.inform('Interrupted M06. Press RECOVER.')
+    if (!graphics && this.seatingIssue) return this.inform(this.seatingIssue)
     if (!graphics && this.viseOpen) return this.inform('Close the vise in Setup.')
     if (!home && !this.homed) return this.inform('Press POWER UP to home the axes.')
     if (!graphics && this.accessOpen)
@@ -784,6 +840,7 @@ export class Controller {
         this.stock.blank,
         this.stock.fixture,
         this.stock.twin,
+        this.realism.nozzle,
       )
       if (collision) return this.inform(collision)
       this.modal.selected = this.modal.h = this.modal.tool = tool
@@ -901,6 +958,7 @@ export class Controller {
       this.workProbeMounted,
       this.cutter,
       this.actualRpm || this.rpm * this.modal.spindle,
+      this.realism.nozzle,
     )
     if (this.stock.cutting && this.stock.lastCut) this.stock.lastCut.coolant = this.modal.coolant
     if (result) {
@@ -1557,11 +1615,13 @@ export class Controller {
       this.indexDrum(used, segment.kind === 'atc' ? this.fraction : 0)
       if (segment.kind === 'atc' || segment.orient !== undefined) {
         this.actualRpm = 0
+        const beforeAngle = this.spindleAngle
         this.spindleAngle = orient(
           this.orientStart,
           segment.orient ?? 0,
           this.fraction / (segment.kind === 'atc' ? 0.23 : 1),
         )
+        this.spindleTravel += wrapAngle(this.spindleAngle - beforeAngle + 180) - 180
       } else this.rotateSpindle(used)
     }
     const done = this.fraction >= 1 - 1e-9

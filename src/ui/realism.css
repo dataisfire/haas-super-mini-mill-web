@@ -197,3 +197,25 @@
   border-top: 1px solid #dce6ef;
   padding-top: 5px;
 }
+
+.exposure summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.exposure canvas {
+  width: 100%;
+  margin: 6px 0;
+}
+.exposure label {
+  justify-content: space-between;
+  margin: 4px 0;
+}
+.exposure small {
+  display: block;
+  margin: 4px 0;
+}
+.lens-panel:has(.exposure[open]) {
+  width: min(300px, 78vw);
+  overflow-y: auto;
+  max-height: 65vh;
+}

@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 const paths = [
   'three',
+  'three-mesh-bvh',
   'react',
   'react-dom',
   'scheduler',

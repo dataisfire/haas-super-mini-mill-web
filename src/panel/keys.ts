@@ -101,7 +101,7 @@ export const keyHelp: Record<string, string> = {
   'FEED HOLD': 'Feed hold (Space)',
   RESET: 'Cancel cycle or clear alarm (Esc)',
   'POWER UP': 'Home all axes',
-  RECOVER: 'Show tool changer diagnostics',
+  RECOVER: 'Recover an interrupted tool change',
   F1: 'Programs or offset entry',
   F2: 'Edit program',
   F3: 'Toggle toolpath',

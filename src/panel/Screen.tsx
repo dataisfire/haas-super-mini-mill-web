@@ -607,17 +607,54 @@ function PaneContent({ s }: Props) {
         )}
       </>
     )
+  if (s.recoveryPage && s.display === 'diagnostic')
+    return (
+      <>
+        <Bar>SMTC · TOOL CHANGER RECOVERY</Bar>
+        <Data
+          rows={[
+            ['State', s.recovery ? 'INTERRUPTED M06' : 'INDEXED'],
+            ['Transfer', s.recovery ? Math.round(100 * s.recovery.phase) + '%' : 'HOME'],
+            ['Spindle', 'T' + pad(s.modal.tool)],
+            ['Pocket', 'P' + pad(s.activePocket) + ' · T' + pad(s.pockets[s.activePocket - 1])],
+            ['Access', s.accessOpen ? 'OPEN' : 'CLOSED'],
+            ['Air', fmt(s.utilities.air, 0) + ' psi'],
+            ['A', 'Recover last committed pair'],
+            ['E', 'Exit recovery'],
+          ]}
+        />
+      </>
+    )
   if (s.display === 'diagnostic')
     return (
       <Data
         rows={[
           ['Axis reference', s.homed ? 'OK' : 'NOT ZEROED'],
+          [
+            'Startup',
+            s.emergency
+              ? 'E-STOP'
+              : s.alarm
+                ? 'CHECK ALARMS'
+                : s.recovery
+                  ? 'RECOVER'
+                  : s.homed
+                    ? 'REFERENCED'
+                    : 'POWER UP',
+          ],
+          [
+            'Override locks',
+            ([19, 20, 21] as const)
+              .map((id, i) => (s.settings[id] === 'ON' ? ['FEED', 'SPINDLE', 'RAPID'][i] : ''))
+              .filter(Boolean)
+              .join(' / ') || 'NONE',
+          ],
           ['Access', s.accessOpen ? 'OPEN' : 'CLOSED'],
           ['Air / tank', fmt(s.utilities.air, 0) + ' psi · ' + fmt(s.utilities.tank, 1) + ' L'],
           ['Lube (axis / spindle)', fmt(s.utilities.axis, 0) + '% · ' + fmt(s.utilities.spindle, 0) + '%'],
           ['Servo', s.ok ? 'ENABLED' : 'OFF'],
           ['Spindle', s.rpm + ' RPM'],
-          ['SMTC 30+1', s.toolChange ? 'CHANGING' : 'READY'],
+          ['SMTC 30+1', s.recovery ? 'RECOVER' : s.toolChange ? 'CHANGING' : 'READY'],
           ['Pocket', 'P' + pad(s.activePocket) + ' / ' + SMM.pockets],
           ['Chip auger', s.auger === 1 ? 'FWD' : s.auger === -1 ? 'REV' : 'OFF'],
           ['Coolant', s.modal.coolant ? 'ON' : 'OFF'],

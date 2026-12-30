@@ -1,0 +1,138 @@
+{
+  "before": "V3 · a1f8470",
+  "after": "PHYSICAL ACCURACY V4",
+  "rows": [
+    [
+      "Drive",
+      865,
+      268,
+      "Motor position",
+      "The finned motor now sits behind the spindle, with a separate housing above the drawbar.",
+      77,
+      113,
+      {
+        "span": 660,
+        "before": [
+          795,
+          279,
+          87,
+          130
+        ]
+      }
+    ],
+    [
+      "Belt",
+      589,
+      608,
+      "Belt and pulleys",
+      "A belt connects the two pulleys, and an orange flag marks the spindle orientation.",
+      159,
+      71,
+      {
+        "span": 570,
+        "before": [
+          556,
+          607,
+          154,
+          71
+        ]
+      }
+    ],
+    [
+      "Recovery",
+      1113,
+      219,
+      "Tool changer recovery",
+      "RECOVER now shows the spindle tool, pocket, air supply and options to recover or exit.",
+      140,
+      78,
+      {
+        "span": 419
+      }
+    ],
+    [
+      "Fixture",
+      1019,
+      251,
+      "Two mounting bolts",
+      "With the vise open, you can loosen or tighten each bolt and see what prevents clamping.",
+      123,
+      66,
+      {
+        "span": 480
+      }
+    ],
+    [
+      "Fixture",
+      611,
+      313,
+      "Removable parallels",
+      "Removing the parallels clears both teal support strips and sets the supported area to zero.",
+      120,
+      86,
+      {
+        "span": 520
+      }
+    ],
+    [
+      "Service",
+      1073,
+      672,
+      "Individual nozzle angles",
+      "Each jet now shows its swivel angle alongside the aiming adjustment in millimeters.",
+      49,
+      26,
+      {
+        "span": 435,
+        "before": [
+          1103,
+          671,
+          35,
+          26
+        ]
+      }
+    ],
+    [
+      "Wear",
+      435,
+      579,
+      "Table wear",
+      "The wear preview shows scratches on the table lands that remain after a coolant cleanup.",
+      102,
+      48,
+      {
+        "span": 410
+      }
+    ],
+    [
+      "Pool",
+      490,
+      486,
+      "Coolant in a cut",
+      "Coolant now flows downhill into the slot without spreading back up over its lip.",
+      116,
+      43,
+      {
+        "span": 505
+      }
+    ],
+    [
+      "Path",
+      1063,
+      533,
+      "Progressive stills",
+      "Camera tools now show the render progress and a preview you can save as a PNG.",
+      122,
+      95,
+      {
+        "span": 570,
+        "before": [
+          1095,
+          504,
+          120,
+          90
+        ]
+      }
+    ]
+  ]
+}

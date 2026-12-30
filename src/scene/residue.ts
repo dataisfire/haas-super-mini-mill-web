@@ -1,3 +1,4 @@
+import { paintWear } from './surfaces'
 import * as T from 'three'
 import { canvasMap, decal } from './parts'
 import { GLASS } from './accessGeometry'
@@ -25,6 +26,23 @@ export function residue(slide: T.Group, door: T.Group) {
       c.fillRect(rand() * 1024, rand() * 128, rand() * 180, 0.75)
     }
   })
+  const scars = canvasMap(2048, 256, (c) => {
+    for (let i = 0; i < 230; i++) {
+      const x = rand() * 2048,
+        y = rand() * 256,
+        dx = (rand() - 0.5) * 290,
+        dy = (rand() - 0.5) ** 3 * 124
+      for (const offset of [0, 1.6]) {
+        c.strokeStyle = offset ? 'rgba(233,236,240,.66)' : 'rgba(30,29,26,.74)'
+        c.lineWidth = 0.7 + rand()
+        c.beginPath()
+        c.moveTo(x, y + offset)
+        c.lineTo(x + dx, y + dy + offset)
+        c.stroke()
+      }
+    }
+  })
+  const scores: ReturnType<typeof decal>[] = []
   const bands: ReturnType<typeof decal>[] = []
   const edges = [-SMM.table.depth / 2, ...SLOT_CENTERS, SMM.table.depth / 2]
   for (let i = 1; i < edges.length; i++) {
@@ -35,6 +53,12 @@ export function residue(slide: T.Group, door: T.Group) {
     mark.userData.noCollide = true
     mark.raycast = () => {}
     bands.push(mark)
+    const score = decal(slide, scars, SMM.table.railLength, b - a, 0, 0.09, (a + b) / 2, false)
+    score.rotation.x = -Math.PI / 2
+    score.rotation.z = (i % 2) * Math.PI
+    score.userData.noCollide = true
+    score.raycast = () => {}
+    scores.push(score)
   }
   const smudge = canvasMap(256, 512, (c) => {
     for (let finger = 0; finger < 7; finger++) {
@@ -64,6 +88,11 @@ export function residue(slide: T.Group, door: T.Group) {
   print.userData.noCollide = true
   print.raycast = () => {}
   return (state: Realism) => {
+    paintWear.value = state.scuff
+    for (const score of scores) {
+      score.visible = state.scuff > 0.001
+      score.material.opacity = Math.sqrt(state.scuff)
+    }
     for (const mark of bands) {
       mark.visible = state.soil > 0.002
       mark.material.opacity = Math.pow(state.soil, 0.65) * 0.62

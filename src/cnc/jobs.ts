@@ -116,7 +116,15 @@ export function fit(s: Pendant, id: number, t: Tool) {
   const old = TOOLS[id - 1]
   TOOLS[id - 1] = { ...t }
   if (s.modal.tool === id) {
-    const hit = setupCollision(s.machine, id, s.stock.blank, s.stock.blank, s.stock.fixture, s.stock.twin)
+    const hit = setupCollision(
+      s.machine,
+      id,
+      s.stock.blank,
+      s.stock.blank,
+      s.stock.fixture,
+      s.stock.twin,
+      s.realism.nozzle,
+    )
     if (hit) {
       TOOLS[id - 1] = old
       throw Error(hit)
@@ -223,6 +231,7 @@ export function snapshot(s: Pendant) {
     water: s.stock.retainedWater,
     condition: {
       soil: s.realism.soil,
+      scuff: s.realism.scuff,
       rise: s.realism.rise,
       nozzle: s.realism.nozzle,
       battery: s.realism.battery,
@@ -292,6 +301,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   const c = v.condition
   if (c) {
     s.realism.soil = c.soil
+    s.realism.scuff = c.scuff ?? 0
     s.realism.rise = c.rise
     s.realism.nozzle = c.nozzle.slice()
     s.realism.battery = c.battery
@@ -322,6 +332,9 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.probeResult = ''
   s.probeLog = []
   s.machine = point(stock.origin.x, stock.origin.y, 0)
+  s.mountTurns.fill(1)
+  s.supportsInstalled = true
+  s.recovery = undefined
   s.viseOpen = false
   TOOLS.splice(0, TOOLS.length, ...v.tools)
   s.configuration++

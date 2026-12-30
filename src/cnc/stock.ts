@@ -131,29 +131,44 @@ function sections(tool: Tool | undefined) {
     },
   ]
 }
-export const floodSections = [
-  // Fittings, bent ring and supply elbow on the supplied manifold.
-  [105, 79, -63, 13, 'Coolant fitting'],
-  [-106, 74, -63, 13, 'Coolant fitting'],
-  [-73, -91, -63, 13, 'Coolant fitting'],
-  [-104, 85, -77, 36, 'Coolant ring'],
-  [104, 85, -77, 36, 'Coolant ring'],
-  // Y in the mesh is height, positive Z faces the operator. Convert to
-  // CNC offsets and projection below the gauge line only here.
-  ...nozzles.flatMap(({ bands }) =>
-    bands.map(
-      ([x, z, height, r], i) => [x, -z, -height, r, i === 0 ? 'Coolant tip' : 'Coolant nozzle'] as const,
+function floodEnvelope(aim?: readonly number[]) {
+  return [
+    // Fittings, bent ring and supply elbow on the supplied manifold.
+    [105, 79, -63, 13, 'Coolant fitting'],
+    [-106, 74, -63, 13, 'Coolant fitting'],
+    [-73, -91, -63, 13, 'Coolant fitting'],
+    [-104, 85, -77, 36, 'Coolant ring'],
+    [104, 85, -77, 36, 'Coolant ring'],
+    // Y in the mesh is height, positive Z faces the operator. Convert to
+    // CNC offsets and projection below the gauge line only here.
+    ...nozzles.flatMap(({ bands }, jet) =>
+      bands.map(
+        ([x, z, height, r], i) =>
+          [
+            x,
+            -z,
+            -height + (i < 3 ? Math.abs(aim?.[jet] ?? 0) * 0.16 : 0),
+            r + (i < 3 ? Math.abs(aim?.[jet] ?? 0) * 0.24 : 0),
+            i === 0 ? 'Coolant tip' : 'Coolant nozzle',
+          ] as const,
+      ),
     ),
-  ),
-  [0, 0, -77, 128, 'Coolant ring'],
-  [112, 136, -77, 34, 'Coolant inlet'],
-] as const
+    [0, 0, -77, 128, 'Coolant ring'],
+    [112, 136, -77, 34, 'Coolant inlet'],
+  ] as const
+}
+export const floodSections = floodEnvelope()
 const headSections = [
   [0, 0, -8, 81, 'Spindle shoulder'],
   [0, 0, -28, 85, 'Spindle housing'],
   [0, 0, -41, 110, 'Spindle skirt'],
   ...floodSections,
 ] as const
+function envelope(aim?: readonly number[]) {
+  // The centered assembly keeps the original metrology. Moving tips
+  // reserve the swept arc up to their commanded setting.
+  return aim?.some(Boolean) ? [...headSections.slice(0, 3), ...floodEnvelope(aim)] : headSections
+}
 export type HeadHit = { x: number; y: number; z: number; radius: number }
 // Check the current part, the proposed blank and the space swept by the
 // jaws. No register values enter this test, even with G49 in effect.
@@ -164,6 +179,7 @@ export function setupCollision(
   next: Blank = current,
   fixture?: Accessory,
   twin: Twin = nominal,
+  aim?: readonly number[],
 ) {
   const cutter = TOOLS[tool - 1]
   const origin = stockOrigin(current),
@@ -207,7 +223,7 @@ export function setupCollision(
     )
     if (hit) return hit
   }
-  for (const [x, y, z, r, label] of headSections) {
+  for (const [x, y, z, r, label] of envelope(aim)) {
     const hit = test(p.z + (cutter?.length ?? 0) - z, r, label, p.x + x, p.y + y)
     if (hit) return hit
   }
@@ -333,6 +349,7 @@ export class Stock {
     kind?: Tool['kind']
     coolant?: boolean
     rpm?: number
+    flutes?: number
     feedPerTooth?: number
   }
   dirty: { left: number; right: number; bottom: number; top: number }
@@ -387,6 +404,7 @@ export class Stock {
     sensor = false,
     shape?: Tool,
     rpm?: number,
+    aim?: readonly number[],
   ) {
     this.cutting = false
     this.witness = undefined
@@ -417,7 +435,7 @@ export class Stock {
     // Offsets are in the CNC frame, with positive Y towards the rear wall.
     const gauge = low + (cutter?.length ?? 0)
     if (gauge < extra) {
-      for (const [x, y, z, r, label] of headSections) {
+      for (const [x, y, z, r, label] of envelope(aim)) {
         if (gauge >= z + extra) continue
         const offset = (p: Point) => point(p.x + x, p.y + y, p.z + (cutter?.length ?? 0) - z)
         const a = offset(from),
@@ -623,9 +641,18 @@ export class Stock {
         // Magnify sub-grid tooth spacing for shading, leaving measured depth unchanged.
         if (this.feedPerTooth > 0) {
           const along = len > EPS ? ((x + from.x) * dx + (y + from.y) * dy) / len : Math.sqrt(d2)
-          const phase =
-            ((along + Math.sqrt(Math.max(0, r * r - normal2))) * Math.PI * 2) /
-            Math.max(0.75, this.feedPerTooth * 16)
+          const flutes = Math.max(1, cutter.flutes)
+          const hole = len < EPS && isConical(cutter)
+          const shoulder = cutter.kind === 'Chamfer Mill'
+          // A plunging lip sweeps an angular pattern around the drill axis.
+          // A moving chamfer leaves diagonal facets across the bevel.
+          const phase = hole
+            ? Math.atan2(y, x) * flutes +
+              (2 * Math.PI * Math.sqrt(d2)) / Math.max(0.75, this.feedPerTooth * flutes * 12)
+            : ((along + (shoulder ? Math.sqrt(normal2) : 0) + Math.sqrt(Math.max(0, r * r - normal2))) *
+                Math.PI *
+                2) /
+              Math.max(0.75, this.feedPerTooth * 16)
           // Local immersion and tooth spacing vary across overlapping passes.
           // A ball nose leaves stronger scallops at the edge of each pass.
           const radial = Math.min(1, Math.sqrt(normal2) / Math.max(r, 0.001))
@@ -637,7 +664,11 @@ export class Stock {
               bite * 0.21 +
               radial * (cutter.kind === 'Ball Mill' ? 0.46 : 0.15),
           )
-          const scallop = Math.sin((Math.sqrt(normal2) * Math.PI) / Math.max(0.45, this.pitchX * 2))
+          const cross = Math.sqrt(normal2)
+          const sag = r - Math.sqrt(Math.max(0, r * r - cross * cross))
+          const scallop = Math.sin(
+            (Math.PI * (cutter.kind === 'Ball Mill' ? sag : cross)) / Math.max(0.45, this.pitchX * 2),
+          )
           const runout =
             len < EPS
               ? Math.cos(phase + Math.atan2(y, x) * Math.max(1, cutter.flutes))
@@ -667,6 +698,7 @@ export class Stock {
         to: point(endX, endY, from.z + dz * limit),
         radius: r,
         kind: cutter?.kind,
+        flutes: cutter?.flutes,
         rpm,
         feedPerTooth: this.feedPerTooth,
       }
