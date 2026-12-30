@@ -41,6 +41,7 @@ function readFiles(): NCProgram[] {
 }
 export class Pendant extends Controller {
   recoveryPage = false
+  manualRecovery = false
   library: NCProgram[]
   index = 0
   listIndex = 0
@@ -519,13 +520,20 @@ export class Pendant extends Controller {
     }
     if (key === 'RECOVER' && this.powered && !this.emergency) {
       this.recoveryPage = true
+      this.manualRecovery = false
       if (this.display !== 'diagnostic') this.show('diagnostic')
       this.changed()
       return
     }
     if (this.recoveryPage) {
-      if (key === 'A') {
-        this.recoverMagazine()
+      if (key === 'M' && this.recovery) {
+        this.manualRecovery = true
+        this.changed()
+        return
+      }
+      if (key === 'A' || key === 'ENTER') {
+        this.recoverMagazine(key === 'ENTER' && this.manualRecovery)
+        if (!this.recovery) this.manualRecovery = false
         this.changed()
         return
       }

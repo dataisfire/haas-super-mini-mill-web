@@ -35,6 +35,7 @@ type Frame = {
 type Particles = { n: number; px: Float32Array; py: Float32Array; pz: Float32Array }
 type Moving = Particles & { vx: Float32Array; vy: Float32Array; vz: Float32Array }
 export type ChipStats = {
+  recuts: number
   flying: number
   drops: number
   runners: number
@@ -46,6 +47,7 @@ export interface ChipUpdate {
   prepare(): boolean
   runoff(x: number, y: number, z: number): number
   blast(x: number, y: number, z: number): number
+  recuts(): number
   stats(): ChipStats
   clear(): void
   debug(): {

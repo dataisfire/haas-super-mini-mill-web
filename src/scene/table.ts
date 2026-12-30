@@ -285,7 +285,15 @@ export function stockMesh(parent: T.Group, stock: Stock) {
     },
   }
 }
+// Part 4 of the 05-0002 model is coaxial with CAD Y39, Z0.
+// Nominal 5 mm lead is an animation estimate. The jaw face sets travel.
+export const viseRotation = (opening: number) => (-opening * 2 * Math.PI) / 5
+export function approachGap(gap: number, target: number, dt: number) {
+  return gap + Math.sign(target - gap) * Math.min(Math.abs(target - gap), Math.max(0, dt) * 18)
+}
 function clampVise(parent: T.Group) {
+  const lead = group(parent, 0, 39, 0)
+  let shown = 0
   const moving = group(parent)
   const cover = group(parent, 0, 0, -VISE.fixedY)
 
@@ -298,14 +306,14 @@ function clampVise(parent: T.Group) {
         y = positions[j + 1],
         z = positions[j + 2]
       positions[j] = z
-      positions[j + 1] = y
+      positions[j + 1] = i === 4 ? y - 39 : y
       positions[j + 2] = i === 8 ? -x - 123 : -x + VISE.cadMountX
     }
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setIndex(part.indices)
     geometry.computeVertexNormals()
     mesh(
-      i === 8 ? cover : movingParts.has(i) ? moving : parent,
+      i === 4 ? lead : i === 8 ? cover : movingParts.has(i) ? moving : parent,
       i === 13 || i === 5 || i === 6 ? m.vise : i === 7 || i === 9 ? m.gunmetal : m.steel,
       geometry,
     )
@@ -371,12 +379,15 @@ function clampVise(parent: T.Group) {
   const liners = [parent, moving].map((anchor) => box(anchor, m.satin, 152, 44.5, 1, 0, 95.25, 0))
   const lands = [parent, moving].map((anchor) => [-1, 1].map(() => box(anchor, m.satin, 1, 15, 1, 0, 110, 0)))
   batch(hardware)
-  function update(s: Controller) {
+  function update(s: Controller, dt: number) {
+    const target = s.viseOpen ? s.jawGap : 0
+    shown = s.running || s.jogDir ? target : approachGap(shown, target, dt)
     const liner = s.stock.blank.liner ?? 0,
       h = s.stock.blank.parallel ?? 39
-    const gap = s.viseOpen ? s.jawGap : 0,
+    const gap = shown,
       inset = s.stock.blank.inset ?? 8
     const opening = s.stock.blank.depth + 2 * liner + gap
+    lead.rotation.z = viseRotation(opening)
     moving.position.z = opening - 225
     liners.forEach((item, i) => {
       const relief = s.stock.blank.relief ?? 0
@@ -407,6 +418,7 @@ function clampVise(parent: T.Group) {
     parallels.position.z = -(VISE.fixedY - s.stock.halfY - liner)
     parallels.children[0].position.z = inset - s.stock.halfY
     parallels.children[1].position.z = s.stock.halfY - inset
+    return shown !== target
   }
   return { moving, cover, update }
 }
@@ -549,7 +561,7 @@ export function table(parent: T.Group, stock: Stock) {
     dispose() {
       sync.dispose()
     },
-    update(s: Controller, hits: Impact[]) {
+    update(s: Controller, hits: Impact[], dt = 1) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
       slide.position.x = TABLE_CENTER.x - s.machine.x
       ways(slide.position.x, cross.position.z)
@@ -567,7 +579,7 @@ export function table(parent: T.Group, stock: Stock) {
           accessory.rotation.set(-Math.PI / 2, (fitted.angle * Math.PI) / 180, 0, 'YXZ')
         }
       }
-      vise.update(s)
+      const inMotion = vise.update(s, dt)
       updateSetter(s)
       setterShadow.position.set(s.stock.twin.setterX - PROBE.x, 0, PROBE.y - s.stock.twin.setterY)
       if (s.stock !== sync.stock) {
@@ -575,7 +587,7 @@ export function table(parent: T.Group, stock: Stock) {
         sync = stockMesh(part, s.stock)
       }
       sync.update()
-      return sync.coolant(s, hits)
+      return sync.coolant(s, hits) || inMotion
     },
   }
 }

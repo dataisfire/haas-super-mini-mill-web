@@ -53,6 +53,7 @@ export class Realism {
   burst = 0
   airTime = 0
   nozzle = [0, 0, 0, 0, 0]
+  recuts = 0
   scuff = 0
   soil = 0
   touches = 0

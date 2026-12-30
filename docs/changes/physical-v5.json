@@ -1,0 +1,108 @@
+{
+  "before": "V4 · 3dba914",
+  "after": "PHYSICAL ACCURACY V5",
+  "rows": [
+    [
+      "Disk",
+      844,
+      300,
+      "Magazine clearance",
+      "The shorter hub and recessed back plate leave a gap beside the stationary drive housing.",
+      151,
+      148,
+      {
+        "span": 755,
+        "before": [
+          886,
+          300,
+          151,
+          148
+        ]
+      }
+    ],
+    [
+      "Nose",
+      679,
+      319,
+      "Inside the spindle",
+      "The section now exposes the taper and the toolholder seated inside the spindle nose.",
+      125,
+      99,
+      {
+        "span": 578
+      }
+    ],
+    [
+      "Lighting",
+      478,
+      352,
+      "Enclosure lighting",
+      "Light from the front opening brightens the wall beside the spindle.",
+      159,
+      132,
+      {
+        "span": 720
+      }
+    ],
+    [
+      "Passes",
+      404,
+      565,
+      "Chips in the pocket",
+      "More curled chips collect against the pocket wall after the same three dry passes.",
+      125,
+      68,
+      {
+        "span": 490
+      }
+    ],
+    [
+      "Fixture",
+      1020,
+      223,
+      "Vise travel",
+      "The workholding panel shows the jaw opening and screw turns as the movable jaw travels.",
+      150,
+      63,
+      {
+        "span": 485
+      }
+    ],
+    [
+      "Service",
+      724,
+      268,
+      "Tool changer inputs",
+      "The new practice panel lets you simulate a stuck pocket or a missing arm home signal.",
+      412,
+      125,
+      {
+        "span": 940
+      }
+    ],
+    [
+      "Recovery",
+      1111,
+      244,
+      "Recovery display",
+      "The pendant now shows the pocket and arm states and lists the manual recovery option.",
+      150,
+      63,
+      {
+        "span": 410
+      }
+    ],
+    [
+      "Path",
+      1121,
+      577,
+      "4K stills",
+      "The width selector now shows the exact 3840 × 2160 output size for a UHD render.",
+      100,
+      22,
+      {
+        "span": 353
+      }
+    ]
+  ]
+}

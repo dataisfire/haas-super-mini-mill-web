@@ -1,5 +1,7 @@
 # Haas Super Mini Mill simulator
 
+**Physical accuracy v5** · [8 annotated comparisons](docs/changes/physical-v5.png) · [Controls, sources and verification](docs/physical-v5.md) · [Contact audit](docs/contacts-v5.csv)
+
 **Physical accuracy v4** · [9 annotated comparisons](docs/changes/physical-v4.png) · [Controls, sources and verification](docs/physical-v4.md) · [Contact audit](docs/contacts-v4.csv)
 
 **Physical accuracy v3** · [12 annotated comparisons](docs/changes/physical-v3.png) · [Geometry checks, source notes and limitations](docs/physical-v3.md)

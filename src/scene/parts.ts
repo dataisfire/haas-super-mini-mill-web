@@ -90,7 +90,11 @@ m.glass.onBeforeCompile = (shader) => {
     '#include <opaque_fragment>',
     `
   float glassCos=abs(dot(normal,normalize(vViewPosition)));
-  diffuseColor.a+=.38*pow(1.-clamp(glassCos,0.,1.),5.);
+  float angle=1.-clamp(glassCos,0.,1.);
+  float fresnel=.041+.959*pow(angle,5.);
+  // Approximate a longer path through tinted glazing at grazing angles.
+  outgoingLight*=exp(-vec3(.105,.036,.019)*angle);
+  diffuseColor.a+=.43*fresnel;
   #include <opaque_fragment>
  `,
   )

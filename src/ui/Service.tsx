@@ -25,6 +25,32 @@ export function Service({ s }: { s: Pendant }) {
           {fmt(u.run / 3600, 2)} spindle hours · {fmt(u.distance / 1000, 1)} m traveled
         </span>
       </div>
+      <details className="v2-card">
+        <summary>Tool changer · sensor practice</summary>
+        <label>
+          Simulated input
+          <select
+            disabled={locked}
+            value={s.changerFault}
+            onChange={(ev) => {
+              s.changerFault = ev.target.value as typeof s.changerFault
+              s.changed()
+            }}
+          >
+            <option value="none">Normal</option>
+            <option value="pocket">Pocket down stuck · 626</option>
+            <option value="home">Arm home missing · 2066</option>
+          </select>
+        </label>
+        <p>
+          Pocket up {Number(s.changerInputs.up)} · Pocket down {Number(s.changerInputs.down)} · Arm home{' '}
+          {Number(s.changerInputs.home)}
+        </p>
+        <p>
+          Try an M06 in the simulator. Restore Normal, press RESET and open RECOVER. A restores the last tool
+          pair. M and ENTER step back through the simulation.
+        </p>
+      </details>
       <PhysicalService s={s} locked={locked} />
       <details className="v2-card">
         <summary>Flood nozzle aim</summary>

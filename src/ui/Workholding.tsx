@@ -177,6 +177,15 @@ export function Workholding({ s }: { s: Pendant }) {
           </small>
         </div>
         <div className="review-info">
+          <strong>
+            {s.viseOpen ? 'Jaw open' : 'Jaw seated'} ·{' '}
+            {fmt(s.stock.blank.depth + 2 * (s.stock.blank.liner ?? 0) + gap, 1)} mm
+          </strong>
+          <small>
+            {s.viseOpen
+              ? 'Clearance ' + fmt(gap, 1) + ' mm · ' + fmt(gap / 5, 2) + ' estimated turns to contact'
+              : 'Stock against fixed jaw'}
+          </small>
           <strong>Vise mounting · middle slot</strong>
           {s.mountTurns.map((v, i) => (
             <button key={i} disabled={!s.viseOpen || !!s.setupBlock()} onClick={() => s.adjustMount(i)}>

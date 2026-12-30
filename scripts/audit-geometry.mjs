@@ -51,6 +51,10 @@ try {
       [h.a, h.b].some((k) => k.startsWith('STEP 141 ')) &&
       (h.near[1] < 1430 || [h.a, h.b].some((k) => /^STEP (136|137) /.test(k))),
   )
+  const drum = report.hits.filter(
+    (h) => h.pose.startsWith('machine M06') && [h.a, h.b].some((k) => /^STEP (14|15|141) /.test(k)),
+  )
+  if (drum.length) throw Error('Magazine housing interference ' + JSON.stringify(drum[0]))
   if (guide.length) throw Error('Pocket or shutter interference ' + JSON.stringify(guide[0]))
   if (shaft.length) throw Error('Quill interference ' + JSON.stringify(shaft[0]))
   if (unsafe.length) throw Error('Arm interference ' + JSON.stringify(unsafe[0]))

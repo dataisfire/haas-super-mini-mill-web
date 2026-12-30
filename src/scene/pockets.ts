@@ -5,6 +5,13 @@ import type { Controller } from '../cnc/controller'
 
 // Shallow volumes in workpiece space, at most 224 x 160 cells.
 // Pairwise transfers use free-surface height and cannot climb a dry wall.
+// Heights are in mm. A thin contact line resists spreading onto a dry
+// land. Water above a real ledge is free to fall. The coefficients are
+// visual estimates for a water-based flood coolant.
+export function filmTransfer(available: number, receiver: number, head: number, drop: number) {
+  const pin = drop > 0.12 ? 0 : receiver < 0.012 ? 0.052 : 0.006
+  return Math.min(available * 0.38, Math.max(0, head - pin) * 0.21)
+}
 export function pocketWater(parent: T.Group, stock: Stock) {
   const w = Math.min(224, Math.ceil(stock.blank.width)),
     h = Math.min(160, Math.ceil(stock.blank.depth))
@@ -87,7 +94,8 @@ export function pocketWater(parent: T.Group, stock: Stock) {
     const d = floor[i] + depth[i] - floor[j] - depth[j]
     const a = d > 0 ? i : j,
       b = d > 0 ? j : i
-    const v = Math.min(depth[a] * 0.38, Math.abs(d) * 0.21)
+    if (depth[a] <= 0) return
+    const v = filmTransfer(depth[a], depth[b], Math.abs(d), floor[a] - floor[b])
     depth[a] -= v
     if (floor[b] > -stock.height + 0.001) depth[b] += v
     else if (v > 0) drain(b, v, true)
@@ -126,11 +134,22 @@ export function pocketWater(parent: T.Group, stock: Stock) {
     active = false
     for (let i = 0; i < count; i++) {
       if (depth[i] > 0.002) active = true
-      pos.setY(i, floor[i] + depth[i] + 0.014 * Math.sin(time * 8 + i * 0.76))
+      // Raise the visible contact line against a pocket wall. This
+      // shading displacement never adds fluid to the volume solver.
+      const lip =
+        depth[i] > 0.06 &&
+        ((i % w && floor[i - 1] > floor[i] + depth[i]) ||
+          (i % w < w - 1 && floor[i + 1] > floor[i] + depth[i]) ||
+          (i >= w && floor[i - w] > floor[i] + depth[i]) ||
+          (i < count - w && floor[i + w] > floor[i] + depth[i]))
+      const wave = 0.017 * Math.sin(time * 8 + pos.getX(i) * 0.69) * Math.cos(time * 5 + pos.getZ(i) * 0.53)
+      pos.setY(i, floor[i] + depth[i] + (lip ? Math.min(0.12, depth[i] * 0.42) : 0) + wave)
       if (i < w || !(i % w) || Math.min(depth[i], depth[i - 1], depth[i - w], depth[i - w - 1]) < 0.07)
         continue
       // Cull steep discontinuities at a drain or freshly machined step.
-      if (Math.abs(pos.getY(i) - pos.getY(i - w - 1)) > 1.3) continue
+      const min = Math.min(pos.getY(i), pos.getY(i - 1), pos.getY(i - w), pos.getY(i - w - 1))
+      const max = Math.max(pos.getY(i), pos.getY(i - 1), pos.getY(i - w), pos.getY(i - w - 1))
+      if (max - min > 1.3) continue
       indices.setXYZ(used, i - w - 1, i - w, i - 1)
       indices.setXYZ(used + 3, i - 1, i - w, i)
       used += 6

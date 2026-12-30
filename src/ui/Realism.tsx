@@ -184,6 +184,7 @@ export function PhysicalService({ s, locked }: { s: Pendant; locked: boolean }) 
         <small>
           {Math.round(tank * 100)}% full · {fmt(s.utilities.filter, 1)}% filter blockage
         </small>
+        <small>Chip fragments recut since cleanup · {r.recuts}</small>
         <small>Surface residue {Math.round(r.soil * 100)}% · use Clear chips and coolant to clean.</small>
       </section>
       <section>
@@ -294,7 +295,7 @@ function PathExposure({ s }: { s: Pendant }) {
         <select disabled={running} value={width} onChange={(e) => setWidth(Number(e.target.value))}>
           {[480, 1280, 2560, 3840].map((w) => (
             <option key={w} value={w}>
-              {w} px
+              {w === 3840 ? '4K UHD · 3840 × 2160' : w + ' px'}
             </option>
           ))}
         </select>

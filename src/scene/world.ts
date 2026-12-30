@@ -156,6 +156,7 @@ export function createWorld(
         }
       }
       const active = particles(s, interval, inspecting)
+      s.realism.recuts = particles.recuts()
       if (inspectParticles)
         host.dataset.chips = JSON.stringify({
           ...particles.stats(),
@@ -264,6 +265,7 @@ export function createWorld(
       s.spindleAngle,
       s.spindleTravel,
       s.toolChange,
+      s.changerPhase,
       s.drumPosition,
       s.feedOverride,
       s.spindleOverride,
@@ -300,6 +302,7 @@ export function createWorld(
     s.cinematic = false
     automated = false
   })
+  let lastJaw = NaN
   let lastTip = 0
   let lastIdle = 0
   const lastWork = new T.Vector3()
@@ -597,7 +600,11 @@ export function createWorld(
     pressure = pump(pressure, s, interval)
     const hits = pressure > 0 ? jetImpacts(s, true) : []
     const draining = slots.update(effectStep(interval), s.cleanup)
-    const drying = work.update(s, hits)
+    const drying = work.update(s, hits, Math.min(0.12, interval))
+    if (drying && work.jaw.position.z !== lastJaw) {
+      dirty = true
+      lastJaw = work.jaw.position.z
+    }
     aging(s.realism)
     head.update(s)
     const flow = flood.update(s, interval, hits, view === 'top' && !!points, pressure)
@@ -642,6 +649,7 @@ export function createWorld(
         s.stock.revision,
         s.viseOpen,
         s.jawGap,
+        work.jaw.position.z,
         s.wheel,
         s.emergency,
         s.door,
@@ -651,6 +659,7 @@ export function createWorld(
         s.workProbeMounted,
         s.drumPosition,
         s.toolChange,
+        s.changerPhase,
         s.spindleAngle,
         auger.rotation.x,
       ].join()

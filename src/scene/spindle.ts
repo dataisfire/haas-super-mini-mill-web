@@ -153,10 +153,11 @@ function head(parent: T.Group) {
 
 // The cutaway retains the nose and shows the spindle axis without the
 // head sheet metal. The cartridge is schematic, not an internal CAD model.
-function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, base = r) {
+export const socketRadius = (height: number) => Math.max(12.5, 22.25 - (height * 7) / 48)
+function sleeve(section: boolean, g: T.Group, mat: T.Material, r: number, h: number, y: number, base = r) {
   const lo = y - h / 2,
     hi = y + h / 2
-  const bore = (v: number) => Math.max(12.5, 22.25 - (v * 7) / 48)
+  const bore = socketRadius
   const points = [
     [base, lo],
     [r, hi],
@@ -171,8 +172,26 @@ function sleeve(g: T.Group, mat: T.Material, r: number, h: number, y: number, ba
     new T.LatheGeometry(
       points.map(([x, y]) => new T.Vector2(x, y)),
       64,
+      section ? Math.PI / 2 : 0,
+      section ? Math.PI * 1.39 : Math.PI * 2,
     ),
   )
+  if (!section) return
+  // Close both cut faces of the nose with the same taper profile.
+  const face = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
+  for (const angle of [0, Math.PI * 1.39]) {
+    const shape = new T.ShapeGeometry(face)
+    if (angle) {
+      const idx = shape.index!
+      for (let i = 0; i < idx.count; i += 3) {
+        const first = idx.getX(i)
+        idx.setX(i, idx.getX(i + 2))
+        idx.setX(i + 2, first)
+      }
+      shape.computeVertexNormals()
+    }
+    mesh(g, m.satin, shape).rotation.y = -angle
+  }
 }
 export function cutawayCartridge(parent: T.Group) {
   const g = group(parent)
@@ -180,14 +199,15 @@ export function cutawayCartridge(parent: T.Group) {
   batch(g)
   return g
 }
-function nose(parent: T.Group) {
+function nose(parent: T.Group, section = false) {
   const g = group(parent)
   // Match the Rev 2 shaft and retaining ring below the flood assembly.
-  sleeve(g, m.cast, 66, 72, 64)
-  sleeve(g, m.steel, 65.8, 17, 19.5)
-  sleeve(g, m.chrome, 36.7, 11, 5.5)
+  sleeve(section, g, m.cast, 66, 72, 64)
+  sleeve(section, g, m.steel, 65.8, 17, 19.5)
+  sleeve(section, g, m.chrome, 36.7, 11, 5.5)
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI * (2 * i + 1)) / 6
+    if (section && Math.sin(a) > 0 && Math.cos(a) > -0.45) continue
     cylinder(g, m.gunmetal, 6, 3, Math.cos(a) * 54.6, 11.5, Math.sin(a) * 54.6, 6, 6)
   }
   batch(g)
@@ -221,6 +241,8 @@ export function spindle(parent: T.Group) {
   const housing = head(moving)
   const tipAssembly = group(moving)
   const fallback = nose(tipAssembly)
+  const exposedNose = nose(tipAssembly, true)
+  exposedNose.visible = false
   const offset = new T.Vector3(0, -CAD_DATUM.gaugeY, -CAD_DATUM.spindleZ)
   // Keep the standoffs and spindle. The flood ring includes its own
   // inlet elbow. Rev 2 body 92 and 125–135 belong to optional P-Cool.
@@ -237,8 +259,8 @@ export function spindle(parent: T.Group) {
   const spindleAxis = group(tipAssembly)
   // Opposed keyways at +/-X in ct40.json. Stay inside the narrow slot.
   for (const sign of [-1, 1]) {
-    box(spindleAxis, m.gunmetal, 6.6, 7, 14, sign * 27.8, -3.5, 0, 0.6)
-    cylinder(spindleAxis, m.black, 2.8, 0.5, sign * 27.8, -7.15, 0, 2.8, 6)
+    box(spindleAxis, m.gunmetal, 5.4, 7, 13.2, sign * 28.1, -3.5, 0, 0.6)
+    cylinder(spindleAxis, m.black, 2.55, 0.5, sign * 28.1, -7.25, 0, 2.55, 6)
   }
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cutawayCartridge(moving)
@@ -257,7 +279,8 @@ export function spindle(parent: T.Group) {
   function showSection(open: boolean) {
     housing.visible = !cadReady && !open
     cadHead.group.visible = nozzleNose.group.visible = spindleAxis.visible = trim.visible = cadReady && !open
-    fallback.visible = !cadReady || open
+    fallback.visible = !cadReady && !open
+    exposedNose.visible = open
     changer.shroud.visible = !open
     fittings.visible = !open
     inner.visible = open
@@ -308,9 +331,9 @@ export function spindle(parent: T.Group) {
       if (inner.visible) drive(-T.MathUtils.degToRad(s.spindleTravel))
       shaft.rotation.y = spindleAxis.rotation.y + (pose.carrying ? pose.turn : 0)
       incoming.rotation.y = pose.turn - Math.PI
-      const target = s.segment?.tool ?? s.modal.tool
+      const target = s.recovery?.target ?? s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
-      const unlock = toolEvents(s.toolChange).release
+      const unlock = toolEvents(s.changerPhase).release
       const growth = s.realism.applyGrowth ? s.realism.growth : 0
       const vibration = s.chatter * 0.21
       const angle = T.MathUtils.degToRad(s.spindleAngle) + s.elapsed * 51
@@ -327,7 +350,7 @@ export function spindle(parent: T.Group) {
           edge.position.y = -gauge * (1 - axial)
         }
       }
-      if (target && s.segment?.kind === 'atc') nextHolder(TOOLS[target - 1])
+      if (target && (s.recovery || s.segment?.kind === 'atc')) nextHolder(TOOLS[target - 1])
       const assigned = s.workProbeMounted || (s.probing && s.workCycle)
       const atSpindle = assigned && active === TOOLS.length
       const arriving = assigned && target === TOOLS.length && pose.carrying

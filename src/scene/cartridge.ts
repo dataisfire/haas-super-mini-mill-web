@@ -85,6 +85,14 @@ export function bearingSection(g: T.Group) {
   // The rear support carries the return connection.
   box(g, m.dark, 184, 150, 240, 0, 240, -217, 9)
 }
+// Tangent to the 45 degree underside of the measured pull-stud cap
+// (R5 at 90.9 to R7.5 at 93.4). Drop the stem before opening the balls.
+export function drawbarPose(release: number) {
+  const f = T.MathUtils.clamp(release, 0, 1)
+  const radial = T.MathUtils.smoothstep(f, 0.24, 0.92)
+  const lockHeight = 90.9 + 7.45 - 5 - Math.SQRT2 * 2.25
+  return { stem: -6 * f, ballY: lockHeight - 4 * f, radius: 7.45 + 2.55 * radial }
+}
 export function drawbarAssembly(parent: T.Group) {
   const g = group(parent)
   // Under the stem the open socket clears the head of the pull stud
@@ -119,14 +127,15 @@ export function drawbarAssembly(parent: T.Group) {
   batch(stop)
   return (release: number, spin: number, open: boolean) => {
     g.visible = springs.visible = stop.visible = open
-    g.position.y = -6 * release
+    const pose = drawbarPose(release)
+    g.position.y = pose.stem
     springs.scale.y = 1 - (6 * release) / 94.2
     springs.position.y = 147.8 + 2.2 * springs.scale.y
     for (const [i, b] of balls.entries()) {
       b.visible = open
       const a = (i * Math.PI) / 3 + spin,
-        r = 7.45 + 2.55 * release
-      b.position.set(r * Math.cos(a), 89.7 - 4 * release, r * Math.sin(a))
+        r = pose.radius
+      b.position.set(r * Math.cos(a), pose.ballY, r * Math.sin(a))
     }
   }
 }

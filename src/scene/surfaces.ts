@@ -260,7 +260,16 @@ export function surface<TMat extends T.MeshStandardMaterial>(
       max(vec2(.18),vec2(length(dFdx(coord)),length(dFdy(coord))));
     float mottle=texture2D(millGrain,finishUv/vec2(360.,340.)).g-.5;
     dampness=smoothstep(.01,.93,dampness*(1.16+mottle*.5)+.20*mottle*step(.001,dampness));
-    ${cut ? 'track=striation;' : ''}
+    ${
+      cut
+        ? `
+    float footprint=max(length(dFdx(coord)),length(dFdy(coord)));
+    track=striation*(1.-smoothstep(.25,1.6,footprint));
+    float toolArc=smoothstep(.08,.44,track);
+    diffuseColor.rgb*=1.+(toolArc*.15-track*.08)*(1.-dampness*.75);
+    `
+        : ''
+    }
     diffuseColor.rgb*=vec3(1.+.23*g+.045*mottle)*mix(vec3(1.),vec3(.70,.81,.87),dampness);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.83,.87),bubbles);
     vec2 drop=partUv*partSize*.28;
@@ -271,7 +280,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
     grain.gb+=gloss*(fract(drop)-.5)*26.;
     float seam = min(partSize.x*.5-abs(coord.x),partSize.y*.5-abs(coord.z));
     if(coord.y>-.1)diffuseColor.rgb*=1.+.22*(1.-smoothstep(.0,.38,seam));
-    roughnessFactor=clamp(roughnessFactor+g*.27+track*.092-dampness*.30+bubbles*.19,.11,.84);
+    roughnessFactor=clamp(roughnessFactor+g*.27+track*.165-dampness*.30+bubbles*.19,.11,.84);
     `
         : `
     diffuseColor.rgb*=1.+g*${brush ? '.21' : '.14'};
@@ -308,7 +317,7 @@ export function surface<TMat extends T.MeshStandardMaterial>(
         ? `metalnessFactor*=1.-.65*bubbles;
     normal=normalize(normal+vec3(-.54*slope,.0));
     vec2 toolSlope=vec2(dFdx(track),dFdy(track))/max(vec2(.3),vec2(length(dFdx(coord)),length(dFdy(coord))));
-    normal=normalize(normal+.067*vec3(toolSlope,0.));
+    normal=normalize(normal+.102*(1.-.7*dampness)*vec3(toolSlope,0.));
 `
         : ''
     }

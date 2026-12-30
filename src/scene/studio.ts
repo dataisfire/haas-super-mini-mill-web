@@ -74,6 +74,11 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
   const otherLamp = new T.PointLight(0xffffff, 270000, 1420, 2)
   otherLamp.position.set(572, 1500, -346)
   scene.add(otherLamp)
+  // Diffuse return from the front opening, directed at the table.
+  const bounce = new T.SpotLight(0xffefd9, 105000, 1450, 1.05, 0.88, 2)
+  bounce.position.set(105, 1320, 585)
+  bounce.target.position.set(0, 950, -100)
+  scene.add(bounce, bounce.target)
   const ground = new T.Mesh(
     new T.PlaneGeometry(14000, 14000),
     new T.ShadowMaterial({ opacity: 0.095, color: 0x24344a }),
@@ -123,16 +128,17 @@ export function studio(scene: T.Scene, renderer: T.WebGLRenderer, software: bool
     key.shadow.camera.updateProjectionMatrix()
     key.shadow.normalBias = close ? 0.14 : inside ? 0.38 : 0.85
     key.shadow.bias = close ? -0.000038 : inside ? -0.000115 : -0.0002
-    key.shadow.radius = close ? 2.2 : 2.8
+    key.shadow.radius = close ? 1.65 : inside ? 2.25 : 2.8
     if (inside) key.position.set(-3090, 3630, 2040)
     else key.position.set(-2250, 4770, 3030)
-    key.intensity = inside ? (lit ? 1.46 : 0.61) : 1.55
+    bounce.intensity = inside ? (lit ? 108000 : 28000) : 52000
+    key.intensity = inside ? (lit ? 1.65 : 0.61) : 1.55
     fill.intensity = inside ? (lit ? 0.34 : 0.22) : 0.46
     rim.intensity = inside ? (lit ? 0.78 : 0.28) : 1.15
     lamp.intensity = inside ? 350000 : 310000
     otherLamp.intensity = inside ? 410000 : 335000
     for (const light of lights) light.visible = lit
-    scene.environmentIntensity = (inside ? (lit ? 0.58 : 0.29) : 0.71) * (cinematic ? 1.22 : 1)
+    scene.environmentIntensity = (inside ? (lit ? 0.51 : 0.29) : 0.71) * (cinematic ? 1.22 : 1)
     key.shadow.needsUpdate = true
   }
   return {

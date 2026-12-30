@@ -36,7 +36,10 @@ const smooth = (a: number, b: number, t: number) => camLift((t - a) / (b - a))
 export function exchangePose(f: number) {
   const tip = smooth(0.13, 0.3, f) - smooth(0.85, 0.95, f)
   const engaged = smooth(0.3, 0.35, f) - smooth(0.79, 0.85, f)
-  const down = smooth(0.39, 0.48, f) - smooth(0.66, 0.75, f)
+  // The two-second preview in the UK ex-demo clip shows the new tool
+  // still below the nose. Use a slower initial return, retaining full
+  // extraction and zero endpoint speed. See docs/physical-v5.md.
+  const down = smooth(0.39, 0.48, f) - smooth(0.66, 0.75, f) ** 2
   const turn = Math.PI * smooth(0.48, 0.66, f)
   const angle = axisAngle + turn
   const x = reach * Math.cos(angle),
@@ -252,18 +255,20 @@ function doubleArm(parent: T.Group) {
 
 function drum(parent: T.Group) {
   const wheel = group(parent, pickupX, drumY, pickupZ)
-  const disk = group(wheel, -42, 0, 0)
+  // The magazine back plate runs outboard of the fixed drive casting.
+  // Preserve the MLD pickup center and support each pivot on a bridge.
+  const disk = group(wheel, -135, 0, 0)
   // Disk and hub layout from Eugene's magazine, fitted to our measured
   // pocket circle so the existing SMTC exchange lands on both tool axes.
   for (const [radius, depth, x, mat] of [
     [r - 55, 16, 92, m.ivory],
     [r - 114, 6, 103, m.satin],
-    [80, 70, 120, m.gunmetal],
-    [34, 30, 168, m.chrome],
+    [80, 30, 121, m.gunmetal],
+    [34, 12, 142, m.chrome],
   ] as const)
     cylinder(disk, mat, radius, depth, x, 0, 0, radius, 96).rotation.z = Math.PI / 2
-  for (const radius of [92, 161, 199, 254]) {
-    ring(disk, m.gunmetal, radius, 3, radius > 205 ? 101 : 106).rotation.y = Math.PI / 2
+  for (const radius of [92, 161, 199, 246]) {
+    ring(disk, m.gunmetal, radius, 2, radius > 210 ? 102.1 : 108.1).rotation.y = Math.PI / 2
   }
   const stations = Array.from({ length: SMM.pockets }, (_, i) => {
     const a = i * pitch
@@ -271,29 +276,34 @@ function drum(parent: T.Group) {
     socket.rotation.x = a
     // The carrier sits inboard of the circumference. A pair of narrow
     // hinge cheeks captures the pocket without filling its taper bore.
-    const bracket = group(disk, 42, socket.position.y, socket.position.z)
+    const bracket = group(disk, 135, socket.position.y, socket.position.z)
     bracket.rotation.x = a
-    box(bracket, m.steel, 15, 73, 30, 50, 35, 0, 3)
-    box(bracket, m.steel, 13, 16, 62, 49, 2, 0, 1.8)
+    box(bracket, m.steel, 42, 12, 20, -14, 61, 0, 2)
+    // Match both sloping inner faces, leaving a small assembly clearance.
+    const bridge = box(bracket, m.steel, 13, 10, 46.9, 0, 50, 0, 1.5).geometry
+    const edge = bridge.attributes.position
+    for (let j = 0; j < edge.count; j++) {
+      const z = edge.getZ(j)
+      edge.setZ(j, z - Math.sign(z) * edge.getY(j) * (6.125 / 57))
+    }
+    bridge.computeVertexNormals()
     // A bored ear on either side of the cup carries a short trunnion.
     const ear = new T.Shape()
-    ear.moveTo(0, -8)
-    ear.lineTo(42, -8)
-    ear.lineTo(42, 8)
-    ear.lineTo(0, 8)
-    ear.absarc(0, 0, 8, Math.PI / 2, (3 * Math.PI) / 2, false)
+    ear.moveTo(8, 0)
+    ear.lineTo(8, 57)
+    ear.lineTo(-8, 57)
+    ear.lineTo(-8, 0)
+    ear.absarc(0, 0, 8, Math.PI, 2 * Math.PI, false)
     const bore = new T.Path()
     bore.absarc(0, 0, 6.2, 0, Math.PI * 2, true)
     ear.holes.push(bore)
     for (const sign of [-1, 1]) {
-      mesh(
-        bracket,
-        m.gunmetal,
-        new T.ExtrudeGeometry(ear, { depth: 3.5, bevelEnabled: false, curveSegments: 12 }),
-        0,
-        0,
-        sign * 30.7 - 1.75,
-      )
+      // Taper the ears towards the hub as circumferential pitch decreases.
+      const cheek = new T.ExtrudeGeometry(ear, { depth: 3.5, bevelEnabled: false, curveSegments: 12 })
+      const p = cheek.attributes.position
+      for (let j = 0; j < p.count; j++) p.setZ(j, p.getZ(j) - sign * Math.max(0, p.getY(j) - 8) * 0.125)
+      cheek.computeVertexNormals()
+      mesh(bracket, m.gunmetal, cheek, 0, 0, sign * 30.7 - 1.75)
       cylinder(bracket, m.satin, 6, 4.5, 0, 0, sign * 30.5, 6, 24).rotation.x = Math.PI / 2
     }
     const pocket = group(socket)
@@ -394,8 +404,10 @@ function drum(parent: T.Group) {
     stored.add(extension)
     const bit = cylinder(stored, m.chrome, 1, 1, 0, -83, 0, 1, 12)
     const pos = group(disk, 100.5, -226 * Math.cos(a), -226 * Math.sin(a))
-    cylinder(disk, m.steel, 9, 9, 109, -184 * Math.cos(a), -184 * Math.sin(a), 9, 6).rotation.z = Math.PI / 2
-    cylinder(disk, m.carbon, 4, 2, 114, -184 * Math.cos(a), -184 * Math.sin(a), 4, 6).rotation.z = Math.PI / 2
+    cylinder(disk, m.steel, 9, 8, 110.1, -184 * Math.cos(a), -184 * Math.sin(a), 9, 6).rotation.z =
+      Math.PI / 2
+    cylinder(disk, m.carbon, 4, 2, 115.2, -184 * Math.cos(a), -184 * Math.sin(a), 4, 6).rotation.z =
+      Math.PI / 2
     pos.rotation.x = a
     pos.rotation.order = 'XYZ'
     const map = canvasMap(64, 48, (c) => {
@@ -433,14 +445,14 @@ export function sideMountChanger(parent: T.Group) {
   const { arm, quill, clamps } = doubleArm(parent)
   const marker = group(wheel)
   const indexLamp = new T.MeshBasicMaterial({ color: 0x059f8b })
-  const indicator = ring(marker, indexLamp, 19, 2.4, 67, -226, 0)
+  const indicator = ring(marker, indexLamp, 14, 1.8, -31.5, -226, 0)
   indicator.rotation.y = Math.PI / 2
   const probe = workSensor(wheel)
   const referenceModels = new Map<number, { tool: Tool; mesh: T.Group }>()
   return {
     shroud,
     update(s: Controller) {
-      const f = s.toolChange
+      const f = s.changerPhase
       const pose = exchangePose(f)
       for (const [i, gate] of gates.entries())
         gate.group.position.z = datum.z + (i === 0 ? -1 : 1) * 88 * pose.doors

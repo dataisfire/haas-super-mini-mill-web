@@ -23,8 +23,16 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
     linear = new Vector3(),
     sky = new Vector3()
   const sum = new Float32Array(width * height * 3)
-  const guide = new Uint32Array(width * height),
+  const guide = surfaces.length < 65535 ? new Uint16Array(width * height) : new Uint32Array(width * height),
     depth = new Float32Array(width * height)
+  // The tone curve saturates before linear 1.2. Reuse a small lookup
+  // table instead of evaluating a power function for each RGB sample.
+  const curve = new Uint8ClampedArray(16385)
+  for (let i = 0; i < curve.length; i++) {
+    const x = i / 8192
+    curve[i] = 255 * Math.pow(Math.min(1, (1.55 * x) / (0.65 + x)), 1 / 2.2)
+  }
+  const display = (v: number) => curve[Math.min(16384, Math.round(v * 8192))]
   const rnd = Math.random
   function unit() {
     const z = 2 * rnd() - 1,
@@ -32,8 +40,8 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
       r = Math.sqrt(1 - z * z)
     return jitter.set(Math.cos(a) * r, z, Math.sin(a) * r)
   }
-  function sample(x: number, y: number) {
-    guide[y * width + x] = 0
+  function sample(x: number, y: number, last: boolean) {
+    if (last) guide[y * width + x] = 0
     const d = ray.direction,
       o = ray.origin
     d.set((2 * (x + rnd())) / width - 1, 1 - (2 * (y + rnd())) / height, -1).applyMatrix4(inv)
@@ -51,7 +59,7 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
         linear.add(sky.set(0.82, 0.89, 0.96).multiply(weight).multiplyScalar(k))
         break
       }
-      if (i === 0) {
+      if (last && i === 0) {
         const index = y * width + x
         guide[index] = 1 + ids[hit.faceIndex!]
         depth[index] = hit.distance
@@ -110,11 +118,11 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
       let j = 0
       for (let y = row; y < end; y++)
         for (let x = 0; x < width; x++) {
-          const c = sample(x, y)
+          const c = sample(x, y, pass === samples)
           for (let k = 0; k < 3; k++) {
             const index = (y * width + x) * 3 + k
             const v = (sum[index] += c.getComponent(k)) / pass
-            pixels[j++] = 255 * Math.pow(Math.min(1, (1.55 * v) / (0.65 + v)), 1 / 2.2)
+            pixels[j++] = display(v)
           }
           pixels[j++] = 255
         }
@@ -149,7 +157,7 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
         }
         for (let k = 0; k < 3; k++) {
           const value = linear.getComponent(k) / (samples * total)
-          pixels[j++] = 255 * Math.pow(Math.min(1, (1.55 * value) / (0.65 + value)), 1 / 2.2)
+          pixels[j++] = display(value)
         }
         pixels[j++] = 255
       }

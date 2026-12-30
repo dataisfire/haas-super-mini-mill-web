@@ -359,3 +359,23 @@ test('Saved piles regain height and collapse after a buried chip is washed away'
   set.remove(0)
   assert.deepEqual(heights(), [0.15, 0.37])
 })
+
+test('The cutter splits a retained chip at the top of a pocket pile without cutting stock twice', () => {
+  const { s, advance, fx, chips } = rig()
+  s.stock = new Stock(s.stock.blank)
+  const floor = s.stock.top - 4
+  s.stock.heights.fill(-4)
+  s.stock.retainedChips = { table: Array.from({ length: 4 }, () => [1, floor, 0, 0, 1, 0, 1]).flat() }
+  Object.defineProperty(s, 'physical', { get: () => point(0, 0, -3.25) })
+  advance(1, 0)
+  s.actualRpm = 5000
+  advance(1, 0.001)
+  assert.equal(fx.recuts(), 1)
+  assert.ok(chips.n >= 2)
+  const halves = Array.from(chips.size.slice(0, chips.n)).filter((v) => Math.abs(v - Math.cbrt(0.5)) < 1e-5)
+  assert.equal(halves.length, 2)
+  assert.equal(s.stock.removed, 0)
+  s.cleanup++
+  advance(1, 0)
+  assert.equal(fx.recuts(), 0)
+})

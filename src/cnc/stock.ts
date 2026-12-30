@@ -673,7 +673,15 @@ export class Stock {
             len < EPS
               ? Math.cos(phase + Math.atan2(y, x) * Math.max(1, cutter.flutes))
               : 0.6 * Math.sin(phase / Math.max(cutter.flutes, 1) + radial * 3) + 0.4 * scallop
-          this.marks[i] = Math.round(100 * gain * (0.81 * Math.cos(phase) + 0.19 * runout))
+          // The exit side has a narrower burnished crest. The signed
+          // cross-track coordinate is constant along collinear blocks.
+          const across = len > EPS ? (x * dy - y * dx) / len : 0
+          const side = (rpm ?? 0) < 0 ? -1 : 1
+          const edge = Math.min(1, Math.abs(across) / Math.max(0.001, r))
+          const ridge = Math.pow(0.5 + 0.5 * Math.cos(phase), 4)
+          const flank = len > EPS ? Math.sin(phase) * Math.sign(across) * side : 0
+          const texture = 0.48 * Math.cos(phase) + 0.22 * runout + 0.2 * (ridge * 2 - 1) + 0.1 * flank
+          this.marks[i] = Math.round(100 * gain * texture * (0.85 + edge * 0.15))
         }
         if (tangent && !wall) this.putFace(i, intervals(this, i).slice())
         const layered = slot || this.layers.has(i)

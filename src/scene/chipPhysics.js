@@ -1018,6 +1018,7 @@ export function createChipPhysics(sc) {
     fixture,
     gap,
     setup,
+    recuts = 0,
     lastRemoved = 0,
     lastRev = -1,
     spawnAcc = 0,
@@ -1069,7 +1070,7 @@ export function createChipPhysics(sc) {
     Rn.n = 0
     lastRemoved = stock?.removed ?? 0
     lastRev = -1
-    spawnAcc = dropAcc = surfWet = jetIndex = 0
+    recuts = spawnAcc = dropAcc = surfWet = jetIndex = 0
     for (var k = 0; k < frames.length; k++) frames[k].rest.clear()
   }
 
@@ -1543,13 +1544,18 @@ export function createChipPhysics(sc) {
               tz += x * entrained
             }
           }
-          var vl = Math.sqrt(rx * rx + ry * ry + rz * rz) * 0.18
+          // Grazing hits carry a narrow sheet along the wall. Normal
+          // impacts spread further with speed and droplet diameter.
+          const speed = Math.hypot(rx, ry, rz)
+          const incidence = clamp(-vn / speed, 0, 1)
+          const fan = clamp(Math.sqrt(D.size[i]) * incidence, 0.08, 1)
+          var vl = speed * (0.05 + 0.16 * fan)
           // First-generation hard impacts break into a small spray fan.
           // The fine fraction (generation 3) cannot bounce or seed runoff.
           if (D.gen[i] === 0 && vn < -1400 && D.n < MAXD * 0.85) {
             for (let j = 0; j < 3; j++) {
               const lift = -vn * uni(0.08, 0.28)
-              const scatter = -vn * 0.25
+              const scatter = -vn * (0.12 + 0.26 * fan)
               addDrop(
                 hx,
                 hy,
@@ -1674,6 +1680,43 @@ export function createChipPhysics(sc) {
       var ddx = x - tx,
         ddz = z - tz,
         d = Math.sqrt(ddx * ddx + ddz * ddz)
+      // Test the top of the rendered bed before waking chips whose
+      // underlying support has just been cut away.
+      const bedY = R.m[j * 16 + 13]
+      const onPart = Math.abs(x) < hx && Math.abs(z) < hz && y > bot && y < top + 1
+      if (
+        onPart &&
+        spin &&
+        r > 0 &&
+        d < r &&
+        bedY >= tip - 0.15 &&
+        bedY < tip + len &&
+        R.s[j] > 0.48 &&
+        C.n + 2 <= MAXC
+      ) {
+        const size = R.s[j] * Math.cbrt(0.5)
+        const kick = clamp(vs * 0.33, 60, 4200)
+        const dx = d > 0.01 ? ddx / d : 1,
+          dz = d > 0.01 ? ddz / d : 0
+        const i = wake(fTable, j, -spin * dz * kick, 0.28 * kick, spin * dx * kick, 0)
+        if (i >= 0) {
+          recuts++
+          C.size[i] = size
+          C.py[i] += Math.max(0, bedY - y)
+          C.wet[i] = cool ? 1 : 0
+          addChip(
+            C.px[i],
+            C.py[i],
+            C.pz[i],
+            C.vx[i] + dx * kick * 0.37,
+            C.vy[i] * 1.35,
+            C.vz[i] + dz * kick * 0.37,
+            size,
+            C.wet[i],
+          )
+          continue
+        }
+      }
       if (
         revised &&
         x >= -hx &&
@@ -1714,6 +1757,15 @@ export function createChipPhysics(sc) {
         }
       }
       const sheltered = y < -0.5 || (Math.abs(Math.abs(z) - hz) < 3 && y < top - 3)
+      // A higher downstream lip traps a submerged particle. A strong
+      // direct jet can still lift it, and the upper layers rinse first.
+      if (!sheltered && cool && onPart && d < flushR && bedY < top - 0.4) {
+        const ux = d > 0.01 ? ddx / d : 1,
+          uz = d > 0.01 ? ddz / d : 0
+        const wall = Math.max(H(x + ux * 4, z + uz * 4), H(x + ux * 9, z + uz * 9)) - bedY
+        const direct = clamp(1 - d / (r + 14), 0, 1) * pressure
+        if (wall > 0 && rnd() > Math.exp(-wall / (0.5 + direct * 4))) continue
+      }
       if (!sheltered && cool && d < flushR && y > bot - 30 && rnd() < flushP) {
         // flood coolant flushes chips away from the cut
         var fs = uni(250, 850) * pressure,
@@ -1930,7 +1982,7 @@ export function createChipPhysics(sc) {
     }
     // Rebuild only the affected grids. A sliding jaw and sash need
     // transforms only. The telescoping screw cover changes length.
-    const gapNow = st.viseOpen ? st.jawGap : 0
+    const gapNow = sc.jaw?.position.z ?? (st.viseOpen ? st.jawGap : 0)
     const key = st.realism.nozzle.join(',')
     if (key !== aimKey && fHead.built) fHead.build()
     aimKey = key
@@ -2087,10 +2139,12 @@ export function createChipPhysics(sc) {
 
   update.runoff = (x, y, z) => addDrop(x, y, z, uni(-22, 22), -92, uni(-22, 22), 0.96, 2)
   update.blast = blast
+  update.recuts = () => recuts
   update.stats = function () {
     var rest = {}
     for (var k = 0; k < frames.length; k++) rest[frames[k].name] = frames[k].rest.n
     return {
+      recuts,
       mist,
       burst,
       wetTool,

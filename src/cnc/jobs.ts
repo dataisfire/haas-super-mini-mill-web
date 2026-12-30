@@ -335,6 +335,7 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.mountTurns.fill(1)
   s.supportsInstalled = true
   s.recovery = undefined
+  s.changerFault = 'none'
   s.viseOpen = false
   TOOLS.splice(0, TOOLS.length, ...v.tools)
   s.configuration++

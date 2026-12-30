@@ -1,3 +1,4 @@
+import { contactAreas } from './operations'
 import { spinDuring, orient, wrapAngle } from './motion'
 import { workIndex, workLabel, WORK_COUNT, WINDOW_SIDES, type WindowSide } from './machine'
 import { checkedProfile, tableProbe, type Twin } from './twin'
@@ -115,7 +116,7 @@ export class Controller {
     return fmt(value / this.unitScale, 1) + (this.inch ? ' ipm' : ' mm/min')
   }
   get canConfigure() {
-    return this.ok && !this.active && !this.jogDir && !this.jogLock && !this.modal.spindle
+    return this.ok && !this.recovery && !this.active && !this.jogDir && !this.jogLock && !this.modal.spindle
   }
   configureSpindle(rating: SpindleRating) {
     if (!this.canConfigure || (rating !== SMM.maxRpm && rating !== SMM.optionalRpm)) return false
@@ -190,8 +191,21 @@ export class Controller {
     this.changed()
     return true
   }
-  recovery?: { pocket: number; tool: number; phase: number }
-  recoverMagazine() {
+  recovery?: { pocket: number; tool: number; phase: number; target: number }
+  changerFault: 'none' | 'pocket' | 'home' = 'none'
+  get changerPhase() {
+    return this.recovery?.phase ?? this.toolChange
+  }
+  get changerInputs() {
+    const f = this.changerPhase
+    const stuck = this.changerFault === 'pocket'
+    return {
+      up: !stuck && (f <= 0.13 || f >= 0.95),
+      down: stuck || (f >= 0.3 && f <= 0.85),
+      home: this.changerFault !== 'home' && (f <= 0.3 || f >= 0.85),
+    }
+  }
+  recoverMagazine(step = false) {
     if (
       !this.powered ||
       this.emergency ||
@@ -208,6 +222,16 @@ export class Controller {
     if (!p) return this.inform('Tool changer indexed. No interrupted exchange.')
     if (this.modal.tool !== p.tool || this.activePocket !== p.pocket)
       return this.inform('Tool ownership changed. Inspect the pocket table.')
+    if (this.changerFault !== 'none')
+      return this.inform('Simulated sensor fault. Restore inputs in Workshop → Service.')
+    if (step) {
+      const earlier = [0.85, 0.75, 0.66, 0.48, 0.39, 0.3, 0.13].find((v) => v < p.phase - 1e-6)
+      if (earlier !== undefined) {
+        p.phase = earlier
+        this.inform('Simulation only. ENTER backs up one more stage.')
+        return true
+      }
+    }
     // The controller commits exchanges atomically at M06 completion. Return
     // to the last committed pocket instead of exchanging a second time.
     this.drumPosition = this.drumStart = this.drumTarget = this.activePocket - 1
@@ -445,7 +469,12 @@ export class Controller {
   }
   private clearRun() {
     if (this.toolChange > 0 && this.toolChange < 1)
-      this.recovery = { tool: this.modal.tool, pocket: this.activePocket, phase: this.toolChange }
+      this.recovery = {
+        tool: this.modal.tool,
+        pocket: this.activePocket,
+        phase: this.toolChange,
+        target: this.segment?.tool ?? 0,
+      }
     this.dynamics.finish('Interrupted')
     this.plan = null
     this.pendingMeasurements.length = 0
@@ -510,6 +539,7 @@ export class Controller {
   // Validate again on each action. The dialog can be opened even when
   // changing the setup is blocked, so it can explain what is preventing it.
   setupBlock(blank: Blank = this.stock.blank) {
+    if (this.recovery) return 'Interrupted M06. Press RECOVER.'
     if (this.workProbeMounted) return 'Change out the work probe first.'
     if (this.emergency) return 'Release the E-stop and press RESET.'
     if (!this.powered) return 'Power is off. Press POWER ON.'
@@ -541,7 +571,10 @@ export class Controller {
     )
   }
   toggleVise() {
-    if (this.viseOpen && this.seatingIssue) return this.inform(this.seatingIssue)
+    if (this.viseOpen) {
+      const reason = this.seatingIssue || contactAreas(this.stock).error
+      if (reason) return this.inform(reason)
+    }
     const reason = this.setupBlock()
     if (reason) return this.inform(reason)
     this.viseOpen = !this.viseOpen
@@ -626,6 +659,7 @@ export class Controller {
     this.recording = undefined
     this.stock = new Stock(DEFAULT_BLANK, this.stock.generation + 1)
     this.recovery = undefined
+    this.changerFault = 'none'
     this.supportsInstalled = true
     this.mountTurns.fill(1)
     this.viseOpen = false
@@ -1603,9 +1637,19 @@ export class Controller {
         complete: done,
       })
     }
+    // Split large ticks at the failed switch so a fast-forward cannot
+    // skip an alarm or commit the pocket transaction before recovery.
+    const trip =
+      segment.kind === 'atc' && !this.isGraphics
+        ? this.changerFault === 'pocket'
+          ? 0.13
+          : this.changerFault === 'home'
+            ? 0.85
+            : 1
+        : 1
     const used = Math.min(
       dt,
-      (1 - this.fraction) * duration,
+      Math.max(0, trip - this.fraction) * duration,
       track && segment.kind === 'feed' ? this.dynamics.stepLimit : Infinity,
     )
     this.elapsed += used
@@ -1623,6 +1667,15 @@ export class Controller {
         )
         this.spindleTravel += wrapAngle(this.spindleAngle - beforeAngle + 180) - 180
       } else this.rotateSpindle(used)
+    }
+    if (trip < 1 && this.fraction >= trip - 1e-9) {
+      this.fault(
+        this.changerFault === 'pocket'
+          ? '626 TOOL-POCKET SLIDE ERROR'
+          : '2066 TOOL CHANGER HOME POSITION FAULT',
+        this.line,
+      )
+      return used
     }
     const done = this.fraction >= 1 - 1e-9
     if (segment.kind === 'feed' || segment.kind === 'rapid') {

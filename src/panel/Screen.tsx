@@ -617,9 +617,15 @@ function PaneContent({ s }: Props) {
             ['Transfer', s.recovery ? Math.round(100 * s.recovery.phase) + '%' : 'HOME'],
             ['Spindle', 'T' + pad(s.modal.tool)],
             ['Pocket', 'P' + pad(s.activePocket) + ' · T' + pad(s.pockets[s.activePocket - 1])],
-            ['Access', s.accessOpen ? 'OPEN' : 'CLOSED'],
-            ['Air', fmt(s.utilities.air, 0) + ' psi'],
-            ['A', 'Recover last committed pair'],
+            [
+              'Pocket / arm',
+              (s.changerInputs.down ? 'DOWN' : s.changerInputs.up ? 'UP' : 'MOVING') +
+                ' / ' +
+                (s.changerInputs.home ? 'HOME' : 'OUT'),
+            ],
+            ['Access / air', (s.accessOpen ? 'OPEN' : 'CLOSED') + ' · ' + fmt(s.utilities.air, 0) + ' psi'],
+            ['A', 'Automatic recovery'],
+            [s.manualRecovery ? 'ENTER' : 'M', s.manualRecovery ? 'Reverse one stage' : 'Manual simulation'],
             ['E', 'Exit recovery'],
           ]}
         />
