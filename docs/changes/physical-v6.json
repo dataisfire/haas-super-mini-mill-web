@@ -1,0 +1,102 @@
+{
+  "before": "V5 · 66ee4ab",
+  "after": "PHYSICAL ACCURACY V6",
+  "rows": [
+    [
+      "Cage",
+      633,
+      218,
+      "Bearing cage",
+      "Brass retainers now surround the balls, which orbit as the spindle turns.",
+      124,
+      58,
+      {
+        "span": 465
+      }
+    ],
+    [
+      "Cage",
+      628,
+      381,
+      "Drawbar spring stack",
+      "The conical washers meet at alternating rims and compress together as the drawbar releases.",
+      94,
+      115,
+      {
+        "span": 590
+      }
+    ],
+    [
+      "Drive",
+      871,
+      387,
+      "Motor adjustment",
+      "Two mounting feet and an adjustment screw now sit alongside the motor pulley.",
+      74,
+      46,
+      {
+        "span": 346
+      }
+    ],
+    [
+      "Passes",
+      518,
+      576,
+      "Chip packing",
+      "The curls flatten on impact and pack more tightly as the pile deepens.",
+      185,
+      65,
+      {
+        "span": 554
+      }
+    ],
+    [
+      "Grip",
+      1020,
+      296,
+      "Jaw preload",
+      "The workholding panel now estimates grip, lift and shift for the selected preload.",
+      158,
+      105,
+      {
+        "span": 572
+      }
+    ],
+    [
+      "Service",
+      602,
+      283,
+      "Clamp feedback",
+      "The input row now shows whether the tool changer receives clamp confirmation.",
+      307,
+      28,
+      {
+        "span": 772
+      }
+    ],
+    [
+      "Recovery",
+      1111,
+      241,
+      "Recovery diagnostics",
+      "The pendant adds input status and the target tool to the recovery display.",
+      155,
+      91,
+      {
+        "span": 474
+      }
+    ],
+    [
+      "Path",
+      1067,
+      537,
+      "Adaptive tracing",
+      "The camera panel explains when the renderer can stop sampling stable pixels.",
+      159,
+      48,
+      {
+        "span": 486
+      }
+    ]
+  ]
+}

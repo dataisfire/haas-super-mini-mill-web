@@ -230,12 +230,13 @@ export function surface<TMat extends T.MeshStandardMaterial>(
       style === 'brushed'
         ? `
     float lay=texture2D(millGrain,finishUv/vec2(163.,38.)).r-.5;
-    g=.5*g+.9*lay;
+    float fine=texture2D(millGrain,finishUv/vec2(120.,12.)).r-.5;
+    g=.32*g+.8*lay+.53*fine;
     `
         : style === 'rubber'
           ? 'g*=.32;'
           : style === 'enamel'
-            ? 'g*=.38;'
+            ? 'g=g*.46+.34*(texture2D(millGrain,finishUv/vec2(23.,23.)).g-.5);'
             : ''
     }
     float dampness=0.;
@@ -299,7 +300,10 @@ export function surface<TMat extends T.MeshStandardMaterial>(
       style === 'cast'
         ? `
     float patina=texture2D(millGrain,finishUv/vec2(1500.,1470.)).g-.5;
-    diffuseColor.rgb*=1.+.077*patina;
+    float grime=millWear*clamp(.3+patina*1.6+grain.b*.38,0.,1.);
+    diffuseColor.rgb*=1.+.12*patina;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.113,.089),grime*.25);
+    roughnessFactor+=grime*.14;
     roughnessFactor=clamp(roughnessFactor+.09*patina,.24,.88);
     `
         : ''

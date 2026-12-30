@@ -34,20 +34,19 @@ const smooth = (a: number, b: number, t: number) => camLift((t - a) / (b - a))
 // A full cycle positions the pocket, tips it down, grips both tools, pulls
 // them out, exchanges, seats, releases and tips the return pocket back up.
 export function exchangePose(f: number) {
-  const tip = smooth(0.13, 0.3, f) - smooth(0.85, 0.95, f)
-  const engaged = smooth(0.3, 0.35, f) - smooth(0.79, 0.85, f)
-  // The two-second preview in the UK ex-demo clip shows the new tool
-  // still below the nose. Use a slower initial return, retaining full
-  // extraction and zero endpoint speed. See docs/physical-v5.md.
-  const down = smooth(0.39, 0.48, f) - smooth(0.66, 0.75, f) ** 2
-  const turn = Math.PI * smooth(0.48, 0.66, f)
+  // Approximate 62.04 s origin in the Haas UK demo. The arm approaches
+  // at 62.6, dwells on both tools, then pulls down around 63.3.
+  const tip = smooth(0.13, 0.2, f) - smooth(0.85, 0.95, f)
+  const engaged = smooth(0.2, 0.255, f) - smooth(0.79, 0.85, f)
+  const down = smooth(0.411, 0.48, f) - smooth(0.68, 0.75, f)
+  const turn = Math.PI * smooth(0.5, 0.66, f)
   const angle = axisAngle + turn
   const x = reach * Math.cos(angle),
     z = -reach * Math.sin(angle)
   return {
     tip: ((1 - tip) * Math.PI) / 2,
     turn,
-    latch: smooth(0.35, 0.365, f) - smooth(0.775, 0.79, f),
+    latch: smooth(0.255, 0.3, f) - smooth(0.775, 0.79, f),
     // Park fore/aft. A quarter turn relative to the diagonal exchange
     // axis puts the rear gripper inside the descending head cover.
     yaw: angle - (Math.PI / 2 + axisAngle) * (1 - engaged),
@@ -81,8 +80,9 @@ export const GRIPPER = {
 export function exchangePhase(f: number) {
   if (f <= 0 || f >= 1) return 'Ready'
   if (f < 0.13) return 'Index'
-  if (f < 0.3) return 'Pocket down'
-  if (f < 0.39) return 'Grip'
+  if (f < 0.2) return 'Pocket down'
+  if (f < 0.255) return 'Approach'
+  if (f < 0.411) return 'Grip'
   if (f < 0.48) return 'Extract'
   if (f < 0.66) return 'Exchange'
   if (f < 0.75) return 'Seat'

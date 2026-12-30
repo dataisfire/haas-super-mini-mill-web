@@ -1,4 +1,4 @@
-import { contactAreas } from './operations'
+import { contactAreas, viseLoad } from './operations'
 import { spinDuring, orient, wrapAngle } from './motion'
 import { workIndex, workLabel, WORK_COUNT, WINDOW_SIDES, type WindowSide } from './machine'
 import { checkedProfile, tableProbe, type Twin } from './twin'
@@ -175,6 +175,32 @@ export class Controller {
   cinematic = false
   configuration = 0
   stock = new Stock()
+  clampKN = 16
+  gripLoad = viseLoad(0, 0, 0, 0, 0, false)
+  private contactArea = 0
+  private contactHeight = 0
+  private seatStock() {
+    const { sides, grip } = contactAreas(this.stock)
+    this.contactArea = Math.min(...sides.map((a) => a.jaw))
+    this.contactHeight = grip
+    this.gripLoad = this.viseResponse(0)
+  }
+  private viseResponse(force: number) {
+    return viseLoad(
+      this.clampKN,
+      this.contactArea,
+      this.contactHeight,
+      this.stock.height - this.contactHeight,
+      force,
+      this.modal.coolant,
+    )
+  }
+  setPreload(kn: number) {
+    if (!this.viseOpen || !this.canConfigure || !Number.isFinite(kn) || kn < 0 || kn > 24) return false
+    this.clampKN = kn
+    this.changed()
+    return true
+  }
   mountTurns = [1, 1]
   supportsInstalled = true
   get seatingIssue() {
@@ -192,7 +218,7 @@ export class Controller {
     return true
   }
   recovery?: { pocket: number; tool: number; phase: number; target: number }
-  changerFault: 'none' | 'pocket' | 'home' = 'none'
+  changerFault: 'none' | 'pocket' | 'home' | 'clamp' = 'none'
   get changerPhase() {
     return this.recovery?.phase ?? this.toolChange
   }
@@ -201,8 +227,8 @@ export class Controller {
     const stuck = this.changerFault === 'pocket'
     return {
       up: !stuck && (f <= 0.13 || f >= 0.95),
-      down: stuck || (f >= 0.3 && f <= 0.85),
-      home: this.changerFault !== 'home' && (f <= 0.3 || f >= 0.85),
+      down: stuck || (f >= 0.2 && f <= 0.85),
+      home: this.changerFault !== 'home' && (f <= 0.2 || f >= 0.85),
     }
   }
   recoverMagazine(step = false) {
@@ -225,7 +251,7 @@ export class Controller {
     if (this.changerFault !== 'none')
       return this.inform('Simulated sensor fault. Restore inputs in Workshop → Service.')
     if (step) {
-      const earlier = [0.85, 0.75, 0.66, 0.48, 0.39, 0.3, 0.13].find((v) => v < p.phase - 1e-6)
+      const earlier = [0.85, 0.75, 0.66, 0.48, 0.39, 0.3, 0.255, 0.2, 0.13].find((v) => v < p.phase - 1e-6)
       if (earlier !== undefined) {
         p.phase = earlier
         this.inform('Simulation only. ENTER backs up one more stage.')
@@ -283,7 +309,7 @@ export class Controller {
     const delta = ((target - this.drumStart + 1.5 * count) % count) - count / 2
     this.drumPhase = Math.min(
       1,
-      Math.max(this.drumPhase + seconds / (0.14 + 0.016 * Math.abs(delta)), exchange / 0.13),
+      Math.max(this.drumPhase + seconds / (0.14 + 0.049 * Math.abs(delta)), exchange / 0.13),
     )
     const f = this.drumPhase
     this.drumPosition = (count + this.drumStart + delta * f * f * f * (10 + f * (6 * f - 15))) % count
@@ -315,6 +341,7 @@ export class Controller {
     tool: number
     wcs: number
     rpm: number
+    changer?: { phase: number; pocket: number; target: number; up: boolean; down: boolean; home: boolean }
   }[] = []
   private runName = ''
   holdReason = ''
@@ -500,6 +527,14 @@ export class Controller {
       wcs: this.modal.wcs,
       mode: this.mode,
       rpm: Math.round(this.actualRpm),
+      changer: this.toolChange
+        ? {
+            phase: this.toolChange,
+            pocket: this.activePocket,
+            target: this.segment?.tool ?? 0,
+            ...this.changerInputs,
+          }
+        : undefined,
     })
     this.history.length = Math.min(100, this.history.length)
     this.dynamics.finish('Alarm', message)
@@ -572,12 +607,14 @@ export class Controller {
   }
   toggleVise() {
     if (this.viseOpen) {
+      if (!this.clampKN) return this.inform('Set a simulated jaw preload before clamping.')
       const reason = this.seatingIssue || contactAreas(this.stock).error
       if (reason) return this.inform(reason)
     }
     const reason = this.setupBlock()
     if (reason) return this.inform(reason)
     this.viseOpen = !this.viseOpen
+    this.seatStock()
     this.jawGap = VISE.gap
     this.notice = ''
     this.changed()
@@ -602,6 +639,7 @@ export class Controller {
     if (reason) return this.inform(reason)
     if (!this.viseOpen) return this.inform('Open the vise first.')
     if (this.seatingIssue) return this.inform(this.seatingIssue)
+    if (!this.clampKN) return this.inform('Set a simulated jaw preload before clamping.')
     const replacement = new Stock(blank, this.stock.generation + 1)
     if (profile) {
       if (
@@ -620,6 +658,7 @@ export class Controller {
     replacement.twin = this.stock.twin
     replacement.fixture = this.stock.fixture
     this.stock = replacement
+    this.seatStock()
     this.dynamics.report = undefined
     this.viseOpen = false
     this.clearRun()
@@ -658,6 +697,8 @@ export class Controller {
     this.offsets = initialOffsets()
     this.recording = undefined
     this.stock = new Stock(DEFAULT_BLANK, this.stock.generation + 1)
+    this.clampKN = 16
+    this.seatStock()
     this.recovery = undefined
     this.changerFault = 'none'
     this.supportsInstalled = true
@@ -733,11 +774,13 @@ export class Controller {
     }
     this.changed()
   }
-  private canMove(graphics = false, home = false) {
+  private canMove(graphics = false, home = false, retract = false) {
     if (!this.powered || this.emergency || this.alarm) return false
     const issue = serviceIssue(this.utilities, this.modal.coolant)
     if (!graphics && issue) return this.fault(issue)
     if (!graphics && this.recovery) return this.inform('Interrupted M06. Press RECOVER.')
+    if (!graphics && this.gripLoad.slip && !retract)
+      return this.inform('Jog +Z and reseat the stock in Workholding.')
     if (!graphics && this.seatingIssue) return this.inform(this.seatingIssue)
     if (!graphics && this.viseOpen) return this.inform('Close the vise in Setup.')
     if (!home && !this.homed) return this.inform('Press POWER UP to home the axes.')
@@ -747,6 +790,7 @@ export class Controller {
   }
   private begin(plan: Plan, kind: Controller['runKind'], name = 'Program') {
     this.clearRun()
+    if (kind === 'program' || kind === 'mdi') this.seatStock()
     this.runName = kind === 'program' || kind === 'mdi' || kind === 'graphics' ? name : kind.toUpperCase()
     if (kind === 'program' || kind === 'mdi') this.dynamics.begin(name, this.stock.blank)
     if (this.recordRuns && (kind === 'program' || kind === 'mdi'))
@@ -911,7 +955,7 @@ export class Controller {
     if (this.mode !== 'JOG' || this.active) return this.inform('Select HANDLE JOG.')
     this.axis = axis
     this.handle = 'axis'
-    if (!this.canMove()) return false
+    if (!this.canMove(false, false, axis === 'z' && direction >= 0)) return false
     this.jogDir = direction
     this.jogDelay = this.jogLock ? 0 : 0.23
     const result = this.jog(this.jogStep * this.unitScale * direction)
@@ -925,7 +969,8 @@ export class Controller {
     this.changed()
   }
   jog(delta: number) {
-    if (this.mode !== 'JOG' || this.active || !this.canMove()) return false
+    if (this.mode !== 'JOG' || this.active || !this.canMove(false, false, this.axis === 'z' && delta > 0))
+      return false
     const a = this.axis
     const value = this.machine[a] + delta
     const end = clamp(value, -SMM.travel[a], 0)
@@ -981,6 +1026,8 @@ export class Controller {
       (to.z < this.machine.z || to.x !== this.machine.x || to.y !== this.machine.y)
     )
       return this.fault('Retract Z and change out the work probe.')
+    this.stock.bend = feed ? Math.min(0.25, this.dynamics.current.deflection) : 0
+    this.stock.vibration = feed ? this.chatter : 0
     this.stock.feedPerTooth =
       feed && this.rpm && this.modal.tool ? this.feed / this.rpm / TOOLS[this.modal.tool - 1].flutes : 0
     const result = this.stock.sweep(
@@ -1643,9 +1690,11 @@ export class Controller {
       segment.kind === 'atc' && !this.isGraphics
         ? this.changerFault === 'pocket'
           ? 0.13
-          : this.changerFault === 'home'
-            ? 0.85
-            : 1
+          : this.changerFault === 'clamp'
+            ? 0.775
+            : this.changerFault === 'home'
+              ? 0.85
+              : 1
         : 1
     const used = Math.min(
       dt,
@@ -1672,7 +1721,9 @@ export class Controller {
       this.fault(
         this.changerFault === 'pocket'
           ? '626 TOOL-POCKET SLIDE ERROR'
-          : '2066 TOOL CHANGER HOME POSITION FAULT',
+          : this.changerFault === 'clamp'
+            ? '134 TOOL CLAMP FAULT'
+            : '2066 TOOL CHANGER HOME POSITION FAULT',
         this.line,
       )
       return used
@@ -1706,6 +1757,16 @@ export class Controller {
         return 0
     }
     const failure = account(used, done)
+    if (track && !this.isGraphics) {
+      const axial = before.x === this.machine.x && before.y === this.machine.y
+      this.gripLoad = this.viseResponse(
+        segment.kind === 'feed' ? this.dynamics.current.force * (axial ? 0.06 / 0.65 : 1) : 0,
+      )
+      if (!failure && this.gripLoad.slip) {
+        this.fault('Simulated stock slip · Check jaw preload and reseat the stock.', this.line)
+        return 0
+      }
+    }
     if (failure) {
       this.fault(failure, this.line)
       return 0

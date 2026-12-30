@@ -225,6 +225,7 @@ export function snapshot(s: Pendant) {
   const { blank, heights, marks, removed, imported, layers } = s.stock
   return {
     blank,
+    clampKN: s.clampKN,
     operations: s.stock.operations,
     threads: s.stock.threads,
     chips: s.stock.sampleChips?.() ?? s.stock.retainedChips,
@@ -335,6 +336,8 @@ export function restoreJob(s: Pendant, v: ReturnType<typeof snapshot>) {
   s.mountTurns.fill(1)
   s.supportsInstalled = true
   s.recovery = undefined
+  s.clampKN = Number.isFinite(v.clampKN) && v.clampKN > 0 && v.clampKN <= 24 ? v.clampKN : 16
+  s.gripLoad = { ...s.gripLoad, slip: false, demand: 0, displacement: 0, lift: 0 }
   s.changerFault = 'none'
   s.viseOpen = false
   TOOLS.splice(0, TOOLS.length, ...v.tools)

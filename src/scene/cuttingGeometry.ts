@@ -25,18 +25,29 @@ export function chipCurl(material: import('../cnc/machine').Blank['material'] = 
       a = u * arc
     const r = 0.61 + 0.34 * u + 0.18 * (1 - 0.38 * u) * Math.cos(uv.getY(i) * Math.PI * 2)
     const cross = uv.getY(i) * 2 * Math.PI
+    const taper = 0.48 + 0.52 * Math.sin(Math.PI * u) ** 0.55
     if (material === 'brass')
-      p.setXYZ(i, (u - 0.5) * 1.12, 0.28 * Math.cos(cross), 0.13 * Math.sin(cross) + 0.15 * u * u)
+      p.setXYZ(
+        i,
+        (u - 0.5) * 1.12,
+        0.28 * taper * Math.cos(cross),
+        0.13 * taper * Math.sin(cross) + 0.15 * u * u,
+      )
     else if (material === 'stainless')
       p.setXYZ(
         i,
         (u - 0.5) * 4.6,
-        0.49 * Math.sin(2.1 * a) + 0.13 * Math.cos(cross),
+        0.49 * Math.sin(2.1 * a) + 0.18 * taper * Math.cos(cross),
         0.25 + 0.2 * Math.cos(2.1 * a) + 0.09 * Math.sin(cross),
       )
     else if (material === 'steel')
-      p.setXYZ(i, 0.82 * r * Math.cos(a * 1.22), 0.82 * r * Math.sin(a * 1.22), p.getZ(i) * 0.64 + 0.6 * u)
-    else p.setXYZ(i, r * Math.cos(a), r * Math.sin(a), p.getZ(i) * 0.68 + 0.36 * u * u)
+      p.setXYZ(
+        i,
+        0.82 * r * Math.cos(a * 1.22),
+        0.82 * r * Math.sin(a * 1.22),
+        p.getZ(i) * taper * 0.64 + 0.6 * u,
+      )
+    else p.setXYZ(i, r * Math.cos(a), r * Math.sin(a), p.getZ(i) * taper * 0.65 + 0.47 * u * u)
   }
   shape.computeVertexNormals()
   return shape

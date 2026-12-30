@@ -86,3 +86,9 @@ export interface ChipUpdate {
   }
 }
 export function createChipPhysics(scene: ChipScene): ChipUpdate
+export function packedHeight(n: number): number
+export function impactResponse(
+  alloy: Blank['material'],
+  speed: number,
+  wet: number,
+): { bounce: number; flatten: number }

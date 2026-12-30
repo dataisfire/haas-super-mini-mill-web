@@ -252,11 +252,11 @@ export function Scene({ s }: Props) {
     world.current?.measure(points)
   }, [points])
   const [a, b] = points ?? []
-  const exchange = s.toolChange
-  const changing = s.segment?.kind === 'atc' && !s.isGraphics
+  const exchange = s.changerPhase
+  const changing = !!s.recovery || (s.segment?.kind === 'atc' && !s.isGraphics)
   const parked = s.pockets[s.activePocket - 1]
   const pocket = changing && exchange >= 0.75 ? s.modal.tool : parked
-  const spindle = changing && exchange >= 0.75 ? (s.segment?.tool ?? 0) : s.modal.tool
+  const spindle = changing && exchange >= 0.75 ? (s.recovery?.target ?? s.segment?.tool ?? 0) : s.modal.tool
   const indexing = Math.abs(s.drumPosition - (s.activePocket - 1)) > 1e-4
   const phase = changing ? exchangePhase(exchange) : indexing ? 'Index' : 'Ready'
   const tag = (tool: number) => (tool ? 'T' + pad(tool) : 'Empty')
@@ -354,13 +354,15 @@ export function Scene({ s }: Props) {
           </strong>
           {changing && (
             <small>
-              {toolEvents(exchange).purge
-                ? 'Taper air on'
-                : toolEvents(exchange).orienting
-                  ? 'Orienting'
-                  : toolEvents(exchange).release > 0.5
-                    ? 'Drawbar open'
-                    : 'Clamped'}
+              {s.recovery
+                ? 'Recovery · ' + Math.round(exchange * 100) + '%'
+                : toolEvents(exchange).purge
+                  ? 'Taper air on'
+                  : toolEvents(exchange).orienting
+                    ? 'Orienting'
+                    : toolEvents(exchange).release > 0.5
+                      ? 'Drawbar open'
+                      : 'Clamped'}
             </small>
           )}
           {changing && <progress max="1" value={exchange} aria-label="Exchange progress" />}

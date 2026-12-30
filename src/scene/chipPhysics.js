@@ -332,6 +332,14 @@ TriGrid.prototype.cast = function (ox, oy, oz, dx, dy, dz, tmax) {
 // ---------------------------------------------------------------------------
 // Settled chips of one frame, drawn as instances parented to that frame.
 // ---------------------------------------------------------------------------
+// Reduced bed height per additional chip as a pile packs down.
+export const packedHeight = (n) =>
+  Math.min(3.6, 0.22 * Math.min(n, 3) + (0.22 * Math.max(0, n - 3)) / (1 + 0.046 * Math.max(0, n - 3)))
+export function impactResponse(alloy, speed, wet) {
+  const hard = alloy === 'steel' ? 1.18 : alloy === 'stainless' ? 1.09 : alloy === 'brass' ? 0.9 : 0.82
+  const crush = 1 / (1 + speed / (6400 * hard))
+  return { bounce: (0.34 - 0.29 * wet) * hard * crush, flatten: Math.max(0.52, crush) }
+}
 function RestSet(parent, cap, geo, mat) {
   var mesh = new three.InstancedMesh(geo, mat, cap)
   mesh.count = 0
@@ -349,6 +357,7 @@ function RestSet(parent, cap, geo, mat) {
   this.n = 0
   this.p = new Float32Array(cap * 3) // frame-local position
   this.nrm = new Float32Array(cap * 3) // frame-local surface normal
+  this.flat = new Float32Array(cap)
   this.s = new Float32Array(cap) // size
   this.dirty = false
 }
@@ -367,7 +376,7 @@ RestSet.prototype.stack = function (j) {
   this.cells.set(key, stack)
   this.keys[j] = key
   stack.push(j)
-  return Math.min(3.6, (stack.length - 1) * 0.22)
+  return packedHeight(stack.length - 1)
 }
 RestSet.prototype.remove = function (i) {
   this.changedFrom = Math.min(i, this.changedFrom)
@@ -376,9 +385,9 @@ RestSet.prototype.remove = function (i) {
     const stack = this.cells.get(key)
     const at = stack.indexOf(i)
     stack.splice(at, 1)
-    for (let k = at; k < stack.length && k < 17; k++) {
+    for (let k = at; k < stack.length && k < 38; k++) {
       const j = stack[k]
-      this.m[16 * j + 13] -= Math.min(3.6, (k + 1) * 0.22) - Math.min(3.6, k * 0.22)
+      this.m[16 * j + 13] -= packedHeight(k + 1) - packedHeight(k)
       this.changedFrom = Math.min(this.changedFrom, j)
     }
     if (!stack.length) this.cells.delete(key)
@@ -400,6 +409,7 @@ RestSet.prototype.remove = function (i) {
     q[i * 3] = q[last * 3]
     q[i * 3 + 1] = q[last * 3 + 1]
     q[i * 3 + 2] = q[last * 3 + 2]
+    this.flat[i] = this.flat[last]
     this.s[i] = this.s[last]
     for (var k = 0; k < 16; k++) m[i * 16 + k] = m[last * 16 + k]
   }
@@ -454,7 +464,7 @@ export function createChipPhysics(sc) {
   var Z = new Vector3(0, 0, 1)
 
   // Writes a chip instance matrix lying on a surface with normal n.
-  function flatMatrix(out, o, x, y, z, nx, ny, nz, size, spin, tilt) {
+  function flatMatrix(out, o, x, y, z, nx, ny, nz, size, spin, tilt, flat = 1) {
     _n.set(nx, ny, nz)
     _q.setFromUnitVectors(Z, _n)
     _q2.setFromAxisAngle(Z, spin)
@@ -466,7 +476,7 @@ export function createChipPhysics(sc) {
     }
     const lift = (0.15 + 0.45 * Math.abs(tilt)) * size
     _p.set(x + nx * lift, y + ny * lift, z + nz * lift)
-    _s.set(size, (0.78 + 0.2 * Math.cos(size * 8)) * size, size)
+    _s.set(size / Math.sqrt(flat), ((0.78 + 0.2 * Math.cos(size * 8)) * size) / Math.sqrt(flat), size * flat)
     _m.compose(_p, _q, _s)
     _m.toArray(out, o)
   }
@@ -833,6 +843,7 @@ export function createChipPhysics(sc) {
     ax: new Float32Array(MAXC),
     ay: new Float32Array(MAXC),
     az: new Float32Array(MAXC),
+    flat: new Float32Array(MAXC),
     age: new Float32Array(MAXC),
     n: 0,
   }
@@ -859,6 +870,7 @@ export function createChipPhysics(sc) {
     C.ct[i] = 10
     C.rest[i] = 0
     C.fr[i] = -1
+    C.flat[i] = 1
     C.size[i] = size
     C.wet[i] = wet
     C.wash[i] = 0
@@ -903,7 +915,21 @@ export function createChipPhysics(sc) {
     R.nrm[j * 3 + 2] = _v2.z
     R.s[j] = C.size[i]
     const pile = R.stack(j)
-    flatMatrix(R.m, j * 16, x, y + pile, z, _v2.x, _v2.y, _v2.z, C.size[i], C.spin[i], uni(-0.35, 0.35))
+    R.flat[j] = Math.max(0.45, C.flat[i] * (1 - pile * 0.09))
+    flatMatrix(
+      R.m,
+      j * 16,
+      x,
+      y + pile,
+      z,
+      _v2.x,
+      _v2.y,
+      _v2.z,
+      C.size[i],
+      C.spin[i],
+      uni(-0.35, 0.35),
+      R.flat[j],
+    )
     R.mesh.count = R.n
     R.dirty = true
     removeChip(i)
@@ -921,6 +947,7 @@ export function createChipPhysics(sc) {
     C.nz[i] = _v2.z
     C.ct[i] = 0
     C.fr[i] = F.index
+    C.flat[i] = R.flat[j] || 1
     C.wash[i] = wash || 0
     // lift slightly off the surface so the first cast sees it
     C.px[i] += C.nx[i] * 0.3
@@ -1402,8 +1429,9 @@ export function createChipPhysics(sc) {
           var vt = Math.sqrt(tx * tx + ty * ty + tz * tz)
           var jn = -vn
           // Flattened curls lose more rebound energy on a fast normal impact.
-          const crush = 1 / (1 + jn / 6400)
-          var e = lerp(0.34, 0.05, w) * uni(0.55, 1.45) * crush
+          const response = impactResponse(alloy, jn, w)
+          C.flat[i] = Math.min(C.flat[i], response.flatten)
+          var e = response.bounce * uni(0.55, 1.45)
           var mu = washing ? 0.12 : lerp(0.42, 0.68, w)
           var cap = lerp(40, 480, w)
           var out = e * jn
@@ -1869,13 +1897,19 @@ export function createChipPhysics(sc) {
           C.size[i],
           C.spin[i],
           0,
+          C.flat[i],
         )
       } else {
         _a.set(C.ax[i], C.ay[i], C.az[i])
         _q.setFromAxisAngle(_a, C.spin[i])
         _p.set(C.px[i], C.py[i], C.pz[i])
         const size = C.size[i]
-        _s.set(size, (0.78 + 0.2 * Math.cos(size * 8)) * size, size)
+        const flat = C.flat[i]
+        _s.set(
+          size / Math.sqrt(flat),
+          ((0.78 + 0.2 * Math.cos(size * 8)) * size) / Math.sqrt(flat),
+          size * flat,
+        )
         _m.compose(_p, _q, _s)
         _m.toArray(_mtx, i * 16)
       }
@@ -2028,6 +2062,7 @@ export function createChipPhysics(sc) {
           const j = r.n++
           r.p.set(data.slice(k, k + 3), j * 3)
           r.nrm.set(data.slice(k + 3, k + 6), j * 3)
+          r.flat[j] = 1
           r.s[j] = data[k + 6]
           flatMatrix(r.m, j * 16, ...data.slice(k, k + 7), j * 2.4, 0)
           r.m[j * 16 + 13] += r.stack(j)

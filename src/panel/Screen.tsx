@@ -615,13 +615,20 @@ function PaneContent({ s }: Props) {
           rows={[
             ['State', s.recovery ? 'INTERRUPTED M06' : 'INDEXED'],
             ['Transfer', s.recovery ? Math.round(100 * s.recovery.phase) + '%' : 'HOME'],
-            ['Spindle', 'T' + pad(s.modal.tool)],
+            [
+              'Spindle / target',
+              'T' + pad(s.modal.tool) + (s.recovery ? ' → T' + pad(s.recovery.target) : ''),
+            ],
             ['Pocket', 'P' + pad(s.activePocket) + ' · T' + pad(s.pockets[s.activePocket - 1])],
             [
               'Pocket / arm',
               (s.changerInputs.down ? 'DOWN' : s.changerInputs.up ? 'UP' : 'MOVING') +
                 ' / ' +
                 (s.changerInputs.home ? 'HOME' : 'OUT'),
+            ],
+            [
+              s.changerFault === 'none' ? 'Inputs' : 'Check input',
+              s.changerFault === 'none' ? 'NORMAL' : s.changerFault.toUpperCase(),
             ],
             ['Access / air', (s.accessOpen ? 'OPEN' : 'CLOSED') + ' · ' + fmt(s.utilities.air, 0) + ' psi'],
             ['A', 'Automatic recovery'],

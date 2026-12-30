@@ -26,8 +26,27 @@ function geometry(s: Solid) {
 }
 // Use one shared geometry per solid. Never batch these indexed meshes into the machine.
 const body = geometry(cad.body),
-  nut = geometry(cad.nut),
+  nut = fitNut(geometry(cad.nut)),
   stud = geometry(cad.stud)
+// Matched Ø40 CAD envelopes have different angular tessellations. Use
+// a circumscribed inner polygon so their flats cannot cut into the shaft.
+function fitNut(g: T.BufferGeometry) {
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      r = Math.hypot(x, z)
+    if (
+      Math.abs(r - 20) < 0.002 &&
+      (Math.abs(p.getY(i) + 39.5) < 0.01 || Math.abs(p.getY(i) + 55.4) < 0.01)
+    ) {
+      const k = 20.04 / r
+      p.setXYZ(i, x * k, p.getY(i), z * k)
+    }
+  }
+  g.computeVertexNormals()
+  return g
+}
 const faces = new Map<number, T.BufferGeometry>()
 function face(radius: number) {
   if (!faces.has(radius)) {
@@ -37,9 +56,11 @@ function face(radius: number) {
       const x = p.getX(i),
         z = p.getZ(i),
         r = Math.hypot(x, z)
-      const newR = radius + ((13.5 - radius) * (r - 5.2625)) / (13.5 - 5.2625)
+      const bore = radius / Math.cos(Math.PI / 36) + 0.012
+      const newR = bore + ((13.5 - bore) * (r - 5.2625)) / (13.5 - 5.2625)
       p.setXYZ(i, (x * newR) / r, p.getY(i), (z * newR) / r)
     }
+    g.computeVertexNormals()
     faces.set(radius, g)
   }
   return faces.get(radius)!
@@ -55,6 +76,9 @@ export function holder(g: T.Group) {
   const outer = mesh(g, m.gunmetal, nut)
   mesh(g, m.chrome, stud)
   const collet = mesh(g, m.satin, face(6))
+  shell.name = 'CT40 holder body'
+  outer.name = 'Collet nut'
+  collet.name = 'Collet face'
   return (tool: Tool) => {
     if (prior !== tool) {
       if (custom) {

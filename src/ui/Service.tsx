@@ -39,12 +39,13 @@ export function Service({ s }: { s: Pendant }) {
           >
             <option value="none">Normal</option>
             <option value="pocket">Pocket down stuck · 626</option>
+            <option value="clamp">Clamp confirmation missing · 134</option>
             <option value="home">Arm home missing · 2066</option>
           </select>
         </label>
         <p>
           Pocket up {Number(s.changerInputs.up)} · Pocket down {Number(s.changerInputs.down)} · Arm home{' '}
-          {Number(s.changerInputs.home)}
+          {Number(s.changerInputs.home)} · Clamp feedback {s.changerFault === 'clamp' ? 'missing' : 'normal'}
         </p>
         <p>
           Try an M06 in the simulator. Restore Normal, press RESET and open RECOVER. A restores the last tool

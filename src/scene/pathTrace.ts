@@ -12,6 +12,7 @@ export type FrozenScene = {
   width: number
   height: number
   samples: number
+  band?: [number, number]
 }
 
 // Snapshot once. A long exposure can then run independently of the controller.
@@ -103,22 +104,71 @@ export function launchTrace(
   canvas.width = data.width
   canvas.height = data.height
   const ctx = canvas.getContext('2d')!
-  const worker = new TraceWorker()
-  worker.onmessage = ({ data: d }) => {
-    ctx.putImageData(new ImageData(new Uint8ClampedArray(d.pixels), canvas.width), 0, d.y)
-    const done = d.sample === data.samples && d.end === canvas.height
-    report(
-      d.filter && !done
-        ? 'Filtering · ' + Math.round((d.end * 100) / canvas.height) + '%'
-        : 'Pass ' + d.sample + ' / ' + data.samples + ' · ' + Math.round((d.end * 100) / canvas.height) + '%',
-      done,
-    )
-    if (done) worker.terminate()
+  // Split large stills into horizontal bands. Each worker owns a narrow
+  // halo for the filter. Keep a single BVH on memory-constrained devices.
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4
+  const bands =
+    data.width >= 1280 &&
+    navigator.hardwareConcurrency >= 6 &&
+    memory >= 4 &&
+    data.points.byteLength < 96 * 1024 * 1024
+      ? 2
+      : 1
+  const workers: Worker[] = []
+  const progress = Array<number>(bands).fill(0)
+  const saved = Array<number>(bands).fill(0)
+  let closed = false
+  const terminate = () => {
+    closed = true
+    for (const w of workers) w.terminate()
   }
-  worker.onerror = () => {
-    worker.terminate()
-    report('Render failed. Try a smaller image.', true)
+  try {
+    for (let i = 0; i < bands; i++) {
+      const worker = new TraceWorker()
+      workers.push(worker)
+      const lo = Math.floor((i * data.height) / bands),
+        hi = Math.floor(((i + 1) * data.height) / bands)
+      worker.onmessage = ({ data: d }) => {
+        if (closed) return
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(d.pixels), canvas.width), 0, d.y)
+        progress[i] = (d.filter ? data.samples : d.sample - 1) * (hi - lo) + d.end - lo
+        saved[i] = d.saved
+        const rows = progress.reduce((a, b) => a + b, 0)
+        const done = rows === data.height * (data.samples + 1)
+        const skip = saved.reduce((a, b) => a + b, 0)
+        report(
+          done
+            ? 'Pass ' +
+                data.samples +
+                ' / ' +
+                data.samples +
+                ' · 100% · ' +
+                bands +
+                ' worker' +
+                (bands > 1 ? 's' : '') +
+                (skip
+                  ? ' · ' +
+                    Math.round((skip * 100) / (data.width * data.height * data.samples)) +
+                    '% rays saved'
+                  : '')
+            : 'Tracing and filtering · ' +
+                Math.floor((100 * rows) / (data.height * (data.samples + 1))) +
+                '%',
+          done,
+        )
+        if (done) terminate()
+      }
+      worker.onerror = () => {
+        if (!closed) {
+          terminate()
+          report('Render failed. Try a smaller image.', true)
+        }
+      }
+      worker.postMessage({ ...data, band: [lo, hi] }, i === bands - 1 ? [data.points.buffer] : [])
+    }
+  } catch (err) {
+    terminate()
+    throw err
   }
-  worker.postMessage(data, [data.points.buffer])
-  return worker
+  return { terminate }
 }

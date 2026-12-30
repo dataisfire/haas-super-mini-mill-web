@@ -1,6 +1,6 @@
 import { swivelHardware } from './swivel'
 import { beltDrive } from './belt'
-import { bearingSection, drawbarAssembly } from './cartridge'
+import { bearingSection, bearingCages, drawbarAssembly } from './cartridge'
 import { energyChain } from './carrier'
 import { fluteCap } from './cuttingGeometry'
 import { floodHardware, floodFittings } from './floodHardware'
@@ -265,6 +265,7 @@ export function spindle(parent: T.Group) {
   const spindleBore = cadAssembly(spindleAxis, (_, i) => i === 117, offset)
   const inner = cutawayCartridge(moving)
   const drive = beltDrive(inner)
+  const bearings = bearingCages(inner)
   let cadReady = false
   const sections = [cadHead, nozzleNose, spindleBore]
   Promise.all(sections.map(({ ready }) => ready))
@@ -328,14 +329,18 @@ export function spindle(parent: T.Group) {
       ways(s.machine.z)
       chain(s.machine.z, moving.visible && !inner.visible)
       spindleAxis.rotation.y = -T.MathUtils.degToRad(s.spindleAngle)
-      if (inner.visible) drive(-T.MathUtils.degToRad(s.spindleTravel))
+      if (inner.visible) {
+        const travel = -T.MathUtils.degToRad(s.spindleTravel)
+        drive(travel)
+        bearings(travel)
+      }
       shaft.rotation.y = spindleAxis.rotation.y + (pose.carrying ? pose.turn : 0)
       incoming.rotation.y = pose.turn - Math.PI
       const target = s.recovery?.target ?? s.segment?.tool ?? s.modal.tool
       const active = pose.swapped ? target : s.modal.tool
       const unlock = toolEvents(s.changerPhase).release
       const growth = s.realism.applyGrowth ? s.realism.growth : 0
-      const vibration = s.chatter * 0.21
+      const vibration = s.chatter * 0.055
       const angle = T.MathUtils.degToRad(s.spindleAngle) + s.elapsed * 51
       drawbar(unlock, spindleAxis.rotation.y, inner.visible)
       if (active) {
@@ -370,7 +375,7 @@ export function spindle(parent: T.Group) {
       if (pose.carrying) {
         shaft.position.copy(pose.outgoing).sub(moving.position)
         incoming.position.copy(pose.incoming).sub(moving.position)
-      } else shaft.position.set(vibration * Math.sin(angle), 0, vibration * Math.cos(angle * 1.19))
+      } else shaft.position.set(0, 0, 0)
       probe.g.position.copy(arriving ? incoming.position : shaft.position)
       bits.forEach((bit, i) => {
         if (fitted[i] !== TOOLS[i]) {
@@ -392,6 +397,10 @@ export function spindle(parent: T.Group) {
           bit.scale.x = bit.scale.z = 1 - Math.floor(state.used * 80) / 1000 / tool.diameter
           bit.scale.y = ratio
           bit.position.y = -gauge * (1 - ratio)
+          // Bend about the collet, never translate the taper out of its socket.
+          const deflect = !carried && s.stock.cutting ? Math.min(0.25, s.dynamics.current.deflection) : 0
+          bit.rotation.z = Math.atan2(deflect + vibration * Math.sin(angle), Math.max(1, tool.length - gauge))
+          bit.position.x = -gauge * Math.sin(bit.rotation.z)
         }
         const parent = carried ? incoming : shaft
         if (bit.parent !== parent) parent.add(bit)

@@ -94,6 +94,10 @@ m.glass.onBeforeCompile = (shader) => {
   float fresnel=.041+.959*pow(angle,5.);
   // Approximate a longer path through tinted glazing at grazing angles.
   outgoingLight*=exp(-vec3(.105,.036,.019)*angle);
+  // Broad reflection of the overhead strips fades at normal incidence.
+  vec3 reflected=reflect(-normalize(vViewPosition),normal);
+  float strip=1.-smoothstep(.016,.044,abs(abs(reflected.y)-.48));
+  outgoingLight+=vec3(.74,.86,1.)*strip*(.032+.21*fresnel);
   diffuseColor.a+=.43*fresnel;
   #include <opaque_fragment>
  `,

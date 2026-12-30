@@ -22,20 +22,37 @@ export function beltDrive(root: T.Group) {
   const drive = group(root, 0, 388, 0)
   drive.name = 'Direct drive belt and orientation sensor'
   const housing = group(drive)
-  cylinder(housing, m.gunmetal, 102, 24, 0, -83, 0, 102, 48)
+  cylinder(housing, m.gunmetal, 96, 24, 0, -83, 0, 96, 48)
   cylinder(housing, m.steel, 40, 42, 0, -50, 0, 40, 48)
-  cylinder(housing, m.steel, 36, 30, 0, 44, -centers)
-  cylinder(housing, m.carbon, 91, 288, 0, 203, -centers, 91, 48)
-  for (let i = 0; i < 11; i++) cylinder(housing, m.cast, 95, 5, 0, 76 + i * 24, -centers, 95, 48)
+  cylinder(housing, m.steel, 26, 30, 0, 44, -centers)
+  let base = 59
+  for (let i = 0; i <= 11; i++) {
+    const top = i === 11 ? 347 : 73.5 + i * 24
+    cylinder(housing, m.carbon, 91, top - base, 0, (base + top) / 2, -centers, 91, 48)
+    if (i !== 11) cylinder(housing, m.cast, 95, 5, 0, top + 2.5, -centers, 95, 48)
+    base = top + 5
+  }
   cylinder(housing, m.gunmetal, 92, 15, 0, 354.5, -centers, 92, 48)
   cylinder(housing, m.satin, 77, 16, 0, 370, -centers, 77, 48)
   // Return housing and fixed pickup with a gap to the timing flag.
   cylinder(housing, m.steel, 26, 43, 0, 50.5)
   cylinder(housing, m.cast, 68, 152, 0, 148, 0, 68, 48)
-  box(housing, m.dark, 212, 273, 86, 0, -79, -334, 5)
-  box(housing, m.cast, 150, 12, 90, 0, 51, -300, 4)
+  box(housing, m.dark, 212, 117, 86, 0, -13.5, -334, 5)
+  box(housing, m.cast, 150, 12, 80, 0, 51, -309, 4)
   box(housing, m.gunmetal, 15, 16, 13, 0, 64, 67, 2)
   cylinder(housing, m.brass, 4.5, 10, 0, 51, 67)
+  // Paired sliding motor feet with take-up screws, outside both runs.
+  for (const sign of [-1, 1]) {
+    const x = sign * 84
+    box(housing, m.cast, 18, 14, 137, x, 52, -225, 2)
+    box(housing, m.steel, 17, 12, 72, x, 39, -234, 1)
+    box(housing, m.cast, 17, 20, 12, x, 35, -168, 1)
+    // Only the exposed lengths of the screw project from the tapped stop.
+    cylinder(housing, m.satin, 3.7, 24, x, 36, -186).rotation.x = Math.PI / 2
+    cylinder(housing, m.satin, 3.7, 7.5, x, 36, -158.25).rotation.x = Math.PI / 2
+    cylinder(housing, m.brass, 6.5, 6, x, 36, -151.5, 6.5, 6).rotation.x = Math.PI / 2
+    for (const z of [-208, -252]) cylinder(housing, m.gunmetal, 6, 6, x, 30, z, 6, 6)
+  }
   // Belt has a constant cross section along a pair of straight runs and arcs.
   const outline = new T.Shape()
   for (const [r, hole] of [

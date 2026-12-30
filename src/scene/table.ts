@@ -527,6 +527,7 @@ export function table(parent: T.Group, stock: Stock) {
   const ways = tableWays(parent, cross)
   batch(saddle)
   batch(body)
+  contact(slide, 178, 435, 0, 0.34, 74, 0.54, 0.18)
   contact(slide, 201, 478, 0, 0.3, 74, 0.67, 0.33)
   for (const x of VISE.mountCenters) contact(slide, 65, 85, x, 0.28, 0, 0.58, 0.45)
   const setterShadow = group(slide)
@@ -565,7 +566,9 @@ export function table(parent: T.Group, stock: Stock) {
       cross.position.z = s.machine.y - TABLE_CENTER.y
       slide.position.x = TABLE_CENTER.x - s.machine.x
       ways(slide.position.x, cross.position.z)
-      part.position.x = s.stock.blank.shift ?? 0
+      const loaded = !s.viseOpen && (s.stock.cutting || s.gripLoad.slip)
+      part.position.x = (s.stock.blank.shift ?? 0) + (loaded ? Math.min(0.25, s.gripLoad.displacement) : 0)
+      part.position.y = loaded ? Math.min(0.1, s.gripLoad.lift) : 0
       part.position.z = -(s.stock.origin.y - TABLE_CENTER.y)
       if (fitted !== s.stock.fixture) {
         fitted = s.stock.fixture

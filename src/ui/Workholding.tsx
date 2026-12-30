@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Pendant } from '../panel/pendant'
-import { contactAreas, remount, reorient, turns, type Turn } from '../cnc/operations'
+import { viseLoad, contactAreas, remount, reorient, turns, type Turn } from '../cnc/operations'
 import { blankError } from '../cnc/stock'
 import { clamp, fmt, VISE } from '../cnc/machine'
 
@@ -31,6 +31,14 @@ export function Workholding({ s }: { s: Pendant }) {
   const area = useMemo(
     () => (reason ? undefined : contactAreas(part, setup)),
     [part, parallel, shift, liner, inset, relief, reason],
+  )
+  const load = viseLoad(
+    s.clampKN,
+    area ? Math.min(...area.sides.map((a) => a.jaw)) : 0,
+    area?.grip ?? 0,
+    part.height - (area?.grip ?? 0),
+    s.gripLoad.demand / 0.65,
+    s.modal.coolant,
   )
   const gap = s.viseOpen ? s.jawGap : 0
   const max = Math.min(40, width / 2 - 5)
@@ -186,6 +194,24 @@ export function Workholding({ s }: { s: Pendant }) {
               ? 'Clearance ' + fmt(gap, 1) + ' mm · ' + fmt(gap / 5, 2) + ' estimated turns to contact'
               : 'Stock against fixed jaw'}
           </small>
+          <label>
+            Simulated preload · {s.clampKN} kN
+            <input
+              aria-label="Simulated preload"
+              type="range"
+              min="0"
+              max="24"
+              step=".5"
+              value={s.clampKN}
+              disabled={!s.viseOpen || !s.canConfigure}
+              onChange={(e) => s.setPreload(+e.target.value)}
+            />
+          </label>
+          <small>
+            {s.viseOpen ? 'Predicted' : 'Estimated'} grip · {fmt(load.capacity, 0)} N ·{' '}
+            {fmt(s.gripLoad.lift * 1000, 1)} µm lift · {fmt(s.gripLoad.displacement * 1000, 1)} µm shift
+          </small>
+          <small>Simulation only. Open jaws to change preload.</small>
           <strong>Vise mounting · middle slot</strong>
           {s.mountTurns.map((v, i) => (
             <button key={i} disabled={!s.viseOpen || !!s.setupBlock()} onClick={() => s.adjustMount(i)}>

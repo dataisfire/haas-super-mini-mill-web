@@ -22,9 +22,16 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
     light = new Vector3(),
     linear = new Vector3(),
     sky = new Vector3()
-  const sum = new Float32Array(width * height * 3)
-  const guide = surfaces.length < 65535 ? new Uint16Array(width * height) : new Uint32Array(width * height),
-    depth = new Float32Array(width * height)
+  const [lo, hi] = data.band ?? [0, height]
+  const radius = samples >= 16 ? 1 : 2
+  const start = Math.max(0, lo - radius),
+    stop = Math.min(height, hi + radius)
+  const count = width * (stop - start)
+  const sum = new Float32Array(count * 3)
+  const variance = samples > 4 ? new Float32Array(count) : null
+  let saved = 0
+  const guide = surfaces.length < 65535 ? new Uint16Array(count) : new Uint32Array(count),
+    depth = new Float32Array(count)
   // The tone curve saturates before linear 1.2. Reuse a small lookup
   // table instead of evaluating a power function for each RGB sample.
   const curve = new Uint8ClampedArray(16385)
@@ -41,7 +48,6 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
     return jitter.set(Math.cos(a) * r, z, Math.sin(a) * r)
   }
   function sample(x: number, y: number, last: boolean) {
-    if (last) guide[y * width + x] = 0
     const d = ray.direction,
       o = ray.origin
     d.set((2 * (x + rnd())) / width - 1, 1 - (2 * (y + rnd())) / height, -1).applyMatrix4(inv)
@@ -60,7 +66,7 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
         break
       }
       if (last && i === 0) {
-        const index = y * width + x
+        const index = (y - start) * width + x
         guide[index] = 1 + ids[hit.faceIndex!]
         depth[index] = hit.distance
       }
@@ -112,57 +118,84 @@ self.onmessage = ({ data }: MessageEvent<FrozenScene>) => {
     return linear
   }
   for (let pass = 1; pass <= samples; pass++)
-    for (let row = 0; row < height; row += 16) {
-      const end = Math.min(height, row + 16)
+    for (let row = start; row < stop; row += 16) {
+      const end = Math.min(stop, row + 16)
       const pixels = new Uint8ClampedArray(width * (end - row) * 4)
       let j = 0
       for (let y = row; y < end; y++)
         for (let x = 0; x < width; x++) {
-          const c = sample(x, y, pass === samples)
-          for (let k = 0; k < 3; k++) {
-            const index = (y * width + x) * 3 + k
-            const v = (sum[index] += c.getComponent(k)) / pass
-            pixels[j++] = display(v)
+          const a = (y - start) * width + x,
+            k = a * 3
+          // Online RGB mean with Welford residual. Retired pixels keep
+          // their own mean, independent of the exposure of their neighbors.
+          if (variance && variance[a] < 0) {
+            if (y >= lo && y < hi) saved++
+          } else {
+            const c = sample(x, y, pass === 1)
+            const r = c.x - sum[k],
+              g = c.y - sum[k + 1],
+              b = c.z - sum[k + 2]
+            sum[k] += r / pass
+            sum[k + 1] += g / pass
+            sum[k + 2] += b / pass
+            if (variance) {
+              const mse = variance[a] + ((r * r + g * g + b * b) * (pass - 1)) / (3 * pass)
+              const tolerance = 0.003 + (0.018 * (sum[k] + sum[k + 1] + sum[k + 2])) / 3
+              variance[a] = pass >= 4 && mse < pass * (pass - 1) * tolerance * tolerance ? -1 : mse
+            }
           }
+          pixels[j++] = display(sum[k])
+          pixels[j++] = display(sum[k + 1])
+          pixels[j++] = display(sum[k + 2])
           pixels[j++] = 255
         }
-      if (pass === samples && end === height) continue
-      self.postMessage({ sample: pass, y: row, end, pixels: pixels.buffer }, { transfer: [pixels.buffer] })
+      const y = Math.max(row, lo),
+        to = Math.min(end, hi)
+      if (to <= y) continue
+      const block =
+        y === row && to === end ? pixels : pixels.slice((y - row) * width * 4, (to - row) * width * 4)
+      self.postMessage(
+        { sample: pass, y, end: to, pixels: block.buffer, saved },
+        { transfer: [block.buffer] },
+      )
     }
-
-  // A small spatial filter on the final exposure only. Keep silhouettes and
-  // depth discontinuities crisp even where two objects have identical paint.
-  const radius = samples >= 16 || width >= 1280 ? 1 : 2
-  for (let row = 0; row < height; row += 16) {
-    const end = Math.min(height, row + 16)
+  // Use only the first sample's guide and compare with the local mean.
+  // Halo rows are sampled for filtering but never drawn by both workers.
+  for (let row = lo; row < hi; row += 16) {
+    const end = Math.min(hi, row + 16)
     const pixels = new Uint8ClampedArray(width * (end - row) * 4)
     let j = 0
     for (let y = row; y < end; y++)
       for (let x = 0; x < width; x++) {
-        const a = y * width + x
+        const a = (y - start) * width + x
         let total = 0
         linear.setScalar(0)
         for (let v = Math.max(0, y - radius); v <= Math.min(height - 1, y + radius); v++) {
           for (let u = Math.max(0, x - radius); u <= Math.min(width - 1, x + radius); u++) {
-            const b = v * width + u
+            const b = (v - start) * width + u
             if (
               guide[a] !== guide[b] ||
               (guide[a] && Math.abs(depth[b] - depth[a]) > 1 + (depth[a] * 6) / width)
             )
               continue
-            const w = 1 / (1 + 0.35 * ((u - x) ** 2 + (v - y) ** 2))
+            const delta =
+              Math.abs(sum[a * 3] - sum[b * 3]) +
+              Math.abs(sum[a * 3 + 1] - sum[b * 3 + 1]) +
+              Math.abs(sum[a * 3 + 2] - sum[b * 3 + 2])
+            const w =
+              1 / (1 + 0.31 * ((u - x) ** 2 + (v - y) ** 2) + Math.min(4, samples / 10) * delta * delta)
             linear.addScaledVector(light.fromArray(sum, 3 * b), w)
             total += w
           }
         }
         for (let k = 0; k < 3; k++) {
-          const value = linear.getComponent(k) / (samples * total)
+          const value = linear.getComponent(k) / total
           pixels[j++] = display(value)
         }
         pixels[j++] = 255
       }
     self.postMessage(
-      { sample: samples, filter: true, y: row, end, pixels: pixels.buffer },
+      { sample: samples, filter: true, saved, y: row, end, pixels: pixels.buffer },
       { transfer: [pixels.buffer] },
     )
   }

@@ -182,7 +182,13 @@ export function Alarms({ s }: Props) {
               {event.line !== null ? ' · L' + (event.line + 1) : ''}
             </div>
             <div>
-              {workLabel(event.wcs)} · T{pad(event.tool)} · {event.rpm} RPM · {event.mode}
+              {event.changer ? (
+                `P${pad(event.changer.pocket)} → T${pad(event.changer.target)} · ${Math.round(100 * event.changer.phase)}% · UP${+event.changer.up} DN${+event.changer.down} HOME${+event.changer.home}`
+              ) : (
+                <>
+                  {workLabel(event.wcs)} · T{pad(event.tool)} · {event.rpm} RPM · {event.mode}
+                </>
+              )}
             </div>
             <b>
               M {s.unit} · X{s.readout(event.machine.x)} Y{s.readout(event.machine.y)} Z

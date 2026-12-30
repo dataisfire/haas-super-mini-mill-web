@@ -60,6 +60,25 @@ export function reorient(old: Stock, op: Turn) {
 }
 
 // Areas in mm². Integrate clipped grid cells, including half-width end cells.
+// Illustrative two-jaw equilibrium in N and mm. Use the smaller contact
+// patch for bearing pressure and reduce friction on wet jaws.
+export function viseLoad(
+  kn: number,
+  area: number,
+  grip: number,
+  overhang: number,
+  force: number,
+  wet: boolean,
+) {
+  const seated = Math.min(1000 * Math.max(kn, 0), Math.max(0, area) * 50)
+  const friction = 2 * seated * (wet ? 0.11 : 0.18)
+  const overturn = (seated * Math.max(0, grip)) / Math.max(1, overhang)
+  const capacity = Math.min(friction, overturn)
+  const demand = Math.max(0, force) * 0.65
+  const lift = (demand * Math.max(0, overhang)) / Math.max(1, area * 3600)
+  const displacement = demand / Math.max(1, area * 90) + Math.max(0, demand - capacity) / 2000
+  return { capacity, demand, lift, displacement, slip: demand > capacity }
+}
 export function contactAreas(stock: Stock, setup: Blank = stock.blank) {
   const { shift = 0, parallel = 39, inset = 8 } = setup
   const { cols, rows, pitchX, pitchY, halfX, halfY, height } = stock

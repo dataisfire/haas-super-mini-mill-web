@@ -257,7 +257,7 @@ export function PhysicalService({ s, locked }: { s: Pendant; locked: boolean }) 
 
 function PathExposure({ s }: { s: Pendant }) {
   const ref = useRef<HTMLCanvasElement>(null),
-    worker = useRef<Worker | null>(null)
+    worker = useRef<ReturnType<typeof launchTrace> | null>(null)
   const [width, setWidth] = useState(480),
     [samples, setSamples] = useState(4)
   const [status, setStatus] = useState(''),
@@ -287,9 +287,7 @@ function PathExposure({ s }: { s: Pendant }) {
   return (
     <details className="exposure">
       <summary>Progressive path tracing</summary>
-      <p>
-        Frozen geometry · simplified finishes. Large images can take several minutes. Keep this panel open.
-      </p>
+      <p>Adaptive sampling at 16 or 64 samples. Edge-aware filtering on all stills. Keep this panel open.</p>
       <label>
         Width
         <select disabled={running} value={width} onChange={(e) => setWidth(Number(e.target.value))}>
@@ -304,7 +302,10 @@ function PathExposure({ s }: { s: Pendant }) {
         Samples
         <select disabled={running} value={samples} onChange={(e) => setSamples(Number(e.target.value))}>
           {[1, 4, 16, 64].map((n) => (
-            <option key={n}>{n}</option>
+            <option key={n} value={n}>
+              {n}
+              {n > 4 ? ' · adaptive' : ''}
+            </option>
           ))}
         </select>
       </label>

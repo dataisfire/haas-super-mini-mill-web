@@ -338,6 +338,8 @@ export class Stock {
   readonly heights: Float32Array
   imported = ''
   marks: Int8Array
+  vibration = 0
+  bend = 0
   feedPerTooth = 0
   removed = 0
   revision = 0
@@ -681,7 +683,18 @@ export class Stock {
           const ridge = Math.pow(0.5 + 0.5 * Math.cos(phase), 4)
           const flank = len > EPS ? Math.sin(phase) * Math.sign(across) * side : 0
           const texture = 0.48 * Math.cos(phase) + 0.22 * runout + 0.2 * (ridge * 2 - 1) + 0.1 * flank
-          this.marks[i] = Math.round(100 * gain * texture * (0.85 + edge * 0.15))
+          // Exit lip and regenerated waviness are optical, not metrology.
+          const alloy = this.blank.material
+          const finish =
+            alloy === 'brass' ? 0.76 : alloy === 'stainless' ? 1.17 : alloy === 'steel' ? 1.06 : 1
+          const burr =
+            Math.max(0, (edge - 0.925) / 0.075) *
+            (across * side > 0 ? 1 : 0.18) *
+            (alloy === 'brass' ? 0.18 : alloy === 'aluminum' ? 0.54 : 0.37)
+          const ripple = Math.sin(phase * 0.36 + this.bend * 42 + cross * 0.4) * this.vibration * 0.4
+          this.marks[i] = Math.round(
+            clamp(100 * gain * finish * (texture * (0.85 + edge * 0.15) + burr + ripple), -127, 127),
+          )
         }
         if (tangent && !wall) this.putFace(i, intervals(this, i).slice())
         const layered = slot || this.layers.has(i)
